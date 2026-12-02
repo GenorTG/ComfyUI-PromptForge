@@ -187,6 +187,16 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(cut(text, "two adults on a bed, she wears a lace bra"), text)
         self.assertEqual(cut("Lace curtains hang.", "x"), "Lace curtains hang.")
 
+    def test_oral_acts_told_in_plain_words_are_matched_to_their_arrangement(self):
+        prompts = self.prompts
+        entries = {"Oral - kneeling blowjob": {"people": 2, "brief": "x"}, "Oral - lying blowjob": {"people": 2, "brief": "x"}, "Oral - cunnilingus": {"people": 2, "brief": "x"}}
+        with patch.object(prompts._store, "labels", return_value=list(entries)), patch.object(prompts._store, "get", side_effect=lambda family, label: entries[label]):
+            self.assertEqual(prompts._named_act("oral sex, she kneels in front of him and takes his penis in her mouth", "image"), "Oral - kneeling blowjob")
+            self.assertEqual(prompts._named_act("oral sex, he lies on his back and she takes his penis in her mouth", "image"), "Oral - lying blowjob")
+            self.assertEqual(prompts._named_act("oral sex, she lies back and he has his face between her thighs", "image"), "Oral - cunnilingus")
+            self.assertEqual(prompts._named_act("oral sex, she lies on her back and he kneels between her legs with his face between her thighs", "image"), "Oral - cunnilingus")
+            self.assertIsNone(prompts._named_act("she kneels and puts a book between her thighs", "image"))
+
     def test_exhausted_repairs_block_output(self):
         pipe = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("moss_image"), source="idea", text="portrait").args[0]
         with patch.object(self.service.PROMPTFORGE_PromptEnhancer, "_generate", return_value="I need to write a face description, so let me think about it first.") as generate:
