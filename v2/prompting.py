@@ -111,6 +111,12 @@ def _strip_context_echo(text):
 
 
 SHOTS = ["auto", "close up", "upper body", "cowboy shot", "full body", "wide shot"]
+# what each shot setting asks of the writer: the picture models crop a "full body" to the edges unless the prompt leaves room around the figure
+SHOT_NOTES = {"close up": "close-up on the face",
+              "upper body": "upper body shot from the waist up",
+              "cowboy shot": "cowboy shot from mid-thigh up",
+              "full body": "full body shot with the whole figure from head to feet in frame, open space above the head and below the feet, nothing cropped at the edges",
+              "wide shot": "wide shot with the whole figure small in a wide frame, the camera far back, plenty of open space around the figure, nothing cropped at the edges"}
 ANGLES = ["auto", "front view", "side view", "three-quarter view", "from above", "from below", "from behind", "pov"]
 
 
@@ -408,9 +414,13 @@ class ImagePrompt(io.ComfyNode):
                 text += f"\nSound direction: {soundscape.strip()}"
             if audio and music.strip() and music.strip() != "N/A":
                 text += f"\nMusic direction: {music.strip()}"
+        elif source == "idea" and (shot != "auto" or angle != "auto" or camera != "auto"):
+            # the settings used to be read for actions only; for an idea they are the framing the writer must keep
+            asked = [SHOT_NOTES.get(shot, ""), f"{angle}" if angle != "auto" else "", camera if camera != "auto" else ""]
+            text += "\nFraming: " + ", ".join(part for part in asked if part) + ". This framing wins over any other camera wording."
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
-        result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "",
+        result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot,
                                **({"soundscape": soundscape, "music": music} if audio else {}))
         return io.NodeOutput(result, text)
 
@@ -839,6 +849,7 @@ def _is_explicit(prompt):
 
 
 _SIZE_SECTION = re.compile(r"(?ms)^# Body size and scale\n.*?(?=^# |\Z)")
+_TIGHT_FRAMING = re.compile(r"(?i)(?<!not a )(?<!not )(?<!no )(?<!never )\b(?:close[- ]?up|headshot|portrait shot|upper[- ]body shot|waist[- ]up|bust shot|tight crop)\b")
 _SIZE_WORDS = re.compile(r"(?i)\b(?:flat|small|narrow|skinny|slim|thick|curvy|petite|tiny|huge|plump|muscular|bigger|smaller|taller|shorter|larger|big (?:breasts|tits|ass)|large (?:breasts|tits))\b")
 _MALE_ANATOMY = re.compile(r"(?i)\b(?:penis|glans|foreskin|shaft|erect\w*|balls|scrotum)\b")
 _MALE_WORDS = re.compile(r"(?i)\b(?:man|men|male|boy|guy|he|his|him|husband|boyfriend|penis|cock|dick)\b")
@@ -1187,6 +1198,8 @@ class ImagePromptWriter(io.ComfyNode):
                     if checks == "off":
                         return []
                     found = validation_issues(value, pipe["family"])
+                    if prompt.get("shot") in ("full body", "wide shot") and _TIGHT_FRAMING.search(value):
+                        found.append(f"a {prompt['shot']} was asked for: write no close-up or upper-body wording and keep the whole figure in frame")
                     if cls.H3:
                         found.extend(_h3_issues(value, mode, context))
                         if _SCROTUM_AS_VULVA.search(value):

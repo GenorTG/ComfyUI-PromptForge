@@ -26,8 +26,12 @@ function addCompare(node) {
   frame.addEventListener("pointermove", (event) => {
     if (first.style.display === "none") return;
     const box = frame.getBoundingClientRect();
-    reveal(Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1));
-    line.style.display = "";
+    const share = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
+    reveal(share);
+    // the picture is letterboxed inside the node: the line stays on the picture, and over the bars either side nothing is cut
+    const ratio = refined.naturalWidth && refined.naturalHeight ? refined.naturalWidth / refined.naturalHeight : box.width / box.height;
+    const shown = Math.min(1, (box.height * ratio) / box.width), edge = (1 - shown) / 2;
+    line.style.display = share >= edge && share <= edge + shown ? "" : "none";
   });
   frame.addEventListener("pointerleave", () => { reveal(0); line.style.display = "none"; });
   const widget = node.addDOMWidget("compare", "promptforge_image_compare", frame, { serialize: false, getMinHeight: () => 300 });
