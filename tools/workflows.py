@@ -528,9 +528,25 @@ def retire_upscale_switch(catalogue, data):
     return [("second_stage", enabled)]
 
 
+def drop_old_panel_slot(catalogue, data):
+    """Nodes saved before a setting was added end in the empty slot of their text panel, where the newer definition has a number or a
+    switch. When everything before that slot lines up with the first settings, the slot goes and the upgrade adds the new defaults."""
+    fixed = 0
+    for node in data["nodes"]:
+        values, widgets = node.get("widgets_values"), catalogue.widgets(node.get("type")) if str(node.get("type", "")).startswith("PROMPTFORGE") else []
+        if not isinstance(values, list) or not widgets or catalogue.mapped(node) is not None or values[-1:] != [""] or len(values) > len(widgets):
+            continue
+        if catalogue.mapped(dict(node, widgets_values=values[:-1])) is not None:
+            values.pop()
+            fixed += 1
+    return fixed
+
+
 def upgrade(catalogue, data):
     """Appends the defaults of settings added to PromptForge nodes since the workflow was saved."""
     changes = []
+    if drop_old_panel_slot(catalogue, data):
+        changes.append("old panel slot dropped")
     if place_negative_setting(data):
         changes.append("negative_goes_to moved into place")
     switch = retire_upscale_switch(catalogue, data)
@@ -953,7 +969,7 @@ def run(args):
         if args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
-            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "Compare added", "panel slots", "moved into place", "switch moved", "retitled", "make room", "groups fitted")):
+            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "Compare added", "panel slots", "moved into place", "switch moved", "slot dropped", "retitled", "make room", "groups fitted")):
                 return
         else:
             if not args.out:
