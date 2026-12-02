@@ -290,16 +290,16 @@ function promptUI(node, fallback) {
   }
   subjectBlock.append(section("Subjects & camera"), subjectRow, cameraSelect);
 
-  // an idea takes the same shot, angle and camera as an action: the writer keeps them as its framing
+  // an idea takes a shot (how far) and an angle (from where): two separate choices, so they cannot contradict each other
   const framingBlock = element("div");
   framingBlock.style.cssText = "display:flex;flex-direction:column;gap:4px";
   const framingRow = element("div");
   framingRow.style.cssText = "display:flex;gap:4px";
-  const framingSelects = ["shot", "angle", "camera"].map((name) => {
+  const framingSelects = ["shot", "angle"].map((name) => {
     const target = widget(node, name);
     const select = element("select", { ariaLabel: name });
     select.style.cssText = FIELD + ";flex:1;min-width:0";
-    for (const value of target?.options?.values || ["auto"]) select.append(new Option(value === "auto" ? `${name}: auto` : value, value));
+    for (const value of target?.options?.values || ["auto"]) select.append(new Option(value === "auto" ? (name === "shot" ? "shot: auto (how far)" : "angle: auto (from where)") : value, value));
     select.addEventListener("change", () => {
       if (!target) return;
       target.value = select.value;
