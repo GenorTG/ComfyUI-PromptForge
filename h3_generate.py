@@ -100,6 +100,57 @@ def chunk_feed_forward(model, chunks, threshold=4096):
     return patched
 
 
+def chunk_attention(model, rows=8192, threshold=32768):
+    """A copy of the MiniMax H3 model whose dense attention builds only keys and values for all tokens: each slice of queries is projected
+    again, attended and projected out on its own (exact: every query row is independent). Costs one more qkv projection per block, saves the
+    full query and output tensors. The sparse attention path projects in slices already and does not use this."""
+    patched = model.clone()
+    blocks = getattr(patched.get_model_object("diffusion_model"), "blocks", None)
+    if not blocks or not hasattr(blocks[0], "attn"):
+        return model
+    ck, h3 = comfy.quant_ops.ck, importlib.import_module("comfy.ldm.minimax.model")
+
+    def forward_of(attn):
+        original = attn.forward
+        inner = attn.heads * attn.head_dim
+
+        def forward(x, rope_freqs=None, transformer_options={}):
+            count = x.shape[0]
+            if rope_freqs is None or count <= threshold:
+                return original(x, rope_freqs, transformer_options)
+            qw = comfy.model_management.cast_to(attn.q_norm.weight, device=x.device)
+            kw = comfy.model_management.cast_to(attn.k_norm.weight, device=x.device)
+            rot = rope_freqs.shape[-3] * 2
+
+            def project(start):
+                part = x[start:start + rows]
+                q, k, v = attn.qkv_proj(part).split(inner, dim=-1)
+                q, k = q.view(1, part.shape[0], attn.heads, attn.head_dim), k.view(1, part.shape[0], attn.heads, attn.head_dim)
+                ck.rms_rope_split_half_(q, k, rope_freqs[:, start:start + rows], qw, kw, epsilon=attn.q_norm.eps, rot_dim=rot)
+                return q[0], k[0], v.view(part.shape[0], attn.heads, attn.head_dim)
+
+            keys = torch.empty(count, attn.heads, attn.head_dim, dtype=x.dtype, device=x.device)
+            values = torch.empty_like(keys)
+            for start in range(0, count, rows):
+                _, k, v = project(start)
+                keys[start:start + k.shape[0]] = k
+                values[start:start + k.shape[0]] = v
+            result = torch.empty(count, x.shape[1], dtype=x.dtype, device=x.device)
+            for start in range(0, count, rows):
+                q, _, _ = project(start)
+                # a container is read once, so each slice of queries gets its own over the same keys and values
+                out = h3.optimized_attention(h3.AttentionTensorContainer(q.transpose(0, 1).unsqueeze(0)), h3.AttentionTensorContainer(keys.transpose(0, 1).unsqueeze(0)),
+                                             h3.AttentionTensorContainer(values.transpose(0, 1).unsqueeze(0)), attn.heads,
+                                             preferred_attention=attn.comfy_attention, mask=None, skip_reshape=True, transformer_options=transformer_options)
+                result[start:start + q.shape[0]] = attn.out_proj(out.squeeze(0))
+            return result
+        return forward
+
+    for index, block in enumerate(blocks):
+        patched.add_object_patch(f"diffusion_model.blocks.{index}.attn.forward", forward_of(block.attn))
+    return patched
+
+
 def stage2_sigmas(steps, start):
     """The second-stage schedule: `start`, then a straight line from just above it down to 0. For 3 steps from 0.9035 this is 0.9035, 0.6316, 0.3158, 0 (the schedule used by the usual MiniMax H3 two-pass workflows)."""
     top = start * 1.0486

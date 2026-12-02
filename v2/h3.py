@@ -19,6 +19,7 @@ from comfy_api.latest import io, ui, InputImpl
 from comfy_extras import nodes_minimax_h3 as core
 from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio
 from .. import frame_buffer, minimax_decode, video_save, unified_loader as loader
+from ..h3_generate import chunk_attention, chunk_feed_forward
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, take
 from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input
 from .shared import expand_tokens, free_vram, retry_unloaded
@@ -356,6 +357,41 @@ def refresh_keyframes(pipe, positive, latent):
     return add_guides(pipe, positive, latent, mode)[0]
 
 
+# bytes of activations per packed token in one block, in the order they are alive together, at 2 bytes each
+OVERHEAD, FIXED_VRAM = 1.2, 3.5 * 2**30
+
+
+def packed_tokens(latent, positive):
+    """Rows the transformer sees: every 2x2 patch of every latent frame, the audio steps and the text rows."""
+    tensors = getattr(latent["samples"], "tensors", [latent["samples"]])
+    video = tensors[0]
+    rows = video.shape[0] * video.shape[2] * (video.shape[3] // 2) * (video.shape[4] // 2)
+    rows += sum(tensor.shape[-1] for tensor in tensors[1:])
+    return rows + max((entry[0].shape[1] for entry in positive), default=0)
+
+
+def block_bytes(model, chunks, split):
+    """Peak activation bytes per token of one block. Dense attention holds the stream, its norm, qkv and the output; split attention holds
+    keys and values and the result. The feed-forward holds the stream and norm plus its widest tensors one chunk at a time."""
+    block = model.get_model_object("diffusion_model").blocks[0]
+    hidden, inner, ffn = block.attn.out_proj.out_features, block.attn.out_proj.in_features, block.mlp.fc2.in_features
+    attention = 2 * (3 * hidden + 2 * inner) if split else 2 * (2 * hidden + 4 * inner)
+    return max(attention, 2 * (2 * hidden) + 2 * (3 * ffn + hidden) / chunks)
+
+
+def fit_memory(model, tokens, chunks):
+    """(feed-forward chunks, split attention, estimated bytes, budget) for this card: more feed-forward chunks first, split attention when
+    they stop helping and the estimate is still over."""
+    budget = comfy.model_management.get_total_memory(comfy.model_management.get_torch_device()) * 0.96 - FIXED_VRAM
+    for split in (False, True):
+        count = max(chunks, 1)
+        while count < 32 and tokens * block_bytes(model, count, split) * OVERHEAD > budget and block_bytes(model, count, split) > block_bytes(model, count * 2, split):
+            count *= 2
+        if tokens * block_bytes(model, count, split) * OVERHEAD <= budget:
+            break
+    return count, split, tokens * block_bytes(model, count, split) * OVERHEAD, budget
+
+
 def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="simple", shift_video=12.0, shift_audio=3.0, start_sigma=None):
     checked(pipe)
     model, positive, negative, latent = require(pipe, "model", "positive", "negative", "latent")
@@ -369,9 +405,9 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
         video_shift = shift_video or original.shift
         audio_shift = shift_audio or original.audio_shift or original.shift
         model = core.MiniMaxH3SigmaShift.execute(model, video_shift, audio_shift).args[0]
-    if start_sigma is None and scheduler != "beta57":
-        output = retry_unloaded("sampling", lambda: nodes.common_ksampler(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent)[0])
-    else:
+    def run(model):
+        if start_sigma is None and scheduler != "beta57":
+            return nodes.common_ksampler(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent)[0]
         if scheduler == "beta57":
             sigmas = comfy.samplers.beta_scheduler(model.get_model_object("model_sampling"), steps, alpha=0.5, beta=0.7)
             if start_sigma is not None:
@@ -384,7 +420,17 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
             sigmas = nodes_custom_sampler.BasicScheduler.execute(model, scheduler, steps, 1.0).args[0]
             sigmas = sigmas * (start_sigma / float(sigmas[0]))
         sampler = comfy.samplers.sampler_object(sampler_name)
-        output = retry_unloaded("sampling", lambda: nodes_custom_sampler.SamplerCustom.execute(model, True, seed, cfg, positive, negative, sampler, sigmas, latent).args[0])
+        return nodes_custom_sampler.SamplerCustom.execute(model, True, seed, cfg, positive, negative, sampler, sigmas, latent).args[0]
+
+    # split the feed-forward and attention when the card is small
+    tokens = packed_tokens(latent, positive)
+    chunks, split, estimate, budget = fit_memory(model, tokens, pipe["settings"].get("performance", {}).get("ffn_chunks", 1))
+    print(f"[PromptForge] sampling {tokens} tokens: about {estimate / 2**30:.1f} of {budget / 2**30:.1f} GiB for activations at {chunks} feed-forward chunks{', split attention' if split else ''}.", flush=True)
+    if chunks > 1:
+        model = chunk_feed_forward(model, chunks)
+    if split:
+        model = chunk_attention(model)
+    output = run(model)
     settings = dict(pipe["settings"].get("sampling", {}))
     settings["refine" if start_sigma is not None else "first"] = dict(seed=seed, steps=steps, cfg=cfg, sampler_name=sampler_name,
         scheduler=scheduler, shift_video=shift_video, shift_audio=shift_audio, **({"start_sigma": start_sigma} if start_sigma is not None else {}))
