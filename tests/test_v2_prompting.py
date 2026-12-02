@@ -110,6 +110,18 @@ class PromptTests(unittest.TestCase):
         self.assertIn(self.non_explicit("Creative Rewrite", prune=False), system)
         self.assertIn("integrated_multimodal_description", system)
 
+    def test_h3_writer_writes_the_soundscape_instead_of_copying_the_field(self):
+        pipe = self.prompts.H3Prompt.execute(self.contracts.new_pipe("minimax_h3"), source="idea", text="a garden at dusk", soundscape="crickets and a distant river", music="N/A").args[0]
+        picture = "integrated_multimodal_description: [Shot 1] A garden at dusk, a woman walks along the path.\nnon_diegetic_music: N/A"
+        echo = "overall_soundscape:\ncrickets and a distant river\n\nnon_diegetic_music:\nN/A"
+        own = "overall_soundscape:\nCrickets chirp in steady pulses over the low rush of a river far off, her soft footsteps crunch on the gravel path, a light breeze moves the leaves.\n\nnon_diegetic_music:\nN/A"
+        with patch.object(self.service.PROMPTFORGE_PromptEnhancer, "_generate", side_effect=[picture, echo, own]) as generate:
+            result = self.prompts.H3PromptWriter.execute(pipe, writer_model={}, writer_preset="Creative Rewrite")
+        text = result.args[1]
+        self.assertIn("footsteps crunch on the gravel path", text)
+        self.assertNotIn("overall_soundscape:\ncrickets and a distant river\n", text)
+        self.assertIn("never repeat it word for word", generate.call_args_list[2].kwargs["user_prompt"])
+
     def test_exhausted_repairs_block_output(self):
         pipe = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("moss_image"), source="idea", text="portrait").args[0]
         with patch.object(self.service.PROMPTFORGE_PromptEnhancer, "_generate", return_value="I need to write a face description, so let me think about it first.") as generate:
@@ -501,6 +513,27 @@ class PromptTests(unittest.TestCase):
         legacy = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("krea2"), source="idea", text="a red barn", negative="blurry", negative_goes_to="").args[0]
         self.assertEqual((legacy["settings"]["prompt"]["negative"], legacy["settings"]["prompt"]["avoid"]), ("blurry", "blurry"))
 
+    def test_the_prompt_writer_holds_the_model_choice_and_later_nodes_find_it(self):
+        written = "A red barn in a field at noon, sharp and clean."
+        config = {"source": "GGUF", "gguf_model": "[gguf] [LOCAL Q4] [VISION] Qwen Test 9B"}
+        pipe = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("krea2"), source="idea", text="a red barn").args[0]
+        with patch.object(self.service.PROMPTFORGE_Model, "build", return_value=(config, "")) as build,                 patch.object(self.service.PROMPTFORGE_PromptEnhancer, "_generate", return_value=written):
+            result = self.prompts.ImagePromptWriter.execute(pipe, retries="off", writer_llm="[gguf] picked", llm_quantization="q4", llm_context_size=8192).args[0]
+            self.assertEqual(build.call_args.args[:5], ("[gguf] picked", "q4", 8192, "", ""))
+            self.assertEqual(result["artifacts"]["writer"]["model"], "Qwen Test 9B")
+            # a node further on (Sequence) writes with the same choice
+            self.assertEqual(self.prompts.writer_from_pipe(result), config)
+        raw = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("krea2"), source="raw", text="a red barn").args[0]
+        with patch.object(self.service.PROMPTFORGE_Model, "build", return_value=(config, "")) as build:
+            kept = self.prompts.ImagePromptWriter.execute(raw, writer_llm="[gguf] picked").args[0]
+            build.assert_not_called()                      # a raw prompt never loads the writer
+            self.assertEqual(kept["settings"]["writer_llm"]["model"], "[gguf] picked")
+        # a page that saved an empty value where the picker now is means the default model
+        empty = self.prompts.ImagePromptWriter.execute(raw, writer_llm="").args[0]
+        with patch.object(self.service.PROMPTFORGE_Model, "build", return_value=(config, "")) as build:
+            self.prompts.writer_from_pipe(empty)
+            self.assertEqual(build.call_args.args[0], self.service._DEFAULT_MODEL)
+
     def test_unused_camera_rules_are_dropped_and_a_long_idea_gets_a_facts_first_block(self):
         edit = self.service.PROMPTFORGE_PRESETS["Krea 2 Edit"]["text"]
         plain = self.prompts._drop_unused_camera_rules(edit, "a girl on a bed")
@@ -561,7 +594,7 @@ class PromptTests(unittest.TestCase):
             self.assertIn("There is no length limit", free)
             capped = self.prompts._system_text(self.service, preset, family, idea="a tree", length=240)
             self.assertIn("At most 240", capped, preset)
-        node = self.prompts.ImagePromptWriter.define_schema().inputs[-1]
+        node = next(item for item in self.prompts.ImagePromptWriter.define_schema().inputs if item.id == "length_words")
         self.assertEqual((node.id, node.default, node.optional), ("length_words", 0, True))
 
 

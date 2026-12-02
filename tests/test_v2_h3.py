@@ -107,7 +107,6 @@ class H3Tests(unittest.TestCase):
     def test_sequence_limit_resume_raw_writer_bypass_and_changed_plan_rejection(self):
         pipe = self.h3.H3SamplingSettings.execute(self.pipe()).args[0]
         pipe = self.h3.H3Parts.execute(pipe, '[{"text":"First tree","seconds":0.2},{"text":"Second tree","seconds":0.2}]').args[0]
-        self.assertEqual(self.h3.H3Sequence.check_lazy_status(pipe), [])
         with patch.object(self.h3, "sample", side_effect=lambda p, **kw: p), patch.object(self.h3, "decode", side_effect=lambda p, **kw: self.decoded(p)), patch.object(self.runtime.pack.v2.h3_sequence.H3PromptWriter, "execute", side_effect=AssertionError("raw writer ran")):
             first = self.h3.H3Sequence.execute(pipe, max_parts=1).args[0]
             second = self.h3.H3Sequence.execute(pipe, resume=first).args[0]
@@ -136,11 +135,30 @@ class H3Tests(unittest.TestCase):
                 self.assertEqual(calls, expected)
                 self.assertEqual(upscale.call_count, 2 if enabled else 0)
 
+    def test_memory_guard_counts_tokens_and_adds_chunks_only_while_they_help(self):
+        torch = self.torch
+        h3 = self.h3
+        latent = {"samples": SimpleNamespace(tensors=[torch.zeros(1, 24, 37, 48, 86), torch.zeros(1, 32, 2, 100)])}
+        positive = [[torch.zeros(1, 1500, 8), {}]]
+        self.assertEqual(h3.packed_tokens(latent, positive), 37 * 24 * 43 + 100 + 1500)
+        block = SimpleNamespace(attn=SimpleNamespace(out_proj=SimpleNamespace(out_features=5376, in_features=7168)),
+                                mlp=SimpleNamespace(fc2=SimpleNamespace(in_features=14336)))
+        model = SimpleNamespace(get_model_object=lambda name: SimpleNamespace(blocks=[block]))
+        with patch.object(h3.comfy.model_management, "get_total_memory", return_value=16 * 2**30), patch.object(h3.comfy.model_management, "get_torch_device", return_value="cpu"):
+            self.assertEqual(h3.fit_memory(model, 20000, 1)[:2], (1, False))
+            # a long clip needs the feed-forward split first; past the point where attention is the peak, attention is split
+            chunks, split, estimate, budget = h3.fit_memory(model, 110000, 1)
+            self.assertEqual((chunks, split), (2, False))
+            chunks, split, estimate, budget = h3.fit_memory(model, 150000, 1)
+            self.assertTrue(split)
+            self.assertLessEqual(estimate, budget)
+            self.assertEqual(h3.fit_memory(model, 110000, 4)[0], 4)
+
     def test_sequence_idea_action_writer_context_and_lazy_dependency(self):
         from comfy_api.latest import io
         pipe = self.h3.H3SamplingSettings.execute(self.pipe()).args[0]
         pipe = self.h3.H3Parts.execute(pipe, '[{"source":"idea","text":"First tree","seconds":0.2},{"source":"action","text":"Tree sways","seconds":0.2}]').args[0]
-        self.assertEqual(self.h3.H3Sequence.check_lazy_status(pipe), ["writer_model"])
+        self.assertFalse(any(getattr(item, "lazy", False) for item in self.h3.H3Sequence.define_schema().inputs))
         seen = []
         def writer(p, **kwargs):
             seen.append(p)
@@ -313,6 +331,7 @@ class H3Tests(unittest.TestCase):
         self.assertEqual(pipe["artifacts"]["positive"][0][1]["minimax_keyframes"][0]["latent"].shape[-2:], (2, 2))
 
     def test_quality_refine_schedule_and_zero_shift_semantics(self):
+        self.skip_memory_guard()
         from comfy_api.latest import io
         model = SimpleNamespace(get_model_object=lambda key: SimpleNamespace(shift=8.0, audio_shift=2.0))
         pipe = self.contracts.evolve(self.pipe(), artifacts=dict(model=model, positive=[], negative=[], latent={"samples": self.torch.ones(1)}))
@@ -359,7 +378,15 @@ class H3Tests(unittest.TestCase):
         independent = self.h3.join(left, right, 0)["artifacts"]["images"]
         self.assertLess((independent[1:] - independent[:-1]).abs().max(), .02)
 
+    def skip_memory_guard(self):
+        """These tests sample with stand-in latents and models: leave the card's memory out of them."""
+        for name, value in (("fit_memory", (1, False, 0, 1)), ("packed_tokens", 0)):
+            patcher = patch.object(self.h3, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def test_beta57_uses_native_training_resolution_without_registration(self):
+        self.skip_memory_guard()
         from comfy_api.latest import io
         native = SimpleNamespace(sigmas=self.torch.linspace(0, 1, 10001))
         model = SimpleNamespace(get_model_object=lambda key: native)

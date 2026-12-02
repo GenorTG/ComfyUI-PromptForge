@@ -105,20 +105,70 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(shared.expand_tokens("%model%_%mode%_%source%_seed%seed%", pipe), "krea2_turbo_anime_t2i_action_seed42")
         self.assertEqual(shared.expand_tokens("plain", idea), "plain")
 
-    def test_raw_writer_lazy_bypass(self):
+    def test_raw_writer_needs_no_writer_model(self):
         module = self.v2.prompting
         for prompt, writer, family in ((module.ImagePrompt, module.ImagePromptWriter, "krea2"),
                                        (module.H3Prompt, module.H3PromptWriter, "minimax_h3")):
             with self.subTest(family=family):
                 text = 'A sign reads "No entry".'
                 pipe = prompt.execute(self.pipe(family), source="raw", text=text).args[0]
-                self.assertEqual(writer.check_lazy_status(pipe), [])
                 with patch.object(module, "_services", side_effect=AssertionError("raw loaded a writer")):
                     output = writer.execute(pipe).args
                 self.assertIn(text, output[1]) if family == "minimax_h3" else self.assertEqual(output[1], text)
                 self.assertEqual(output[0]["artifacts"]["writer"]["status"], "raw")
-                idea = prompt.execute(self.pipe(family), source="idea", text="a tree").args[0]
-                self.assertEqual(writer.check_lazy_status(idea), ["writer_model"])
+                self.assertFalse(any(getattr(item, "lazy", False) for item in writer.define_schema().inputs))
+
+    def test_image_second_stage_sizes_methods_and_the_switch(self):
+        torch = self.torch
+        upscale = self.v2.upscale
+        latent = {"samples": torch.zeros(1, 16, 64, 96), "downscale_ratio_spacial": 8}     # a 768 x 512 picture
+        self.assertAlmostEqual(upscale.side_scale(latent, "percent simplified", 200.0, 2.0, 1.41), 2 ** 0.5)
+        self.assertAlmostEqual(upscale.side_scale(latent, "megapixels", 200.0, 4 * 768 * 512 / 1e6, 1.41), 2.0)
+        self.assertEqual(upscale.side_scale(latent, "scale per side", 200.0, 2.0, 1.5), 1.5)
+        self.assertEqual(upscale.target_size(latent["samples"], 2 ** 0.5), (90, 136))          # even, so a patch size of 2 fits
+        # auto picks the family's learned upscaler, and a family without one gets bicubic
+        seen = []
+        with patch.object(upscale, "find_model", side_effect=lambda format: seen.append(format)):
+            for family, channels in (("anima", 16), ("moss_image", 128)):
+                upscale.upscale_latent(self.pipe(family), {"samples": torch.zeros(1, channels, 8, 8)}, "auto", 1.5)
+        self.assertEqual(seen, ["Wan 2.1", "Flux 2"])
+        # the switch in Sampling Settings turns the second stage off for the whole run
+        pipe = self.v2.contracts.evolve(self.pipe("anima"), section="sampling", settings={"second_stage": False})
+        result = upscale.ImageLatentUpscale.execute(pipe, latent=latent)
+        self.assertIs(result.args[1], latent)
+        self.assertIs(upscale.ImageRefine.execute(pipe, latent=latent).args[1], latent)
+        self.assertEqual(self.v2.image.ImageSamplingSettings.execute(self.pipe("anima")).args[0]["settings"]["sampling"]["second_stage"], False)
+        self.assertTrue(self.v2.image.ImageSamplingSettings.execute(self.pipe("anima"), second_stage=True).args[0]["settings"]["sampling"]["second_stage"])
+
+    def test_the_second_stage_has_its_own_sampler_scheduler_and_cfg(self):
+        torch = self.torch
+        image = self.v2.image
+        calls = []
+        def fake(model, seed, steps, cfg, sampler, scheduler, positive, negative, latent, denoise=1.0):
+            calls.append((steps, cfg, sampler, scheduler, round(denoise, 2)))
+            return ({"samples": latent["samples"], "downscale_ratio_spacial": 8},)
+        base = self.v2.contracts.evolve(self.pipe("anima"), artifacts={"model": object(), "positive": object(), "negative": object()})
+        latent = {"samples": torch.zeros(1, 16, 8, 8), "downscale_ratio_spacial": 8}
+        for refine, expected in (
+                (dict(), (4, 3.0, "er_sde", "simple", 0.3)),                                                    # nothing set: the first pass's own
+                (dict(refine_sampler="euler", refine_scheduler="beta", refine_cfg=1.5), (4, 1.5, "euler", "beta", 0.3)),
+                (dict(refine_sampler=image.SAME, refine_scheduler=image.SAME, refine_cfg=0.0), (4, 3.0, "er_sde", "simple", 0.3))):
+            settings = image.ImageSamplingSettings.execute(base, steps=24, cfg=3.0, sampler_name="er_sde", scheduler="simple", refine_steps=4, refine_denoise=0.3,
+                                                          second_stage=True, **refine).args[0]
+            with patch.object(image.nodes, "common_ksampler", side_effect=fake), patch.object(image, "retry_unloaded", side_effect=lambda label, work: work()):
+                image.refine(settings, latent)
+            self.assertEqual(calls[-1], expected, refine)
+
+    def test_shipped_image_profiles_carry_a_sane_second_stage(self):
+        profiles = json.loads((Path(self.v2.model_profiles.SHIPPED)).read_text())
+        images = {name: entry for name, entry in profiles.items() if "shift_video" not in entry["settings"]}
+        self.assertGreaterEqual(len(images), 6)
+        for name, entry in images.items():
+            settings = entry["settings"]
+            self.assertTrue(set(settings) <= set(self.v2.model_profiles.FIELDS), name)
+            self.assertTrue(3 <= settings["refine_steps"] <= 14 and .2 <= settings["refine_denoise"] <= .7, name)
+            # a second stage near full denoise is a second first pass, and it should be cheaper than the first
+            self.assertLess(settings["refine_steps"], settings["steps"] + 1, name)
 
     def test_image_encode_decode_and_branch_isolation(self):
         torch = self.torch
@@ -172,21 +222,44 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(sampler.call_args.args,(model,17,8,1.,"euler","simple",positive,negative,latent))
         self.assertEqual(sampler.call_args.kwargs,{"denoise":.7})
 
-    def test_refine_upscales_before_the_second_pass(self):
-        image, torch = self.v2.image, self.torch
+    def test_latent_upscale_enlarges_and_refine_samples_the_enlarged_latent(self):
+        image, upscale, torch = self.v2.image, self.v2.upscale, self.torch
         latent = {"samples": torch.zeros(1, 16, 2, 2), "downscale_ratio_spacial": 8}
         pipe = self.pipe(model=object(), positive=object(), negative=object(), latent=latent)
-        pipe = image.ImageSamplingSettings.execute(pipe, 17, 8, 1., "euler", "simple", .7, .3, 3).args[0]
-        pipe = image.evolve(pipe, "upscale", {"enabled": True, "method": "bicubic", "scale": 2.0})
+        pipe = image.ImageSamplingSettings.execute(pipe, 17, 8, 1., "euler", "simple", .7, .3, 3, second_stage=True).args[0]
+        bigger = {"samples": torch.zeros(1, 16, 4, 4), "downscale_ratio_spacial": 8}
         sampled = {"samples": torch.ones(1, 16, 4, 4)}
-        upscaled = {"samples": torch.zeros(1, 16, 4, 4)}
-        with patch.object(image, "upscale_latent", return_value=upscaled) as upscaler, \
+        with patch.object(upscale, "upscale_latent", return_value=bigger) as upscaler, \
                 patch.object(image.nodes, "common_ksampler", return_value=(sampled,)) as sampler:
-            result = image.refine(pipe, latent)
-        upscaler.assert_called_once_with(pipe, latent, "bicubic", 2.0)
+            grown = upscale.ImageLatentUpscale.execute(pipe, method="bicubic", scale=2.0, mode="scale per side")
+            sampler.assert_not_called()
+            result = upscale.ImageRefine.execute(grown.args[0])
+        self.assertEqual(upscaler.call_args.args[2:], ("bicubic", 2.0))
+        self.assertIs(grown.args[1], bigger)
+        self.assertIs(sampler.call_args.args[8], bigger)
         self.assertEqual(sampler.call_args.args[1:3], (18, 3))
         self.assertEqual(sampler.call_args.kwargs, {"denoise": .3})
-        self.assertIs(result["artifacts"]["latent"], sampled)
+        self.assertIs(result.args[1], sampled)
+
+    def test_image_compare_shows_both_images_only_after_the_second_stage(self):
+        image, torch = self.v2.image, self.torch
+        vae, refined = object(), torch.ones(1, 8, 8, 3)
+        first_latent = {"samples": torch.zeros(1, 16, 2, 2)}
+        pipe = self.pipe(vae=vae, images=refined, first_pass_latent=first_latent)
+        second = self.v2.contracts.evolve(image.ImageSamplingSettings.execute(self.pipe(), second_stage=True).args[0], artifacts=pipe["artifacts"])
+        shown = lambda name: {"ui": {"images": [{"filename": name}]}}
+        with patch.object(image.nodes, "PreviewImage") as preview, patch.object(image.nodes, "VAEDecode") as decode:
+            preview.return_value.save_images.side_effect = [shown("refined")] * 2 + [shown("first")]
+            decode.return_value.decode.return_value = (torch.zeros(1, 4, 4, 3),)
+            plain = image.ImageCompare.execute(pipe)
+            self.assertEqual(list(plain.ui), ["refined"])
+            decode.return_value.decode.assert_not_called()
+            both = image.ImageCompare.execute(second)
+        self.assertEqual(list(both.ui), ["refined", "first_pass"])
+        self.assertIs(decode.return_value.decode.call_args.args[1], first_latent)
+        self.assertEqual(preview.return_value.save_images.call_args.args[0].shape, (1, 8, 8, 3))
+        self.assertIs(both.args[0], second)
+        self.assertEqual(image.ImageCompare.execute(self.pipe()).ui, None)
 
     def test_sampler_seed_comes_from_sampling_settings(self):
         image, torch = self.v2.image, self.torch
