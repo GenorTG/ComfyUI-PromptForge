@@ -1026,7 +1026,7 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Int.Input("max_tokens", default=4096, min=128, max=32768),
                     io.String.Input("text", optional=True, force_input=True, tooltip="Prompt text from a Prompt or Prompt Library node when no pipe is used."),
                     io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt. Empty uses the family default (Anima gets its anime quality tags)."),
-                    io.Float.Input("temperature", default=.55, min=0, max=2),
+                    io.Float.Input("temperature", default=.55, min=0, max=2, step=0.05),
                     io.Float.Input("top_p", default=.9, min=0, max=1, step=.01),
                     io.Int.Input("top_k", default=40, min=0, max=200),
                     io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),

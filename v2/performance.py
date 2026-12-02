@@ -20,7 +20,7 @@ class Performance(io.ComfyNode):
                                  io.Combo.Input("attention", options=["as loaded", "pytorch attention", "comfy kitchen attention"]),
                                  io.Int.Input("ffn_chunks", default=2, min=1, max=64, tooltip="MiniMax H3 feed-forward chunks; other families retain their implementation."),
                                  io.Boolean.Input("sparse_attention", default=False),
-                                 io.Float.Input("keep_percent", default=10.0, min=0.5, max=100.0, step=0.5),
+                                 io.Float.Input("keep_percent", default=10.0, min=0.5, max=100.0, step=0.1),
                                  io.Boolean.Input("use_slg", default=False, tooltip="Skip layer guidance: skips the listed layers on the early steps. Most MOSS checkpoints are tuned with it, layer 22, ending at 0.5."),
                                  io.String.Input("slg_layers", default="22", tooltip="Comma separated layer indices skipped during guidance."),
                                  io.Float.Input("slg_start", default=0.0, min=0.0, max=1.0, step=0.01),

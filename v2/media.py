@@ -106,8 +106,8 @@ class LoadVideo(io.ComfyNode):
     def define_schema(cls):
         return nodes_schema("LOAD", "VIDEO", "Load Reference Video", inputs=[Pipe.Input("pipe", optional=True), io.String.Input("filename", default=""),
                                  io.Combo.Input("role", options=["reference", "continue"]),
-                                 io.Float.Input("start_seconds", default=0.0, min=0.0, max=86400),
-                                 io.Float.Input("duration", default=0.0, min=0.0, max=86400, tooltip="0 loads the remaining clip."),
+                                 io.Float.Input("start_seconds", default=0.0, min=0.0, max=86400, step=0.1),
+                                 io.Float.Input("duration", default=0.0, min=0.0, max=86400, tooltip="0 loads the remaining clip.", step=0.1),
                                  io.Boolean.Input("enabled", default=True), io.String.Input("description", default="", multiline=True)],
                          outputs=[Pipe.Output(), io.Image.Output("frames"), io.Audio.Output(), io.Float.Output("fps")])
 
