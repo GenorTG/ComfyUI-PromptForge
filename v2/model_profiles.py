@@ -14,8 +14,8 @@ from server import PromptServer
 DIR = Path(__file__).resolve().parent.parent / "presets"
 SHIPPED = DIR / "model_profiles.json"
 USER = DIR / "model_profiles_user.json"
-FIELDS = ("steps", "cfg", "sampler_name", "scheduler")
-H3_FIELDS = ("shift_video", "shift_audio", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma")
+FIELDS = ("steps", "cfg", "sampler_name", "scheduler", "refine_steps", "refine_denoise", "refine_cfg", "refine_sampler", "refine_scheduler")
+H3_FIELDS = ("shift_video", "shift_audio", "start_sigma")
 QUANT = re.compile(r"\b(int8|convrot|row|wise|nvfp4|fp8|fp16|bf16|fp32)\b")
 
 

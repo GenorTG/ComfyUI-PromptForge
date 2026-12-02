@@ -1,6 +1,6 @@
 {
-  "last_node_id": 15,
-  "last_link_id": 32,
+  "last_node_id": 17,
+  "last_link_id": 35,
   "nodes": [
     {
       "id": 1,
@@ -92,7 +92,7 @@
         522
       ],
       "size": [
-        560,
+        959,
         636
       ],
       "flags": {},
@@ -178,7 +178,8 @@
         "randomize",
         true,
         false,
-        0.0
+        0.0,
+        ""
       ],
       "color": "#2b5278",
       "bgcolor": "#1d3347"
@@ -187,12 +188,12 @@
       "id": 3,
       "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
       "pos": [
-        2178,
+        3157,
         76
       ],
       "size": [
         318,
-        262
+        296
       ],
       "flags": {},
       "order": 2,
@@ -256,76 +257,17 @@
         1024,
         1,
         0,
-        "fixed"
+        "fixed",
+        ""
       ],
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
     },
     {
-      "id": 4,
-      "type": "PROMPTFORGE_V2_WRITER_MODEL",
-      "pos": [
-        644,
-        76
-      ],
-      "size": [
-        364,
-        190
-      ],
-      "flags": {},
-      "order": 3,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "clip",
-          "type": "CLIP",
-          "link": null,
-          "shape": 7
-        }
-      ],
-      "outputs": [
-        {
-          "name": "writer_model",
-          "type": "PROMPTFORGE_V2_WRITER_MODEL",
-          "links": [
-            8
-          ],
-          "slot_index": 0
-        },
-        {
-          "name": "report",
-          "type": "STRING",
-          "links": [],
-          "slot_index": 1
-        }
-      ],
-      "title": "Writer Model",
-      "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_WRITER_MODEL",
-        "promptforge_role": "writer_model",
-        "promptforge_v2_widget_values": {
-          "model": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
-          "quantization": "auto",
-          "context_size": 0,
-          "local_model_path": "",
-          "mmproj_path": ""
-        }
-      },
-      "widgets_values": [
-        "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
-        "auto",
-        0,
-        "",
-        ""
-      ],
-      "color": "#2b5278",
-      "bgcolor": "#1d3347"
-    },
-    {
       "id": 5,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT",
       "pos": [
-        1078,
+        1477,
         76
       ],
       "size": [
@@ -406,8 +348,9 @@
         "",
         "N/A",
         "image",
+        "writer and encoder",
         "",
-        "writer and encoder"
+        ""
       ],
       "color": "#2a6b5f",
       "bgcolor": "#1b403a"
@@ -416,12 +359,12 @@
       "id": 6,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        1668,
+        2647,
         76
       ],
       "size": [
         420,
-        514
+        662
       ],
       "flags": {},
       "order": 5,
@@ -436,7 +379,7 @@
         {
           "name": "writer_model",
           "type": "PROMPTFORGE_V2_WRITER_MODEL",
-          "link": 8,
+          "link": null,
           "shape": 7
         },
         {
@@ -484,7 +427,12 @@
           "length_words": 0,
           "thinking_tokens": 2048,
           "agentic": false,
-          "revisions": 1
+          "revisions": 1,
+          "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+          "llm_quantization": "auto",
+          "llm_context_size": 0,
+          "llm_local_path": "",
+          "llm_mmproj_path": ""
         }
       },
       "widgets_values": [
@@ -504,7 +452,13 @@
         0,
         2048,
         false,
-        1
+        1,
+        "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+        "auto",
+        0,
+        "",
+        "",
+        ""
       ],
       "color": "#4a7a35",
       "bgcolor": "#2c4421"
@@ -513,8 +467,8 @@
       "id": 7,
       "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
       "pos": [
-        1668,
-        646
+        2647,
+        788
       ],
       "size": [
         440,
@@ -677,12 +631,12 @@
       "id": 9,
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        2178,
-        394
+        3157,
+        422
       ],
       "size": [
         392,
-        382
+        510
       ],
       "flags": {},
       "order": 8,
@@ -711,7 +665,7 @@
           "slot_index": 0
         }
       ],
-      "title": "Sampling First",
+      "title": "Sampling Settings",
       "properties": {
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
         "promptforge_role": "sampling_first",
@@ -729,7 +683,11 @@
           "nag_tau": 2.5,
           "nag_alpha": 0.25,
           "easycache": false,
-          "easycache_threshold": 0.2
+          "easycache_threshold": 0.2,
+          "second_stage": true,
+          "refine_sampler": "same as first pass",
+          "refine_scheduler": "same as first pass",
+          "refine_cfg": 0.0
         }
       },
       "widgets_values": [
@@ -747,7 +705,11 @@
         2.5,
         0.25,
         false,
-        0.2
+        0.2,
+        true,
+        "same as first pass",
+        "same as first pass",
+        0.0
       ],
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
@@ -822,7 +784,7 @@
           "slot_index": 1
         }
       ],
-      "title": "Sample First",
+      "title": "Sample",
       "properties": {
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLE",
         "promptforge_role": "sample_first",
@@ -850,12 +812,12 @@
       "id": 11,
       "type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
       "pos": [
-        1078,
+        1477,
         1370
       ],
       "size": [
         372,
-        142
+        174
       ],
       "flags": {},
       "order": 10,
@@ -879,7 +841,7 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            26
+            33
           ],
           "slot_index": 0
         },
@@ -887,7 +849,7 @@
           "name": "latent",
           "type": "LATENT",
           "links": [
-            28
+            34
           ],
           "slot_index": 1
         }
@@ -899,13 +861,18 @@
         "promptforge_v2_widget_values": {
           "method": "SesquiLSR Flux 2",
           "scale": 1.41,
-          "enabled": false
+          "enabled": false,
+          "mode": "percent simplified",
+          "percent": 200.0,
+          "megapixels": 2.0
         }
       },
       "widgets_values": [
         "SesquiLSR Flux 2",
         1.41,
-        false
+        "percent simplified",
+        200.0,
+        2.0
       ],
       "color": "#7a3b8a",
       "bgcolor": "#3d2248"
@@ -914,8 +881,8 @@
       "id": 12,
       "type": "PROMPTFORGE_V2_IMAGE_DECODE",
       "pos": [
-        1078,
-        1568
+        1477,
+        1594
       ],
       "size": [
         264,
@@ -949,7 +916,8 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            29
+            29,
+            35
           ],
           "slot_index": 0
         },
@@ -976,7 +944,7 @@
       "id": 13,
       "type": "PROMPTFORGE_V2_IMAGE_SAVE",
       "pos": [
-        2178,
+        3157,
         1370
       ],
       "size": [
@@ -1036,8 +1004,8 @@
       "id": 14,
       "type": "PROMPTFORGE_V2_PRESETS",
       "pos": [
-        2178,
-        1922
+        3157,
+        2548
       ],
       "size": [
         420,
@@ -1077,7 +1045,8 @@
       "widgets_values": [
         "",
         "{\"schema_version\":2,\"presets\":{}}",
-        false
+        false,
+        ""
       ],
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
@@ -1086,7 +1055,7 @@
       "id": 15,
       "type": "PROMPTFORGE_V2_RUN_INSPECT",
       "pos": [
-        2658,
+        3637,
         1370
       ],
       "size": [
@@ -1123,6 +1092,97 @@
         "Node name for S&R": "PROMPTFORGE_V2_RUN_INSPECT",
         "promptforge_role": "run_inspect",
         "promptforge_v2_widget_values": {}
+      },
+      "widgets_values": [],
+      "color": "#3b7a8a",
+      "bgcolor": "#223d48"
+    },
+    {
+      "id": 16,
+      "type": "PROMPTFORGE_V2_IMAGE_REFINE",
+      "pos": [
+        1869,
+        1370
+      ],
+      "size": [
+        560,
+        640
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 33
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 34
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            26
+          ]
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            28
+          ]
+        }
+      ],
+      "title": "Refine",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFINE"
+      },
+      "widgets_values": [],
+      "color": "#7a3b8a",
+      "bgcolor": "#3d2248"
+    },
+    {
+      "id": 17,
+      "type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+      "pos": [
+        3157,
+        1938
+      ],
+      "size": [
+        560,
+        560
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 35
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": []
+        }
+      ],
+      "title": "Compare",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_COMPARE"
       },
       "widgets_values": [],
       "color": "#3b7a8a",
@@ -1185,14 +1245,6 @@
       6,
       0,
       "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      8,
-      4,
-      0,
-      6,
-      1,
-      "PROMPTFORGE_V2_WRITER_MODEL"
     ],
     [
       9,
@@ -1332,7 +1384,7 @@
     ],
     [
       26,
-      11,
+      16,
       0,
       12,
       0,
@@ -1348,7 +1400,7 @@
     ],
     [
       28,
-      11,
+      16,
       1,
       12,
       2,
@@ -1385,28 +1437,52 @@
       15,
       0,
       "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      33,
+      11,
+      0,
+      16,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      34,
+      11,
+      1,
+      16,
+      2,
+      "LATENT"
+    ],
+    [
+      35,
+      12,
+      0,
+      17,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ]
   ],
   "groups": [
     {
       "title": "01 Models & LoRAs",
       "bounding": [
-        28,
+        24,
         0,
-        996,
-        1182
+        999,
+        1178
       ],
       "color": "#2a4a6b",
       "font_size": 24,
       "flags": {}
     },
     {
-      "title": "02 Intent & References",
+      "title": "02 Intent",
       "bounding": [
-        1062,
+        1457,
         0,
-        552,
-        716
+        560,
+        712
       ],
       "color": "#27564f",
       "font_size": 24,
@@ -1415,10 +1491,10 @@
     {
       "title": "03 Prompt & Review",
       "bounding": [
-        1652,
+        2627,
         0,
-        472,
-        1188
+        480,
+        1326
       ],
       "color": "#3a5a2a",
       "font_size": 24,
@@ -1427,10 +1503,10 @@
     {
       "title": "04 Format & Sampling",
       "bounding": [
-        2162,
+        3137,
         0,
-        424,
-        800
+        432,
+        952
       ],
       "color": "#6b5527",
       "font_size": 24,
@@ -1439,10 +1515,10 @@
     {
       "title": "06 Encode & Sample",
       "bounding": [
-        28,
+        24,
         1294,
-        954,
-        740
+        962,
+        736
       ],
       "color": "#6b2f2f",
       "font_size": 24,
@@ -1451,10 +1527,10 @@
     {
       "title": "07 Refine & Decode",
       "bounding": [
-        1062,
+        1457,
         1294,
-        404,
-        380
+        992,
+        736
       ],
       "color": "#5a2f6b",
       "font_size": 24,
@@ -1463,10 +1539,10 @@
     {
       "title": "09 Inspect & Save",
       "bounding": [
-        2162,
+        3137,
         1294,
-        952,
-        1048
+        960,
+        1670
       ],
       "color": "#2f5a6b",
       "font_size": 24,

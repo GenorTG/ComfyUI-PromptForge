@@ -17,6 +17,7 @@
         "ComfyUI-PromptForge"
       ],
       "node_types": [
+        "PROMPTFORGE_V2_IMAGE_COMPARE",
         "PROMPTFORGE_V2_IMAGE_DECODE",
         "PROMPTFORGE_V2_IMAGE_ENCODE",
         "PROMPTFORGE_V2_IMAGE_FORMAT",
@@ -30,14 +31,12 @@
         "PROMPTFORGE_V2_LORA_STACK",
         "PROMPTFORGE_V2_PRESETS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
-        "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_RUN_INSPECT"
       ],
       "roles": {
         "model": "1",
         "loras": "2",
         "format": "3",
-        "writer_model": "4",
         "prompt": "5",
         "prompt_writer": "6",
         "prompt_review": "7",
@@ -48,7 +47,8 @@
         "decode": "12",
         "save_image": "13",
         "presets": "14",
-        "run_inspect": "15"
+        "run_inspect": "15",
+        "compare": "17"
       },
       "placeholders": [
         {
@@ -98,10 +98,11 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "Krea 2 turbo baseline: euler/simple, 10 steps, CFG 1, NAG off; verify against the selected checkpoint."
       ],
       "schema_sha256": {
+        "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",
         "PROMPTFORGE_V2_IMAGE_DECODE": "2b89eb46ea957c783386b4a03d8a5f3621a6c8a1c84ffd6f3536c8b551e99202",
         "PROMPTFORGE_V2_IMAGE_ENCODE": "24016358a66701c7256dcd6cce6e3858eb102d123186e9b08480f96a2c773e5a",
         "PROMPTFORGE_V2_IMAGE_FORMAT": "d3d3b84bb5c14ca5d0f869f9572010cb8cd5171d28f4fe7a511f634d63ae844c",
@@ -115,8 +116,7 @@
         "PROMPTFORGE_V2_LORA_STACK": "c86a879a8b4d75178908c8cb6c817240420484dd50dc29ba5560806ac0113875",
         "PROMPTFORGE_V2_PRESETS": "046808dbaed407846d58730ee3a374f7d395a85b4f3d5bae2cbf956ada1e82cc",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
-        "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5"
       }
     },
     {
@@ -134,6 +134,7 @@
         "ComfyUI-PromptForge"
       ],
       "node_types": [
+        "PROMPTFORGE_V2_IMAGE_COMPARE",
         "PROMPTFORGE_V2_IMAGE_DECODE",
         "PROMPTFORGE_V2_IMAGE_ENCODE",
         "PROMPTFORGE_V2_IMAGE_FORMAT",
@@ -152,8 +153,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
         "PROMPTFORGE_V2_SINGLE_LORA",
-        "PROMPTFORGE_V2_SUBJECT_MASK",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_SUBJECT_MASK"
       ],
       "roles": {
         "model": "1",
@@ -164,7 +164,6 @@
         "subject_mask_1": "6",
         "edit_mask_1": "7",
         "edit_prepare": "8",
-        "writer_model": "9",
         "prompt": "10",
         "prompt_writer": "11",
         "prompt_review": "12",
@@ -175,7 +174,8 @@
         "decode": "17",
         "save_image": "18",
         "presets": "19",
-        "run_inspect": "20"
+        "run_inspect": "20",
+        "compare": "22"
       },
       "placeholders": [
         {
@@ -252,11 +252,12 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "SAM3 automatic mask inference is untested with weights; a manual/alpha mask can replace Subject Mask.",
         "Krea 2 turbo baseline: euler/simple, 10 steps, CFG 1, NAG off; verify against the selected checkpoint."
       ],
       "schema_sha256": {
+        "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",
         "PROMPTFORGE_V2_IMAGE_DECODE": "2b89eb46ea957c783386b4a03d8a5f3621a6c8a1c84ffd6f3536c8b551e99202",
         "PROMPTFORGE_V2_IMAGE_ENCODE": "24016358a66701c7256dcd6cce6e3858eb102d123186e9b08480f96a2c773e5a",
         "PROMPTFORGE_V2_IMAGE_FORMAT": "d3d3b84bb5c14ca5d0f869f9572010cb8cd5171d28f4fe7a511f634d63ae844c",
@@ -275,8 +276,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
         "PROMPTFORGE_V2_SINGLE_LORA": "f6e90db2c65de1259fe38820ac566d99de6a2748739876a5c551bf8cf51e7603",
-        "PROMPTFORGE_V2_SUBJECT_MASK": "ab247e4f3bba3176c382c7f9aee36dfec5a054938b4409c145a4305d68d6d309",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_SUBJECT_MASK": "ab247e4f3bba3176c382c7f9aee36dfec5a054938b4409c145a4305d68d6d309"
       }
     },
     {
@@ -294,6 +294,7 @@
         "ComfyUI-PromptForge"
       ],
       "node_types": [
+        "PROMPTFORGE_V2_IMAGE_COMPARE",
         "PROMPTFORGE_V2_IMAGE_DECODE",
         "PROMPTFORGE_V2_IMAGE_ENCODE",
         "PROMPTFORGE_V2_IMAGE_FORMAT",
@@ -312,8 +313,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
         "PROMPTFORGE_V2_SINGLE_LORA",
-        "PROMPTFORGE_V2_SUBJECT_MASK",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_SUBJECT_MASK"
       ],
       "roles": {
         "model": "1",
@@ -327,7 +327,6 @@
         "subject_mask_2": "9",
         "edit_mask_2": "10",
         "edit_prepare": "11",
-        "writer_model": "12",
         "prompt": "13",
         "prompt_writer": "14",
         "prompt_review": "15",
@@ -338,7 +337,8 @@
         "decode": "20",
         "save_image": "21",
         "presets": "22",
-        "run_inspect": "23"
+        "run_inspect": "23",
+        "compare": "25"
       },
       "placeholders": [
         {
@@ -432,10 +432,11 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "Krea 2 turbo baseline: euler/simple, 10 steps, CFG 1, NAG off; verify against the selected checkpoint."
       ],
       "schema_sha256": {
+        "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",
         "PROMPTFORGE_V2_IMAGE_DECODE": "2b89eb46ea957c783386b4a03d8a5f3621a6c8a1c84ffd6f3536c8b551e99202",
         "PROMPTFORGE_V2_IMAGE_ENCODE": "24016358a66701c7256dcd6cce6e3858eb102d123186e9b08480f96a2c773e5a",
         "PROMPTFORGE_V2_IMAGE_FORMAT": "d3d3b84bb5c14ca5d0f869f9572010cb8cd5171d28f4fe7a511f634d63ae844c",
@@ -454,8 +455,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
         "PROMPTFORGE_V2_SINGLE_LORA": "f6e90db2c65de1259fe38820ac566d99de6a2748739876a5c551bf8cf51e7603",
-        "PROMPTFORGE_V2_SUBJECT_MASK": "ab247e4f3bba3176c382c7f9aee36dfec5a054938b4409c145a4305d68d6d309",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_SUBJECT_MASK": "ab247e4f3bba3176c382c7f9aee36dfec5a054938b4409c145a4305d68d6d309"
       }
     },
     {
@@ -473,6 +473,7 @@
         "ComfyUI-PromptForge"
       ],
       "node_types": [
+        "PROMPTFORGE_V2_IMAGE_COMPARE",
         "PROMPTFORGE_V2_IMAGE_COMPOSITE",
         "PROMPTFORGE_V2_IMAGE_DECODE",
         "PROMPTFORGE_V2_IMAGE_ENCODE",
@@ -494,8 +495,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
         "PROMPTFORGE_V2_SINGLE_LORA",
-        "PROMPTFORGE_V2_SUBJECT_MASK",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_SUBJECT_MASK"
       ],
       "roles": {
         "model": "1",
@@ -508,7 +508,6 @@
         "subject_mask_1": "8",
         "edit_mask_1": "9",
         "edit_prepare": "10",
-        "writer_model": "11",
         "prompt": "12",
         "prompt_writer": "13",
         "prompt_review": "14",
@@ -521,7 +520,8 @@
         "composite_result": "21",
         "save_image": "22",
         "presets": "23",
-        "run_inspect": "24"
+        "run_inspect": "24",
+        "compare": "26"
       },
       "placeholders": [
         {
@@ -609,11 +609,12 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "SAM3 automatic mask inference is untested with weights; a manual/alpha mask can replace Subject Mask.",
         "Krea 2 turbo baseline: euler/simple, 10 steps, CFG 1, NAG off; verify against the selected checkpoint."
       ],
       "schema_sha256": {
+        "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",
         "PROMPTFORGE_V2_IMAGE_COMPOSITE": "f5db04cf2760a00766425b5f445fee933a5a148a7482a190a5ee7f3972af1b41",
         "PROMPTFORGE_V2_IMAGE_DECODE": "2b89eb46ea957c783386b4a03d8a5f3621a6c8a1c84ffd6f3536c8b551e99202",
         "PROMPTFORGE_V2_IMAGE_ENCODE": "24016358a66701c7256dcd6cce6e3858eb102d123186e9b08480f96a2c773e5a",
@@ -635,8 +636,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
         "PROMPTFORGE_V2_SINGLE_LORA": "f6e90db2c65de1259fe38820ac566d99de6a2748739876a5c551bf8cf51e7603",
-        "PROMPTFORGE_V2_SUBJECT_MASK": "ab247e4f3bba3176c382c7f9aee36dfec5a054938b4409c145a4305d68d6d309",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_SUBJECT_MASK": "ab247e4f3bba3176c382c7f9aee36dfec5a054938b4409c145a4305d68d6d309"
       }
     },
     {
@@ -654,6 +654,7 @@
         "ComfyUI-PromptForge"
       ],
       "node_types": [
+        "PROMPTFORGE_V2_IMAGE_COMPARE",
         "PROMPTFORGE_V2_IMAGE_DECODE",
         "PROMPTFORGE_V2_IMAGE_ENCODE",
         "PROMPTFORGE_V2_IMAGE_FORMAT",
@@ -667,14 +668,12 @@
         "PROMPTFORGE_V2_LORA_STACK",
         "PROMPTFORGE_V2_PRESETS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
-        "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_RUN_INSPECT"
       ],
       "roles": {
         "model": "1",
         "loras": "2",
         "format": "3",
-        "writer_model": "4",
         "prompt": "5",
         "prompt_writer": "6",
         "prompt_review": "7",
@@ -685,7 +684,8 @@
         "decode": "12",
         "save_image": "13",
         "presets": "14",
-        "run_inspect": "15"
+        "run_inspect": "15",
+        "compare": "17"
       },
       "placeholders": [
         {
@@ -735,10 +735,11 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "MOSS baseline from the legacy workflow: er_sde/bong_tangent, 8 steps, CFG 1 for text to image."
       ],
       "schema_sha256": {
+        "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",
         "PROMPTFORGE_V2_IMAGE_DECODE": "2b89eb46ea957c783386b4a03d8a5f3621a6c8a1c84ffd6f3536c8b551e99202",
         "PROMPTFORGE_V2_IMAGE_ENCODE": "24016358a66701c7256dcd6cce6e3858eb102d123186e9b08480f96a2c773e5a",
         "PROMPTFORGE_V2_IMAGE_FORMAT": "d3d3b84bb5c14ca5d0f869f9572010cb8cd5171d28f4fe7a511f634d63ae844c",
@@ -752,8 +753,7 @@
         "PROMPTFORGE_V2_LORA_STACK": "c86a879a8b4d75178908c8cb6c817240420484dd50dc29ba5560806ac0113875",
         "PROMPTFORGE_V2_PRESETS": "046808dbaed407846d58730ee3a374f7d395a85b4f3d5bae2cbf956ada1e82cc",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
-        "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5"
       }
     },
     {
@@ -771,6 +771,7 @@
         "ComfyUI-PromptForge"
       ],
       "node_types": [
+        "PROMPTFORGE_V2_IMAGE_COMPARE",
         "PROMPTFORGE_V2_IMAGE_DECODE",
         "PROMPTFORGE_V2_IMAGE_ENCODE",
         "PROMPTFORGE_V2_IMAGE_FORMAT",
@@ -784,14 +785,12 @@
         "PROMPTFORGE_V2_LORA_STACK",
         "PROMPTFORGE_V2_PRESETS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
-        "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_RUN_INSPECT"
       ],
       "roles": {
         "model": "1",
         "loras": "2",
         "format": "3",
-        "writer_model": "4",
         "prompt": "5",
         "prompt_writer": "6",
         "prompt_review": "7",
@@ -802,7 +801,8 @@
         "decode": "12",
         "save_image": "13",
         "presets": "14",
-        "run_inspect": "15"
+        "run_inspect": "15",
+        "compare": "17"
       },
       "placeholders": [
         {
@@ -852,10 +852,11 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "Anima baseline from the model card: er_sde/simple, 30 steps, CFG 4.5."
       ],
       "schema_sha256": {
+        "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",
         "PROMPTFORGE_V2_IMAGE_DECODE": "2b89eb46ea957c783386b4a03d8a5f3621a6c8a1c84ffd6f3536c8b551e99202",
         "PROMPTFORGE_V2_IMAGE_ENCODE": "24016358a66701c7256dcd6cce6e3858eb102d123186e9b08480f96a2c773e5a",
         "PROMPTFORGE_V2_IMAGE_FORMAT": "d3d3b84bb5c14ca5d0f869f9572010cb8cd5171d28f4fe7a511f634d63ae844c",
@@ -869,8 +870,7 @@
         "PROMPTFORGE_V2_LORA_STACK": "c86a879a8b4d75178908c8cb6c817240420484dd50dc29ba5560806ac0113875",
         "PROMPTFORGE_V2_PRESETS": "046808dbaed407846d58730ee3a374f7d395a85b4f3d5bae2cbf956ada1e82cc",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
-        "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5"
       }
     },
     {
@@ -910,8 +910,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP"
       ],
       "roles": {
         "model": "1",
@@ -921,7 +920,6 @@
         "speedup": "5",
         "format": "6",
         "references": "7",
-        "writer_model": "8",
         "prompt": "9",
         "prompt_writer": "10",
         "prompt_review": "11",
@@ -1009,7 +1007,7 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
         "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
       ],
@@ -1036,8 +1034,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS": "5423901b2b1e6e6ec2de5394b5b35621e8bf1803fc57404809e5072bed0230e1",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
       }
     },
     {
@@ -1078,8 +1075,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP"
       ],
       "roles": {
         "model": "1",
@@ -1090,7 +1086,6 @@
         "format": "6",
         "first_frame": "7",
         "references": "8",
-        "writer_model": "9",
         "prompt": "10",
         "prompt_writer": "11",
         "prompt_review": "12",
@@ -1189,7 +1184,7 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
         "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
       ],
@@ -1217,8 +1212,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS": "5423901b2b1e6e6ec2de5394b5b35621e8bf1803fc57404809e5072bed0230e1",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
       }
     },
     {
@@ -1259,8 +1253,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP"
       ],
       "roles": {
         "model": "1",
@@ -1271,7 +1264,6 @@
         "format": "6",
         "last_frame": "7",
         "references": "8",
-        "writer_model": "9",
         "prompt": "10",
         "prompt_writer": "11",
         "prompt_review": "12",
@@ -1370,7 +1362,7 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
         "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
       ],
@@ -1398,8 +1390,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS": "5423901b2b1e6e6ec2de5394b5b35621e8bf1803fc57404809e5072bed0230e1",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
       }
     },
     {
@@ -1440,8 +1431,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP"
       ],
       "roles": {
         "model": "1",
@@ -1453,7 +1443,6 @@
         "first_frame": "7",
         "last_frame": "8",
         "references": "9",
-        "writer_model": "10",
         "prompt": "11",
         "prompt_writer": "12",
         "prompt_review": "13",
@@ -1563,7 +1552,7 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
         "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
       ],
@@ -1591,8 +1580,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS": "5423901b2b1e6e6ec2de5394b5b35621e8bf1803fc57404809e5072bed0230e1",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
       }
     },
     {
@@ -1633,8 +1621,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_REFERENCES_MANAGER",
         "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP"
       ],
       "roles": {
         "model": "1",
@@ -1645,7 +1632,6 @@
         "format": "6",
         "reference_board": "7",
         "references": "8",
-        "writer_model": "9",
         "prompt": "10",
         "prompt_writer": "11",
         "prompt_review": "12",
@@ -1733,7 +1719,7 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
         "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
       ],
@@ -1761,8 +1747,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_REFERENCES_MANAGER": "8bfdb671f7700112b05dfb94bc8c5549bfb9cb58045f43c708368df5fb9d8cd6",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
       }
     },
     {
@@ -1800,8 +1785,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP"
       ],
       "roles": {
         "model": "1",
@@ -1811,7 +1795,6 @@
         "speedup": "5",
         "format": "6",
         "references": "7",
-        "writer_model": "8",
         "prompt": "9",
         "prompt_writer": "10",
         "prompt_review": "11",
@@ -1897,7 +1880,7 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "Fill both blank parts_json entries; each part must have explicit text and positive duration.",
         "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
         "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
@@ -1923,8 +1906,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS": "5423901b2b1e6e6ec2de5394b5b35621e8bf1803fc57404809e5072bed0230e1",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
       }
     },
     {
@@ -1963,8 +1945,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_REFERENCES_MANAGER",
         "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP"
       ],
       "roles": {
         "model": "1",
@@ -1975,7 +1956,6 @@
         "format": "6",
         "reference_board": "7",
         "references": "8",
-        "writer_model": "9",
         "prompt": "10",
         "prompt_writer": "11",
         "prompt_review": "12",
@@ -2061,7 +2041,7 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "Fill both blank parts_json entries; each part must have explicit text and positive duration.",
         "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
         "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
@@ -2088,8 +2068,7 @@
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_REFERENCES_MANAGER": "8bfdb671f7700112b05dfb94bc8c5549bfb9cb58045f43c708368df5fb9d8cd6",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
       }
     },
     {
@@ -2133,8 +2112,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS",
         "PROMPTFORGE_V2_PROMPT_INSPECT",
         "PROMPTFORGE_V2_RUN_INSPECT",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "PROMPTFORGE_V2_WRITER_MODEL"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP"
       ],
       "roles": {
         "model": "1",
@@ -2146,7 +2124,6 @@
         "source_video": "7",
         "source_clip": "8",
         "references": "9",
-        "writer_model": "10",
         "prompt": "11",
         "prompt_writer": "12",
         "prompt_review": "13",
@@ -2247,7 +2224,7 @@
       ],
       "notes": [
         "Fill blank prompt text before queueing.",
-        "Raw mode skips writer execution; idea/action needs Writer Model.",
+        "Raw mode skips writer execution; idea/action needs a writer model, picked on the Prompt Writer.",
         "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
         "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
       ],
@@ -2278,8 +2255,7 @@
         "PROMPTFORGE_V2_PREVIEW_SETTINGS": "5423901b2b1e6e6ec2de5394b5b35621e8bf1803fc57404809e5072bed0230e1",
         "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
         "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427",
-        "PROMPTFORGE_V2_WRITER_MODEL": "21e5a91e839c94944299f4604f8bf6075279693993f43df964612d982dd8b377"
+        "PROMPTFORGE_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
       }
     }
   ]

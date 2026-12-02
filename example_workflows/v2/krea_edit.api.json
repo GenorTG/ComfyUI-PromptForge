@@ -177,19 +177,6 @@
       "title": "Edit Prepare"
     }
   },
-  "9": {
-    "class_type": "PROMPTFORGE_V2_WRITER_MODEL",
-    "inputs": {
-      "model": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
-      "quantization": "auto",
-      "context_size": 0,
-      "local_model_path": "",
-      "mmproj_path": ""
-    },
-    "_meta": {
-      "title": "Writer Model"
-    }
-  },
   "10": {
     "class_type": "PROMPTFORGE_V2_IMAGE_PROMPT",
     "inputs": {
@@ -211,7 +198,8 @@
         "3",
         0
       ],
-      "idea_advanced": ""
+      "idea_advanced": "",
+      "negative_goes_to": "writer and encoder"
     },
     "_meta": {
       "title": "Prompt"
@@ -236,15 +224,16 @@
         "10",
         0
       ],
-      "writer_model": [
-        "9",
-        0
-      ],
       "text": [
         "10",
         1
       ],
-      "length_words": 0
+      "length_words": 0,
+      "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+      "llm_quantization": "auto",
+      "llm_context_size": 0,
+      "llm_local_path": "",
+      "llm_mmproj_path": ""
     },
     "_meta": {
       "title": "Prompt Writer"
@@ -324,7 +313,8 @@
         0
       ],
       "easycache": false,
-      "easycache_threshold": 0.2
+      "easycache_threshold": 0.2,
+      "second_stage": true
     },
     "_meta": {
       "title": "Sampling First"
@@ -369,7 +359,6 @@
     "inputs": {
       "method": "SesquiLSR Wan 2.1",
       "scale": 1.41,
-      "enabled": false,
       "pipe": [
         "15",
         0
@@ -387,7 +376,7 @@
     "class_type": "PROMPTFORGE_V2_IMAGE_DECODE",
     "inputs": {
       "pipe": [
-        "16",
+        "21",
         0
       ],
       "vae": [
@@ -395,7 +384,7 @@
         3
       ],
       "latent": [
-        "16",
+        "21",
         1
       ]
     },
@@ -445,6 +434,34 @@
     },
     "_meta": {
       "title": "Run Inspect"
+    }
+  },
+  "21": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_REFINE",
+    "inputs": {
+      "pipe": [
+        "16",
+        0
+      ],
+      "latent": [
+        "16",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Refine"
+    }
+  },
+  "22": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+    "inputs": {
+      "pipe": [
+        "17",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Compare"
     }
   }
 }

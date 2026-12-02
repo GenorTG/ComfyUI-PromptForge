@@ -162,19 +162,6 @@
       "title": "References"
     }
   },
-  "10": {
-    "class_type": "PROMPTFORGE_V2_WRITER_MODEL",
-    "inputs": {
-      "model": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
-      "quantization": "auto",
-      "context_size": 0,
-      "local_model_path": "",
-      "mmproj_path": ""
-    },
-    "_meta": {
-      "title": "Writer Model"
-    }
-  },
   "11": {
     "class_type": "PROMPTFORGE_V2_H3_PROMPT",
     "inputs": {
@@ -196,7 +183,8 @@
         "5",
         0
       ],
-      "idea_advanced": ""
+      "idea_advanced": "",
+      "negative_goes_to": "writer and encoder"
     },
     "_meta": {
       "title": "Prompt"
@@ -221,15 +209,16 @@
         "11",
         0
       ],
-      "writer_model": [
-        "10",
-        0
-      ],
       "text": [
         "11",
         1
       ],
-      "length_words": 0
+      "length_words": 0,
+      "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+      "llm_quantization": "auto",
+      "llm_context_size": 0,
+      "llm_local_path": "",
+      "llm_mmproj_path": ""
     },
     "_meta": {
       "title": "Prompt Writer"

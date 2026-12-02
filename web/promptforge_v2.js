@@ -485,7 +485,7 @@ function livePreviewUI(node) {
 }
 
 const SIZES = {
-  PROMPTFORGE_V2_LORA_STACK: [560, 620],
+  PROMPTFORGE_V2_LORA_STACK: [959, 636],
   PROMPTFORGE_V2_SINGLE_LORA: [400, 260],
   PROMPTFORGE_V2_PRESETS: [420, 380],
   PROMPTFORGE_V2_PROMPT_LIBRARY: [400, 320],
@@ -502,6 +502,29 @@ const SIZES = {
   PROMPTFORGE_V2_IMAGE_SAVE: [440, 480],
   PROMPTFORGE_V2_H3_PREVIEW_SAVE: [440, 430],
 };
+
+// with the size taken from the pipe's Format node, the node's own size settings only confuse: show them when that is turned off
+function followPipeFormat(node) {
+  const toggle = widget(node, "pipe_format");
+  if (!toggle) return;
+  const own = ["width", "height", "batch_size"].map((name) => widget(node, name)).filter(Boolean);
+  const sizes = new Map(own.map((item) => [item, item.computeSize]));
+  const apply = () => {
+    for (const item of own) {
+      item.hidden = !!toggle.value;
+      if (toggle.value) item.computeSize = () => [0, -4];
+      else if (sizes.get(item)) item.computeSize = sizes.get(item);
+      else delete item.computeSize;
+      if (item.inputEl) item.inputEl.style.display = toggle.value ? "none" : "";
+    }
+    node.setSize([node.size[0], Math.max(node.computeSize()[1], 40)]);
+    node.setDirtyCanvas?.(true, true);
+  };
+  const callback = toggle.callback;
+  toggle.callback = function () { const result = callback?.apply(this, arguments); apply(); return result; };
+  node.promptforgeFollowFormat = apply;
+  apply();
+}
 
 function sizeTo(node, name) {
   const wanted = SIZES[name];
@@ -524,6 +547,7 @@ app.registerExtension({
       const media = /^PROMPTFORGE_V2_LOAD_(IMAGE|VIDEO|AUDIO)$/.exec(nodeData.name);
       if (media) node.promptforgeV2Refresh = mediaUI(node, media[1].toLowerCase());
       if (nodeData.name === "PROMPTFORGE_V2_H3_PREVIEW_SAVE") encoderPresetUI(node);
+      if (nodeData.name === "PROMPTFORGE_V2_IMAGE_ENCODE") followPipeFormat(node);
       if (/_(PROMPT_INSPECT|RUN_INSPECT|PROMPT_WRITER|SAVE_METADATA)$/.test(nodeData.name)) {
         // the writer shows its text only after a run: its box starts small and the node can be made as short as its settings
         const output = panel(node, "output_inspector", /_PROMPT_WRITER$/.test(nodeData.name) ? 36 : 100);
@@ -532,6 +556,18 @@ app.registerExtension({
         output.append(text);
         node.promptforgeV2Output = text;
       }
+    };
+    // the page saves one value per widget, the panels it draws included; a node saved one value short (a widget was added since) would
+    // otherwise be read with one of its values dropped
+    const configureValues = nodeType.prototype.configure;
+    nodeType.prototype.configure = function (info) {
+      const saved = (this.widgets || []).filter((item) => item.serialize !== false).length;
+      if (Array.isArray(info?.widgets_values) && info.widgets_values.length === saved - 1) {
+        // a node ending in a text panel is missing that panel's empty slot; any other is missing its newest widget, which keeps its default
+        const last = this.widgets[this.widgets.length - 1];
+        info = { ...info, widgets_values: [...info.widgets_values, last.options?.serialize === false ? "" : last.value] };
+      }
+      return configureValues.call(this, info);
     };
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
@@ -548,7 +584,7 @@ app.registerExtension({
       const node = this;
       let tries = 0;
       const mount = () => {
-        if (node.domWidgets?.length || tries > 40) { buildUi(node); node.promptforgeV2Refresh?.(); return; }
+        if (node.domWidgets?.length || tries > 40) { buildUi(node); node.promptforgeV2Refresh?.(); node.promptforgeFollowFormat?.(); return; }
         tries += 1;
         requestAnimationFrame(mount);
       };

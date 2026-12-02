@@ -10,8 +10,9 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py show ID                     nodes, safe settings and wiring
     python tools/workflows.py upgrade ID                  give older PromptForge nodes their new settings
     python tools/workflows.py apply ID plan.json          edit: set, mode, move, size, title, add, connect, disconnect, remove
-    python tools/workflows.py tidy ID                     push overlapping nodes apart and grow groups around them
+    python tools/workflows.py tidy ID                     grow nodes to the height their settings need, push overlapping nodes apart and grow groups around them
     python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
+    python tools/workflows.py widen ID [--type T --width N]  make a node type wider and move what lies to its right over
     python tools/workflows.py template ID out.json        a blank template with your layout and technical settings
     python tools/workflows.py restore ID                  put the last backup back
 
@@ -179,7 +180,8 @@ def workflow_id(path):
 
 
 def workflow_files(root):
-    return sorted(path for path in root.rglob("*.json") if not path.name.startswith("."))
+    # a folder or file starting with a dot is the sync tool's (older versions of a file), not a workflow
+    return sorted(path for path in root.rglob("*.json") if not any(part.startswith(".") for part in path.relative_to(root).parts))
 
 
 def locate(args, ref):
@@ -264,9 +266,290 @@ def show(catalogue, data):
         print(f"  {subgraphs} subgraphs (their insides are not shown or edited)")
 
 
+WRITER_PICKER = {"model": "writer_llm", "quantization": "llm_quantization", "context_size": "llm_context_size",
+                 "local_model_path": "llm_local_path", "mmproj_path": "llm_mmproj_path"}
+
+
+def retire_writer_model(catalogue, data):
+    """The writer model is picked on the Prompt Writer now: move each Writer Model node's choice there and remove the node."""
+    changes, editor = [], Editor(catalogue, data)
+    for node in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_WRITER_MODEL"]:
+        links = [link for link in data.get("links", []) if link[1] == node["id"]]
+        targets = [next(other for other in data["nodes"] if other["id"] == link[3]) for link in links]
+        writers = [target for target in targets if str(target.get("type")).endswith("PROMPT_WRITER")]
+        mapped = catalogue.mapped(node)
+        if mapped is None or not writers or any(target not in writers and not str(target.get("type")).endswith("H3_SEQUENCE") for target in targets):
+            changes.append(f"[{node['id']}] Writer Model: kept, it feeds something other than Prompt Writers")
+            continue
+        saved = copy.deepcopy(data)
+        try:
+            for writer in writers:
+                for name, _, _, value in mapped:
+                    if name in WRITER_PICKER:
+                        # a model list differs from machine to machine, so the value is carried as it is
+                        editor.set(writer["id"], WRITER_PICKER[name], value, replace=True, offered=False)
+            clip = next((entry.get("link") for entry in node.get("inputs", []) if entry.get("name") == "clip"), None)
+            source = next((link for link in data.get("links", []) if link[0] == clip), None) if clip is not None else None
+            for writer in writers:
+                if source is not None:
+                    editor.connect([source[1], source[2]], [writer["id"], "clip"])
+            for link in links:
+                target = next(other for other in data["nodes"] if other["id"] == link[3])
+                editor.disconnect(target["id"], target["inputs"][link[4]]["name"])
+            editor.remove(node["id"])
+        except Refused as error:
+            data.clear()
+            data.update(saved)
+            changes.append(f"[{node['id']}] Writer Model: kept ({error})")
+            continue
+        changes.append(f"[{node['id']}] Writer Model: retired into {len(writers)} Prompt Writer node(s)")
+    return changes
+
+
+def fit_slots(data):
+    """The page saves one value for every widget of a node that it saves at all, the text panels it draws included. A node whose
+    values are one short of that is read with a value dropped, so it gets the empty slot of its panel. A node with one widget the
+    page does not save keeps no spare slot."""
+    if "layout" not in FRONTEND:
+        file = PACK / "tools" / "frontend_widgets.json"
+        FRONTEND["layout"] = json.loads(file.read_text()) if file.is_file() else {"widgets": {}, "one_unsaved": []}
+    layout = FRONTEND["layout"]
+    fixed = 0
+    for node in data["nodes"]:
+        names, values = layout["widgets"].get(node.get("type")), node.get("widgets_values")
+        if not names or not isinstance(values, list):
+            continue
+        if len(values) == len(names) - 1:
+            values.append("")
+            fixed += 1
+        elif node["type"] in layout["one_unsaved"] and len(values) == len(names) + 1 and values[-1] == "":
+            values.pop()
+            fixed += 1
+    return fixed
+
+
+FRONTEND = {}
+# the image Sampling Settings hold both stages' settings, so the old first-pass titles misled
+IMAGE_TITLES = {"PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS": ("Sampling First", "Sampling Settings"),
+                "PROMPTFORGE_V2_IMAGE_SAMPLE": ("Sample First", "Sample"),
+                "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE": ("Second Stage: Upscale and Refine", "Latent Upscale")}
+
+
+def add_refine_nodes(catalogue, data):
+    """The image second stage is Latent Upscale then Refine, as in MiniMax. A Latent Upscale that still sampled itself gets a Refine
+    node below it, and whatever read the upscale's outputs reads the Refine's."""
+    added = []
+    if "PROMPTFORGE_V2_IMAGE_REFINE" not in catalogue.info:
+        return added
+    editor = Editor(catalogue, data)
+    for upscale in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE"]:
+        later = [link for link in data.get("links", []) if link[1] == upscale["id"]]
+        wired = {node["id"] for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"
+                 and any(link[3] == node["id"] and link[1] == upscale["id"] for link in data.get("links", []))}
+        if wired:
+            continue
+        x, y = list(upscale["pos"].values()) if isinstance(upscale["pos"], dict) else upscale["pos"]
+        height = upscale["size"][1] if not isinstance(upscale["size"], dict) else upscale["size"]["1"]
+        editor.add("PROMPTFORGE_V2_IMAGE_REFINE", [x, y + height + GAP + TITLE_HEIGHT], name="refine", size=(372, 90), title="Refine")
+        refine = editor.node("refine")
+        refine["outputs"][0]["links"], refine["outputs"][1]["links"] = [], []
+        for link in later:
+            link[1] = refine["id"]
+            refine["outputs"][link[2]]["links"].append(link[0])
+        for output in upscale.get("outputs", []):
+            output["links"] = []
+        editor.connect([upscale["id"], 0], [refine["id"], "pipe"])
+        editor.connect([upscale["id"], 1], [refine["id"], "latent"])
+        added.append(f"[{refine['id']}] Refine added after [{upscale['id']}] Latent Upscale")
+    return added
+
+
+def place_refine(data):
+    """A Refine node is as big as the Sample node, so the preview of its sampling has the same room, and stands to the right of
+    its Latent Upscale on the same line. Whatever lay to the right moves over, Decode and the like stay under the upscale."""
+    moved = 0
+    samples = [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAMPLE" and not isinstance(node["size"], dict)]
+    for refine in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"]:
+        link = next((link for link in data.get("links", []) if link[3] == refine["id"]), None)
+        upscale = next((node for node in data["nodes"] if link and node["id"] == link[1]), None)
+        if not samples or upscale is None or isinstance(upscale["pos"], dict) or isinstance(refine["pos"], dict):
+            continue
+        width, height = min(samples, key=lambda node: abs(node["pos"][1] - upscale["pos"][1]))["size"]
+        left, top = upscale["pos"][0] + upscale["size"][0] + GAP, upscale["pos"][1]
+        if refine["pos"] == [left, top] and refine["size"] == [width, height]:
+            continue
+        old_right = upscale["pos"][0] + upscale["size"][0]
+        for other in data["nodes"]:
+            if other is not refine and not isinstance(other["pos"], dict) and other["pos"][0] >= old_right - 10:
+                other["pos"] = [other["pos"][0] + width + GAP, other["pos"][1]]
+        for group in data.get("groups", []):
+            gleft, gtop, span, tall = group["bounding"]
+            if gleft >= old_right - 10:
+                group["bounding"] = [gleft + width + GAP, gtop, span, tall]
+            elif gleft <= upscale["pos"][0] and gleft + span >= old_right - 10:
+                group["bounding"] = [gleft, gtop, span + width + GAP, max(tall, top + height + GAP - gtop)]
+        refine["pos"], refine["size"] = [left, top], [width, height]
+        for later in data.get("links", []):
+            node = next(node for node in data["nodes"] if node["id"] == later[3]) if later[1] == refine["id"] else None
+            if node and not isinstance(node["pos"], dict) and abs(node["pos"][0] - upscale["pos"][0]) < 400:
+                node["pos"] = [node["pos"][0], upscale["pos"][1] + upscale["size"][1] + GAP + TITLE_HEIGHT]
+        moved += 1
+    return moved
+
+
+def colour_refine(data):
+    """Refine has the colours of the Latent Upscale it follows: both belong to the second stage."""
+    done = 0
+    for refine in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"]:
+        link = next((link for link in data.get("links", []) if link[3] == refine["id"]), None)
+        upscale = next((node for node in data["nodes"] if link and node["id"] == link[1]), None)
+        colours = (upscale or {}).get("color"), (upscale or {}).get("bgcolor")
+        if upscale is not None and colours[0] and (refine.get("color"), refine.get("bgcolor")) != colours:
+            refine["color"], refine["bgcolor"] = colours
+            done += 1
+    return done
+
+
+def add_compare_node(catalogue, data):
+    """An image workflow gets the optional Image Compare below its Save Image, on the pipe the Save reads, with the Save's colours.
+    The group around the Save grows to hold it."""
+    kinds = [node.get("type", "") for node in data["nodes"]]
+    saves = [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAVE" and not isinstance(node["pos"], dict)]
+    if "PROMPTFORGE_V2_IMAGE_COMPARE" not in catalogue.info or "PROMPTFORGE_V2_IMAGE_COMPARE" in kinds or len(saves) != 1 or any("_H3_" in kind for kind in kinds):
+        return []
+    save = saves[0]
+    link = next((link for link in data.get("links", []) if link[3] == save["id"] and link[5] == "PROMPTFORGE_V2_PIPE"), None)
+    if link is None:
+        return []
+    editor = Editor(catalogue, data)
+    top = save["pos"][1] + save["size"][1] + GAP + TITLE_HEIGHT
+    editor.add("PROMPTFORGE_V2_IMAGE_COMPARE", [save["pos"][0], top], name="compare", size=(560, 560), title="Compare")
+    compare = editor.node("compare")
+    editor.connect([link[1], link[2]], [compare["id"], "pipe"])
+    for key in ("color", "bgcolor"):
+        if save.get(key):
+            compare[key] = save[key]
+    x0, y0, x1, y1 = box(save)
+    for group in data.get("groups", []):
+        left, above, span, tall = group["bounding"]
+        if not isinstance(group["bounding"], dict) and left <= (x0 + x1) / 2 <= left + span and above <= (y0 + y1) / 2 <= above + tall:
+            group["bounding"] = [left, above, max(span, save["pos"][0] + 560 + GAP - left), max(tall, top + 560 + GAP - above)]
+    return [f"[{compare['id']}] Compare added below [{save['id']}] Save Image"]
+
+
+def fit_groups(data):
+    """Each node belongs to the smallest group around its middle and every group is cut to its own nodes, so a group reaching down over
+    the next stage shrinks back. An Intent group without reference nodes is not called a references group."""
+    groups = data.get("groups", [])
+    own = {id(group): [] for group in groups}
+    for node in data["nodes"]:
+        x0, y0, x1, y1 = box(node)
+        around = [group for group in groups if group["bounding"][0] <= (x0 + x1) / 2 <= group["bounding"][0] + group["bounding"][2]
+                  and group["bounding"][1] <= (y0 + y1) / 2 <= group["bounding"][1] + group["bounding"][3]]
+        if around:
+            own[id(min(around, key=lambda group: group["bounding"][2] * group["bounding"][3]))].append(node)
+    done = 0
+    for group in groups:
+        nodes = own[id(group)]
+        if not nodes or isinstance(group["bounding"], dict):
+            continue
+        boxes = [box(node) for node in nodes]
+        left, top = min(group["bounding"][0], min(b[0] for b in boxes) - GAP), min(group["bounding"][1], min(b[1] for b in boxes) - 2 * GAP)
+        fitted = [left, top, max(b[2] for b in boxes) + GAP - left, max(b[3] for b in boxes) + GAP - top]
+        if fitted != group["bounding"]:
+            group["bounding"] = fitted
+            done += 1
+        kinds = {node.get("type", "") for node in nodes}
+        if group.get("title") == "02 Intent & References" and not any(kind.endswith(("LOAD_IMAGE", "LOAD_VIDEO", "LOAD_AUDIO", "REFERENCES_MANAGER", "H3_REFERENCES", "SUBJECT_MASK")) for kind in kinds):
+            group["title"] = "02 Intent"
+            done += 1
+    return done
+
+
+def retitle_image_stages(data):
+    """Renames the shipped titles of the image sampling nodes; a title you typed stays."""
+    done = 0
+    for node in data["nodes"]:
+        old, new = IMAGE_TITLES.get(node.get("type"), (None, None))
+        if old and node.get("title") == old:
+            node["title"] = new
+            done += 1
+    return done
+
+
+def fit_heights(data):
+    """The page grows a node to the height its widgets need when it loads, over whatever lies below it. A node saved shorter
+    than that (widgets were added since) gets the height, and tidy then moves what it now covers."""
+    fit_slots({"nodes": []})
+    needed, grown = FRONTEND["layout"].get("heights", {}), 0
+    for node in data["nodes"]:
+        size, height = node.get("size"), needed.get(node.get("type"))
+        if not height or isinstance(size, dict) or node.get("flags", {}).get("collapsed") or size[1] >= height:
+            continue
+        size[1] = height
+        grown += 1
+    return grown
+
+
+NEGATIVE_TARGETS = ("writer and encoder", "encoder only", "writer only")
+
+
+def place_negative_setting(data):
+    """negative_goes_to sits among the Prompt nodes' required widgets, before idea_advanced. Older files hold it after, or not at all."""
+    fit_slots({"nodes": []})
+    names = FRONTEND["layout"]["widgets"]
+    fixed = 0
+    for node in data["nodes"]:
+        layout, values = names.get(node.get("type")), node.get("widgets_values")
+        if not layout or "negative_goes_to" not in layout or not isinstance(values, list):
+            continue
+        at = layout.index("negative_goes_to")
+        if len(values) > at and values[at] in NEGATIVE_TARGETS:
+            continue
+        if len(values) > at + 1 and values[at + 1] in NEGATIVE_TARGETS:
+            values[at], values[at + 1] = values[at + 1], values[at]
+        elif len(values) >= at:
+            values.insert(at, NEGATIVE_TARGETS[0])
+        else:
+            continue
+        fixed += 1
+    return fixed
+
+
+def retire_upscale_switch(catalogue, data):
+    """The second stage switch is in Sampling Settings now: the old Latent Upscale `enabled` value moves there."""
+    enabled = None
+    for node in data["nodes"]:
+        values = node.get("widgets_values")
+        if node.get("type") == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE" and isinstance(values, list) and len(values) >= 3 and isinstance(values[2], bool):
+            enabled = bool(values.pop(2)) or bool(enabled)
+    if enabled is None:
+        return []
+    return [("second_stage", enabled)]
+
+
+def drop_old_panel_slot(catalogue, data):
+    """Nodes saved before a setting was added end in the empty slot of their text panel, where the newer definition has a number or a
+    switch. When everything before that slot lines up with the first settings, the slot goes and the upgrade adds the new defaults."""
+    fixed = 0
+    for node in data["nodes"]:
+        values, widgets = node.get("widgets_values"), catalogue.widgets(node.get("type")) if str(node.get("type", "")).startswith("PROMPTFORGE") else []
+        if not isinstance(values, list) or not widgets or catalogue.mapped(node) is not None or values[-1:] != [""] or len(values) > len(widgets):
+            continue
+        if catalogue.mapped(dict(node, widgets_values=values[:-1])) is not None:
+            values.pop()
+            fixed += 1
+    return fixed
+
+
 def upgrade(catalogue, data):
     """Appends the defaults of settings added to PromptForge nodes since the workflow was saved."""
     changes = []
+    if drop_old_panel_slot(catalogue, data):
+        changes.append("old panel slot dropped")
+    if place_negative_setting(data):
+        changes.append("negative_goes_to moved into place")
+    switch = retire_upscale_switch(catalogue, data)
     for node in data["nodes"]:
         kind = node.get("type", "")
         if not kind.startswith("PROMPTFORGE"):
@@ -287,10 +570,32 @@ def upgrade(catalogue, data):
         if not added:
             continue
         node["widgets_values"] = node.get("widgets_values", []) + [catalogue.default(wkind, options) for _, wkind, options in added]
+        if kind == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE" and any(name == "mode" for name, _, _ in added):
+            # a scale somebody set keeps working: the new default mode is a percentage
+            names = [name for name, _, _ in catalogue.widgets(kind)]
+            if abs(float(node["widgets_values"][names.index("scale")]) - 1.41) > 0.005:
+                node["widgets_values"][names.index("mode")] = "scale per side"
         named = node.get("properties", {}).get("promptforge_v2_widget_values")
         if isinstance(named, dict):
             named.update({name: catalogue.default(wkind, options) for name, wkind, options in added})
         changes.append(f"[{node['id']}] {kind}: added {', '.join(name for name, _, _ in added)}")
+    if switch:
+        for node in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS"]:
+            Editor(catalogue, data).set(node["id"], "second_stage", switch[0][1])
+            changes.append(f"[{node['id']}] second stage switch moved here from Latent Upscale")
+    if "writer_llm" in {name for name, _, _ in catalogue.widgets("PROMPTFORGE_V2_IMAGE_PROMPT_WRITER")}:
+        changes += retire_writer_model(catalogue, data)
+    if fit_slots(data):
+        changes.append("empty panel slots added so the page reads every value")
+    changes += add_refine_nodes(catalogue, data)
+    compared = add_compare_node(catalogue, data)
+    changes += compared
+    if retitle_image_stages(data):
+        changes.append("image sampling nodes retitled")
+    if place_refine(data) | fit_heights(data) | bool(compared):
+        changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
+    if colour_refine(data) | fit_groups(data):
+        changes.append("second stage colours and groups fitted")
     return changes
 
 
@@ -321,13 +626,13 @@ class Editor:
             values.append(self.catalogue.default(*widgets[len(values)][1:]))
         return index, widgets[index]
 
-    def set(self, node, widget, value, replace=False):
+    def set(self, node, widget, value, replace=False, offered=True):
         node = self.node(node)
         index, (name, kind, options) = self.widget(node, widget)
         old = node["widgets_values"][index]
         if kind == "STRING" and old not in ("", options.get("default")) and not replace:
             raise Refused(f"Node {node['id']} {name} holds text of yours. Add \"replace\": true to overwrite it.")
-        if kind == "COMBO" and options.get("options") and value not in options["options"]:
+        if offered and kind == "COMBO" and options.get("options") and value not in options["options"]:
             raise Refused(f"Node {node['id']} {name} does not offer that value.")
         number = isinstance(value, (int, float)) and not isinstance(value, bool)
         if kind in ("INT", "FLOAT") and not number or kind == "BOOLEAN" and not isinstance(value, bool) or kind == "STRING" and not isinstance(value, str):
@@ -478,6 +783,31 @@ def tidy(data):
     return moved
 
 
+def widen(data, kind, width):
+    """Makes every node of a type at least `width` wide; whatever lies to its right, groups included, moves over by the same amount."""
+    done = 0
+    for node in [node for node in data["nodes"] if node.get("type") == kind]:
+        size = node["size"]
+        wide = size[0] if not isinstance(size, dict) else size["0"]
+        if wide >= width:
+            continue
+        pos = node["pos"] if not isinstance(node["pos"], dict) else list(node["pos"].values())
+        old_right, delta = pos[0] + wide, width - wide
+        node["size"] = [width, size[1]] if not isinstance(size, dict) else {"0": width, "1": size["1"]}
+        for other in data["nodes"]:
+            where = other["pos"]
+            if other is not node and not isinstance(where, dict) and where[0] >= old_right - 10:
+                other["pos"] = [where[0] + delta, where[1]]
+        for group in data.get("groups", []):
+            left, top, span, height = group["bounding"]
+            if left >= old_right - 10:
+                group["bounding"] = [left + delta, top, span, height]
+            elif left <= pos[0] and left + span >= old_right - 10:
+                group["bounding"] = [left, top, span + delta, height]
+        done += 1
+    return done
+
+
 def keyed(data):
     """Nodes by what they are for: the PromptForge role when saved, else the type and its place among that type."""
     seen, result = Counter(), {}
@@ -611,7 +941,18 @@ def run(args):
             raise Refused("layout needs --like ID.")
         print(f"Placed {copy_layout(data, checked(read(locate(args, args.like))))} of {len(data['nodes'])} nodes.")
     elif args.command == "tidy":
+        print(f"Grew {fit_heights(data)} nodes to the height their settings need.")
         print(f"Moved {tidy(data)} nodes.")
+    elif args.command == "slots":
+        fixed = fit_slots(data)
+        print(f"Fixed {fixed} nodes.")
+        if not fixed:
+            return
+    elif args.command == "widen":
+        changed = widen(data, args.type, args.width)
+        print(f"Widened {changed} nodes.")
+        if not changed:
+            return
     else:
         catalogue = load_catalogue(args)
         if args.command == "show":
@@ -628,7 +969,7 @@ def run(args):
         if args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
-            if not any(": added " in change for change in changes):
+            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "Compare added", "panel slots", "moved into place", "switch moved", "slot dropped", "retitled", "make room", "groups fitted")):
                 return
         else:
             if not args.out:
@@ -641,10 +982,12 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore"])
+    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore", "widen", "slots"])
     parser.add_argument("ref", nargs="?")
     parser.add_argument("out", nargs="?", help="plan file for apply, output file for template")
     parser.add_argument("--like")
+    parser.add_argument("--type", default="PROMPTFORGE_V2_LORA_STACK", help="widen: the node type")
+    parser.add_argument("--width", type=int, default=959, help="widen: the width every node of that type gets at least")
     parser.add_argument("--dir", type=Path, default=PACK.parents[1] / "user" / "default" / "workflows")
     parser.add_argument("--server", default=os.environ.get("COMFYUI_URL", "http://127.0.0.1:8188"))
     parser.add_argument("--object-info")
