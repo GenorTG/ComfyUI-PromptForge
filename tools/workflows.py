@@ -1,0 +1,662 @@
+#!/usr/bin/env python3
+"""Look at, update and rearrange ComfyUI workflows without showing what is written in them.
+
+Made so a helper (a person or a coding agent) can maintain your workflows. It prints node types, numbers, switches
+and a short list of technical settings. Prompts, notes, titles you typed, file names, LoRA picks and every other
+text stay hidden, and what it does not know is hidden too. Changed workflows are backed up first.
+
+    python tools/workflows.py list                        your workflows, by id
+    python tools/workflows.py find "some words"           ids of the workflows whose file name has these words
+    python tools/workflows.py show ID                     nodes, safe settings and wiring
+    python tools/workflows.py upgrade ID                  give older PromptForge nodes their new settings
+    python tools/workflows.py apply ID plan.json          edit: set, mode, move, size, title, add, connect, disconnect, remove
+    python tools/workflows.py tidy ID                     push overlapping nodes apart and grow groups around them
+    python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
+    python tools/workflows.py template ID out.json        a blank template with your layout and technical settings
+    python tools/workflows.py restore ID                  put the last backup back
+
+ID is an id from `list`, or the path of a template shipped with this pack. Node definitions are read from a running
+ComfyUI (--server) or a saved /object_info file (--object-info). Reload the page in ComfyUI after a change.
+"""
+import argparse
+import copy
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import urllib.request
+from collections import Counter
+from pathlib import Path
+
+PACK = Path(__file__).resolve().parents[1]
+TEMPLATES = PACK / "example_workflows"
+PRIMITIVES = ("INT", "FLOAT", "STRING", "BOOLEAN", "COMBO")
+CONTROL = ("fixed", "increment", "decrement", "randomize")
+# combo settings whose choices are technical; a value is shown only when the node's own definition lists it
+SAFE = {"sampler_name", "scheduler", "refine_sampler", "refine_scheduler", "mode", "transition", "seed_policy", "source",
+        "orientation", "aspect", "codec", "speed", "rate_control", "bit_depth", "encoder_preset", "weight_dtype",
+        "optimize_for", "family", "ref_image_size", "frame_fit", "retries", "checks", "thinking", "decode_with",
+        "audio_from", "output_device", "quantization", "layer_controls", "upscale_method", "kv_cache_type", "flash_attn",
+        "clip_device", "sizing", "generation", "task", "method", "role", "focus_background", "fit_mode", "position", "position_a",
+        "position_b", "crop", "attention", "attention_backend", "denoise_quality", "deblur_quality"}
+# choices that only say "no pick of my own"
+SENTINELS = {"auto", "same", "none", "(none)", "default", "as loaded", "N/A"}
+MODES = {"on": 0, "mute": 2, "bypass": 4}
+FILE_NAME = re.compile(r"\.(safetensors|gguf|ckpt|pt|pth|bin|png|jpe?g|webp|mp4|webm|mov|wav|mp3|flac|json|txt)$", re.I)
+TITLE_HEIGHT, GAP = 30, 20
+
+
+class Refused(Exception):
+    """A message of this tool's own, safe to print."""
+
+
+def read(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def write(path, data):
+    partial = Path(f"{path}.part")
+    partial.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(partial, path)
+
+
+# ---- node definitions ----
+
+class Catalogue:
+    def __init__(self, info):
+        self.info = info
+        titles = set()
+        for path in TEMPLATES.rglob("*.json"):
+            data = read(path)
+            if isinstance(data, dict) and isinstance(data.get("nodes"), list):
+                titles.update(node.get("title") for node in data["nodes"])
+                titles.update(group.get("title") for group in data.get("groups", []))
+        self.shipped_titles = titles - {None}
+
+    def inputs(self, kind):
+        spec = self.info.get(kind, {})
+        order = spec.get("input_order", {})
+        for part in ("required", "optional"):
+            entries = spec.get("input", {}).get(part, {})
+            for name in order.get(part, entries):
+                if name in entries:
+                    yield name, entries[name]
+
+    def widgets(self, kind):
+        """The widgets of a node in the order widgets_values holds them: (name, type, options)."""
+        result = []
+        for name, entry in self.inputs(kind):
+            first, options = entry[0], (entry[1] if len(entry) > 1 else {})
+            if options.get("forceInput"):
+                continue
+            if isinstance(first, list):
+                result.append((name, "COMBO", dict(options, options=first)))
+            elif first in PRIMITIVES:
+                result.append((name, first, options))
+            else:
+                continue
+            if options.get("control_after_generate") or (first == "INT" and name in ("seed", "noise_seed")):
+                result.append(("control_after_generate", "COMBO", {"options": list(CONTROL)}))
+        return result
+
+    def mapped(self, node):
+        """[(name, type, options, value)] when the saved values line up with the definition, else None."""
+        values = node.get("widgets_values", [])
+        widgets = self.widgets(node.get("type"))
+        if not isinstance(values, list):
+            return None
+        # panels a node draws on the page can save an empty or text value after the defined ones
+        if any(not isinstance(value, (str, type(None))) for value in values[len(widgets):]):
+            return None
+        for (name, kind, options), value in zip(widgets, values):
+            number = isinstance(value, (int, float)) and not isinstance(value, bool)
+            if kind in ("INT", "FLOAT") and not number or kind == "BOOLEAN" and not isinstance(value, bool) or kind == "STRING" and not isinstance(value, str):
+                return None
+        return [(*widget, value) for widget, value in zip(widgets, values)]
+
+    def default(self, kind, options):
+        if "default" in options:
+            return options["default"]
+        if kind == "COMBO":
+            choices = options.get("options") or [""]
+            return choices[0]
+        return {"INT": 0, "FLOAT": 0.0, "BOOLEAN": False, "STRING": ""}[kind]
+
+
+def safe_value(name, kind, options, value):
+    """Whether a saved value may be shown or carried into a template."""
+    if isinstance(value, (bool, int, float)) or value is None:
+        return True
+    if kind != "COMBO" or not isinstance(value, str) or FILE_NAME.search(value):
+        return False
+    if name == "control_after_generate":
+        return value in CONTROL
+    return (name in SAFE or value in SENTINELS or value == options.get("default")) and value in (options.get("options") or [])
+
+
+def masked(value):
+    return "<empty>" if value == "" else "<hidden>"
+
+
+def node_type(node):
+    kind = str(node.get("type", ""))
+    return kind if re.fullmatch(r"[\w .:+()\[\]|/·&'-]{1,90}", kind) else "<unnamed type>"
+
+
+def title_of(catalogue, node):
+    title = node.get("title")
+    if title is None:
+        return ""
+    own = catalogue.info.get(node.get("type"), {}).get("display_name")
+    return title if title == own or title in catalogue.shipped_titles else "<your title>"
+
+
+def socket_name(catalogue, node, direction, index):
+    """A socket's name as the node defines it; names stored in the file may be ones you typed."""
+    entry = node.get(direction, [])[index]
+    name = str(entry.get("name", ""))
+    spec = catalogue.info.get(node.get("type"), {})
+    if direction == "inputs":
+        known = [key for key, _ in catalogue.inputs(node.get("type"))]
+        return name if name.split(".")[0] in known and re.fullmatch(r"[\w.]+", name) else f"#{index}"
+    names = spec.get("output_name") or []
+    return str(names[index]) if index < len(names) else f"#{index}"
+
+
+# ---- workflows ----
+
+def checked(data):
+    if not isinstance(data, dict) or not isinstance(data.get("nodes"), list):
+        raise Refused("That file is not a workflow saved by the ComfyUI page (API files are not edited).")
+    return data
+
+
+def workflow_id(path):
+    return hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:8]
+
+
+def workflow_files(root):
+    return sorted(path for path in root.rglob("*.json") if not path.name.startswith("."))
+
+
+def locate(args, ref):
+    path = Path(ref)
+    if path.suffix == ".json" and path.is_file() and TEMPLATES in path.resolve().parents:
+        return path.resolve()
+    matches = [file for file in workflow_files(args.dir) if workflow_id(file) == ref]
+    if not matches:
+        raise Refused("No workflow has that id. Run `list` or `find`.")
+    return matches[0]
+
+
+def backup_folder(args):
+    return args.dir.parent / "promptforge_workflow_backups"
+
+
+def store(args, path, data):
+    folder = backup_folder(args)
+    folder.mkdir(parents=True, exist_ok=True)
+    backup = folder / f"{workflow_id(path)}-{time.time_ns()}.json"
+    shutil.copy2(path, backup)
+    write(path, data)
+    print(f"Saved. Backup: {backup}")
+
+
+def summary(path, templates):
+    data = read(path)
+    if not isinstance(data, dict) or not isinstance(data.get("nodes"), list):
+        return None
+    types = Counter(str(node.get("type")) for node in data["nodes"])
+    def likeness(other):
+        return sum((types & other).values()) / max(1, sum((types | other).values()))
+    best = max(templates, key=lambda item: likeness(item[1]), default=None)
+    close = f", {likeness(best[1]):.0%} like {best[0]}" if best and likeness(best[1]) > 0.4 else ""
+    pack = sum(count for kind, count in types.items() if kind.startswith("PROMPTFORGE"))
+    return f"{sum(types.values())} nodes ({pack} PromptForge){close}"
+
+
+def listing(args, words=""):
+    templates = []
+    for path in sorted(TEMPLATES.glob("V2_*.json")):
+        templates.append((path.stem, Counter(node["type"] for node in read(path)["nodes"])))
+    names = {name for name, _ in templates}
+    for path in workflow_files(args.dir):
+        if words and not all(word in str(path.relative_to(args.dir)).lower() for word in words.lower().split()):
+            continue
+        try:
+            text = summary(path, templates)
+        except (ValueError, OSError):
+            text = "unreadable"
+        if text:
+            shown = path.stem if path.stem in names else "(your file)"
+            print(f"{workflow_id(path)}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(path.stat().st_mtime))}  {shown}  {text}")
+
+
+def show(catalogue, data):
+    for node in sorted(data["nodes"], key=lambda node: node.get("order", 0)):
+        mode = {value: name for name, value in MODES.items()}.get(node.get("mode", 0), "other")
+        pos, size = (list(node[key].values()) if isinstance(node.get(key), dict) else node.get(key) for key in ("pos", "size"))
+        missing = "" if node.get("type") in catalogue.info else "  (no definition here)"
+        print(f"[{node['id']}] {node_type(node)}  {title_of(catalogue, node)}  {mode}  at {[round(v) for v in pos]} size {[round(v) for v in size]}{missing}")
+        mapped = catalogue.mapped(node)
+        if mapped is not None:
+            for name, kind, options, value in mapped:
+                print(f"    {name} = {json.dumps(value) if safe_value(name, kind, options, value) else masked(value)}")
+            added = [name for name, _, _ in catalogue.widgets(node.get("type"))[len(mapped):]]
+            if added:
+                print(f"    not saved yet: {', '.join(added)}")
+        elif node.get("widgets_values"):
+            values = node["widgets_values"]
+            values = values.values() if isinstance(values, dict) else values
+            print("    unmatched values:", [value if isinstance(value, (bool, int, float)) else "<hidden>" for value in values])
+    for link in data.get("links", []):
+        source, target = (next((node for node in data["nodes"] if node["id"] == link[index]), None) for index in (1, 3))
+        if source and target:
+            print(f"  {link[1]}.{socket_name(catalogue, source, 'outputs', link[2])} -> {link[3]}.{socket_name(catalogue, target, 'inputs', link[4])}")
+    for number, group in enumerate(data.get("groups", []), 1):
+        title = group.get("title") if group.get("title") in catalogue.shipped_titles else f"<group {number}>"
+        print(f"  group {title}: {[round(v) for v in group.get('bounding', [])]}")
+    subgraphs = len(data.get("definitions", {}).get("subgraphs", []))
+    if subgraphs:
+        print(f"  {subgraphs} subgraphs (their insides are not shown or edited)")
+
+
+def upgrade(catalogue, data):
+    """Appends the defaults of settings added to PromptForge nodes since the workflow was saved."""
+    changes = []
+    for node in data["nodes"]:
+        kind = node.get("type", "")
+        if not kind.startswith("PROMPTFORGE"):
+            continue
+        if kind not in catalogue.info:
+            changes.append(f"[{node['id']}] {node_type(node)}: not installed here, left alone")
+            continue
+        mapped = catalogue.mapped(node)
+        if mapped is None:
+            changes.append(f"[{node['id']}] {kind}: saved values do not match the definition, left alone")
+            continue
+        added = catalogue.widgets(kind)[len(mapped):]
+        if not added:
+            continue
+        node["widgets_values"] = node.get("widgets_values", []) + [catalogue.default(wkind, options) for _, wkind, options in added]
+        named = node.get("properties", {}).get("promptforge_v2_widget_values")
+        if isinstance(named, dict):
+            named.update({name: catalogue.default(wkind, options) for name, wkind, options in added})
+        changes.append(f"[{node['id']}] {kind}: added {', '.join(name for name, _, _ in added)}")
+    return changes
+
+
+# ---- edits ----
+
+class Editor:
+    def __init__(self, catalogue, data):
+        self.catalogue, self.data, self.names = catalogue, data, {}
+
+    def node(self, ref):
+        wanted = self.names.get(ref, ref)
+        for node in self.data["nodes"]:
+            if node["id"] == wanted:
+                return node
+        raise Refused(f"There is no node {ref!r}.")
+
+    def widget(self, node, name):
+        mapped = self.catalogue.mapped(node)
+        if mapped is None:
+            raise Refused(f"Node {node['id']}: its saved values do not match its definition, so none is set.")
+        widgets = self.catalogue.widgets(node["type"])
+        names = [widget[0] for widget in widgets]
+        if name not in names:
+            raise Refused(f"Node {node['id']} has no setting {name!r}.")
+        index = names.index(name)
+        values = node.setdefault("widgets_values", [])
+        while len(values) <= index:
+            values.append(self.catalogue.default(*widgets[len(values)][1:]))
+        return index, widgets[index]
+
+    def set(self, node, widget, value, replace=False):
+        node = self.node(node)
+        index, (name, kind, options) = self.widget(node, widget)
+        old = node["widgets_values"][index]
+        if kind == "STRING" and old not in ("", options.get("default")) and not replace:
+            raise Refused(f"Node {node['id']} {name} holds text of yours. Add \"replace\": true to overwrite it.")
+        if kind == "COMBO" and options.get("options") and value not in options["options"]:
+            raise Refused(f"Node {node['id']} {name} does not offer that value.")
+        number = isinstance(value, (int, float)) and not isinstance(value, bool)
+        if kind in ("INT", "FLOAT") and not number or kind == "BOOLEAN" and not isinstance(value, bool) or kind == "STRING" and not isinstance(value, str):
+            raise Refused(f"Node {node['id']} {name} takes a {kind} value.")
+        node["widgets_values"][index] = value
+        named = node.get("properties", {}).get("promptforge_v2_widget_values")
+        if isinstance(named, dict):
+            named[name] = value
+
+    def mode(self, node, mode):
+        self.node(node)["mode"] = MODES[mode]
+
+    def move(self, node, pos):
+        self.node(node)["pos"] = pos
+
+    def size(self, node, size):
+        self.node(node)["size"] = size
+
+    def title(self, node, title):
+        self.node(node)["title"] = title
+
+    def add(self, type, pos, name=None, size=(400, 200), title=None):
+        spec = self.catalogue.info.get(type)
+        if spec is None:
+            raise Refused(f"No definition for node type {type!r}.")
+        number = self.data.get("last_node_id", max((node["id"] for node in self.data["nodes"]), default=0)) + 1
+        self.data["last_node_id"] = number
+        widgets = self.catalogue.widgets(type)
+        names = {widget[0] for widget in widgets}
+        sockets = [{"name": key, "type": entry[0] if isinstance(entry[0], str) else "COMBO", "link": None}
+                   for key, entry in self.catalogue.inputs(type) if key not in names]
+        outputs = [{"name": output, "type": kind, "links": []} for output, kind in zip(spec.get("output_name", []), spec.get("output", []))]
+        node = {"id": number, "type": type, "pos": pos, "size": list(size), "flags": {}, "order": len(self.data["nodes"]), "mode": 0,
+                "inputs": sockets, "outputs": outputs, "title": title or spec.get("display_name", type), "properties": {"Node name for S&R": type},
+                "widgets_values": [self.catalogue.default(kind, options) for _, kind, options in widgets]}
+        self.data["nodes"].append(node)
+        if name:
+            self.names[name] = number
+
+    def connect(self, source, target):
+        """source: [node, output name or number]; target: [node, input name]."""
+        origin, destination = self.node(source[0]), self.node(target[0])
+        outputs = origin.get("outputs", [])
+        slot = source[1]
+        if isinstance(slot, str):
+            slot = next((i for i in range(len(outputs)) if socket_name(self.catalogue, origin, "outputs", i) == source[1]), None)
+        if slot is None or slot >= len(outputs):
+            raise Refused(f"Node {origin['id']} has no output {source[1]!r}.")
+        inputs = destination.setdefault("inputs", [])
+        index = next((i for i, entry in enumerate(inputs) if entry.get("name") == target[1]), None)
+        if index is None:
+            definition = dict(self.catalogue.inputs(destination["type"]))
+            if target[1] not in definition:
+                raise Refused(f"Node {destination['id']} has no input {target[1]!r}.")
+            kind = definition[target[1]][0]
+            kind = kind if isinstance(kind, str) else "COMBO"
+            inputs.append({"name": target[1], "type": kind, "widget": {"name": target[1]}, "link": None})
+            index = len(inputs) - 1
+        self.unlink(destination, index)
+        number = self.data.get("last_link_id", max((link[0] for link in self.data.get("links", [])), default=0)) + 1
+        self.data["last_link_id"] = number
+        self.data.setdefault("links", []).append([number, origin["id"], slot, destination["id"], index, outputs[slot]["type"]])
+        outputs[slot]["links"] = (outputs[slot].get("links") or []) + [number]
+        inputs[index]["link"] = number
+
+    def unlink(self, node, index):
+        number = node["inputs"][index].get("link")
+        if number is None:
+            return
+        node["inputs"][index]["link"] = None
+        self.data["links"] = [link for link in self.data["links"] if link[0] != number]
+        for other in self.data["nodes"]:
+            for output in other.get("outputs", []):
+                if output.get("links") and number in output["links"]:
+                    output["links"].remove(number)
+
+    def disconnect(self, node, input):
+        node = self.node(node)
+        index = next((i for i, entry in enumerate(node.get("inputs", [])) if entry.get("name") == input), None)
+        if index is None:
+            raise Refused(f"Node {node['id']} has no input {input!r}.")
+        self.unlink(node, index)
+
+    def remove(self, node):
+        node = self.node(node)
+        for index in range(len(node.get("inputs", []))):
+            self.unlink(node, index)
+        for link in [link for link in self.data.get("links", []) if link[1] == node["id"]]:
+            self.unlink(self.node(link[3]), link[4])
+        self.data["nodes"].remove(node)
+
+    def run(self, plan):
+        for step, operation in enumerate(plan, 1):
+            arguments = dict(operation)
+            name = arguments.pop("op", None)
+            if name not in ("set", "mode", "move", "size", "title", "add", "connect", "disconnect", "remove"):
+                raise Refused(f"Step {step}: unknown op.")
+            if name == "add" and "as" in arguments:
+                arguments["name"] = arguments.pop("as")
+            if name == "connect":
+                arguments = {"source": arguments["from"], "target": arguments["to"]}
+            getattr(self, name)(**arguments)
+
+
+# ---- layout ----
+
+def box(node):
+    pos, size = (list(node[key].values()) if isinstance(node[key], dict) else node[key] for key in ("pos", "size"))
+    height = 0 if node.get("flags", {}).get("collapsed") else size[1]
+    return [pos[0], pos[1] - TITLE_HEIGHT, pos[0] + size[0], pos[1] + height]
+
+
+def members(group, nodes):
+    left, top, width, height = group["bounding"]
+    result = []
+    for node in nodes:
+        x0, y0, x1, y1 = box(node)
+        if left <= (x0 + x1) / 2 <= left + width and top <= (y0 + y1) / 2 <= top + height:
+            result.append(node)
+    return result
+
+
+def tidy(data):
+    """Keeps your arrangement: a node covering another moves down just far enough, then groups stretch around their nodes."""
+    grouped = [(group, members(group, data["nodes"])) for group in data.get("groups", [])]
+    placed, moved = [], 0
+    for node in sorted(data["nodes"], key=lambda node: (box(node)[1], box(node)[0])):
+        shifted = False
+        while True:
+            x0, y0, x1, y1 = box(node)
+            covered = [other for other in placed if x0 < other[2] and other[0] < x1 and y0 < other[3] + GAP and other[1] < y1 + GAP
+                       and not (y0 >= other[3] or y1 <= other[1])]
+            if not covered:
+                break
+            x, y = box(node)[0], max(other[3] for other in covered) + GAP + TITLE_HEIGHT
+            node["pos"] = [x, y]
+            shifted = True
+        moved += shifted
+        placed.append(box(node))
+    for group, nodes in grouped:
+        if nodes:
+            boxes = [box(node) for node in nodes]
+            left, top, width, height = group["bounding"]
+            right = max(left + width, max(b[2] for b in boxes) + GAP)
+            bottom = max(top + height, max(b[3] for b in boxes) + GAP)
+            left, top = min(left, min(b[0] for b in boxes) - GAP), min(top, min(b[1] for b in boxes) - 2 * GAP)
+            group["bounding"] = [left, top, right - left, bottom - top]
+    return moved
+
+
+def keyed(data):
+    """Nodes by what they are for: the PromptForge role when saved, else the type and its place among that type."""
+    seen, result = Counter(), {}
+    for node in sorted(data["nodes"], key=lambda node: node["id"]):
+        role = node.get("properties", {}).get("promptforge_role")
+        seen[node["type"]] += 1
+        result[(node["type"], role or seen[node["type"]])] = node
+    return result
+
+
+def copy_layout(target, like):
+    source = keyed(like)
+    matched = 0
+    for key, node in keyed(target).items():
+        other = source.get(key)
+        if other is None:
+            same = [candidate for candidate in source.values() if candidate["type"] == node["type"]]
+            if len(same) != 1 or sum(candidate["type"] == node["type"] for candidate in target["nodes"]) != 1:
+                continue
+            other = same[0]
+        node["pos"], node["size"] = copy.deepcopy(other["pos"]), copy.deepcopy(other["size"])
+        matched += 1
+    if matched == len(target["nodes"]):
+        target["groups"] = [dict(group, title=group.get("title", "Group")) for group in copy.deepcopy(like.get("groups", []))]
+    return matched
+
+
+# ---- templates ----
+
+def blank_value(name, kind, options, value, shipped):
+    """The value if it is safe, else what the shipped template being replaced had, else an empty choice."""
+    if safe_value(name, kind, options, value):
+        return value
+    if name in shipped:
+        return shipped[name]
+    if kind == "COMBO":
+        default = options.get("default")
+        if isinstance(default, str) and not FILE_NAME.search(default):
+            return default
+        # model and media picks become the placeholder the shipped templates use
+        return f"<SELECT_{name.upper()}>"
+    default = options.get("default", "")
+    return default if isinstance(default, str) else ""
+
+
+def blank_template(catalogue, data, base=None):
+    """A copy built only from what is known to be safe: layout, wiring, numbers, switches and technical settings.
+
+    base is a template shipped with the pack; its public texts and file placeholders fill the matching blanks."""
+    earlier = keyed(base) if base else {}
+    matching = {node["id"]: earlier[key] for key, node in keyed(data).items() if key in earlier}
+    if data.get("definitions", {}).get("subgraphs"):
+        raise Refused("Workflows with subgraphs cannot be made into templates yet.")
+    nodes = []
+    for node in data["nodes"]:
+        kind = node.get("type")
+        if kind not in catalogue.info and kind not in ("Note", "MarkdownNote", "Reroute"):
+            raise Refused(f"No definition for node {node['id']} ({node_type(node)}), so it cannot be blanked safely.")
+        spec = catalogue.info.get(kind, {})
+        clean = {key: copy.deepcopy(node[key]) for key in ("id", "type", "pos", "size", "order", "mode") if key in node}
+        clean["flags"] = {key: bool(value) for key, value in node.get("flags", {}).items() if key in ("collapsed", "pinned")}
+        for key in ("color", "bgcolor"):
+            if re.fullmatch(r"#[0-9a-fA-F]{3,8}", str(node.get(key, ""))):
+                clean[key] = node[key]
+        title = title_of(catalogue, node)
+        before = matching.get(node["id"], {})
+        if title in ("", "<your title>"):
+            title = before.get("title") or spec.get("display_name", kind)
+        clean["title"] = title
+        properties = {"Node name for S&R": kind}
+        role = node.get("properties", {}).get("promptforge_role")
+        if isinstance(role, str) and re.fullmatch(r"[a-z0-9_-]{1,60}", role):
+            properties["promptforge_role"] = role
+        clean["properties"] = properties
+        for direction, fields in (("inputs", ("type", "link", "shape")), ("outputs", ("type", "links", "slot_index", "shape"))):
+            entries = []
+            for index, entry in enumerate(node.get(direction, [])):
+                name = socket_name(catalogue, node, direction, index)
+                if name.startswith("#"):
+                    if kind != "Reroute":
+                        raise Refused(f"Node {node['id']} has a socket its definition does not name.")
+                    name = ""
+                socket = {"name": name, **{key: copy.deepcopy(entry[key]) for key in fields if key in entry}}
+                if "widget" in entry:
+                    socket["widget"] = {"name": name}
+                entries.append(socket)
+            if direction in node:
+                clean[direction] = entries
+        if kind in ("Note", "MarkdownNote"):
+            clean["widgets_values"] = [""]
+        elif node.get("widgets_values"):
+            mapped = catalogue.mapped(node)
+            if mapped is None:
+                raise Refused(f"Node {node['id']} ({node_type(node)}): saved values do not match its definition.")
+            shipped = {item[0]: item[3] for item in (catalogue.mapped(before) or [])} if before else {}
+            clean["widgets_values"] = [blank_value(*item, shipped) for item in mapped]
+        nodes.append(clean)
+    groups = [{"title": group.get("title") if group.get("title") in catalogue.shipped_titles else f"Group {number}",
+               **{key: group[key] for key in ("bounding", "color", "font_size") if key in group}, "flags": {}}
+              for number, group in enumerate(data.get("groups", []), 1)]
+    links = [link[:5] + [link[5] if re.fullmatch(r"[\w*,]+", str(link[5])) else "*"] for link in data.get("links", [])]
+    return {"last_node_id": data.get("last_node_id", 0), "last_link_id": data.get("last_link_id", 0), "nodes": nodes, "links": links,
+            "groups": groups, "config": {}, "extra": {}, "version": data.get("version", 0.4)}
+
+
+def load_catalogue(args):
+    if args.object_info:
+        return Catalogue(read(args.object_info))
+    try:
+        with urllib.request.urlopen(args.server.rstrip("/") + "/object_info", timeout=60) as response:
+            return Catalogue(json.load(response))
+    except OSError:
+        raise Refused(f"ComfyUI did not answer at {args.server}. Start it, or pass --server or --object-info.") from None
+
+
+def run(args):
+    if args.command in ("list", "find"):
+        return listing(args, args.ref or "")
+    if not args.ref:
+        raise Refused("Give a workflow id.")
+    path = locate(args, args.ref)
+    if args.command == "restore":
+        backups = sorted(backup_folder(args).glob(f"{workflow_id(path)}-*.json"))
+        if not backups:
+            raise Refused("There is no backup of that workflow.")
+        os.replace(backups[-1], path)
+        return print("Restored the last backup.")
+    data = checked(read(path))
+    if args.command == "layout":
+        if not args.like:
+            raise Refused("layout needs --like ID.")
+        print(f"Placed {copy_layout(data, checked(read(locate(args, args.like))))} of {len(data['nodes'])} nodes.")
+    elif args.command == "tidy":
+        print(f"Moved {tidy(data)} nodes.")
+    else:
+        catalogue = load_catalogue(args)
+        if args.command == "show":
+            return show(catalogue, data)
+        if args.command == "template":
+            if not args.out:
+                raise Refused("template needs an output file.")
+            if Path(args.out).exists() and not args.force:
+                raise Refused("The output file exists. Pass --force to replace it.")
+            out = Path(args.out).resolve()
+            base = checked(read(out)) if out.is_file() and TEMPLATES in out.parents else None
+            write(out, blank_template(catalogue, data, base))
+            return print(f"Blank template written to {args.out}")
+        if args.command == "upgrade":
+            changes = upgrade(catalogue, data)
+            print("\n".join(changes) or "Nothing to upgrade.")
+            if not any(": added " in change for change in changes):
+                return
+        else:
+            if not args.out:
+                raise Refused("apply needs a plan file.")
+            Editor(catalogue, data).run(read(args.out))
+    if args.dry_run:
+        return print("Dry run: nothing saved.")
+    store(args, path, data)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore"])
+    parser.add_argument("ref", nargs="?")
+    parser.add_argument("out", nargs="?", help="plan file for apply, output file for template")
+    parser.add_argument("--like")
+    parser.add_argument("--dir", type=Path, default=PACK.parents[1] / "user" / "default" / "workflows")
+    parser.add_argument("--server", default=os.environ.get("COMFYUI_URL", "http://127.0.0.1:8188"))
+    parser.add_argument("--object-info")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        run(args)
+    except Refused as error:
+        print(error)
+        return 1
+    except Exception as error:
+        # the message of an unexpected error can quote the file, so only its kind is printed
+        print(f"Failed ({type(error).__name__}); nothing more is shown to keep the file private.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
