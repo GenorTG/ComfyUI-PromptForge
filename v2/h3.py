@@ -89,10 +89,10 @@ class H3Format(io.ComfyNode):
     def define_schema(cls):
         return schema("FORMAT", "Format", [Pipe.Input("pipe", optional=True), io.Int.Input("width", default=1344, min=32, max=16384, step=32),
             io.Int.Input("height", default=768, min=32, max=16384, step=32),
-            io.Float.Input("seconds", default=5.0, min=0.01, max=3600),
+            io.Float.Input("seconds", default=5.0, min=0.01, max=3600, step=0.1),
             io.Combo.Input("aspect", options=[*ASPECT_NAMES, CLOSEST, RANDOM, "custom"], default="custom",
                            tooltip="Width to height; orientation turns it upright. custom uses width and height. " + ASPECT_TOOLTIP + " " + RANDOM_TOOLTIP),
-            io.Float.Input("megapixels", default=1.0, min=0.01, max=64),
+            io.Float.Input("megapixels", default=1.0, min=0.01, max=64, step=0.1),
             io.Combo.Input("orientation", options=["landscape", "portrait", RANDOM], default="landscape", tooltip=RANDOM_TOOLTIP), *reference_inputs(), seed_input()],
             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
@@ -332,11 +332,11 @@ class H3Encode(io.ComfyNode):
 
 def sampling_inputs():
     return [Pipe.Input("pipe", optional=True), io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff),
-        io.Int.Input("steps", default=8, min=1, max=1000), io.Float.Input("cfg", default=1.0, min=0, max=100),
+        io.Int.Input("steps", default=8, min=1, max=1000), io.Float.Input("cfg", default=1.0, min=0, max=100, step=0.1),
         io.Combo.Input("sampler_name", options=comfy.samplers.KSampler.SAMPLERS, default="euler"),
         io.Combo.Input("scheduler", options=list(dict.fromkeys([*comfy.samplers.KSampler.SCHEDULERS, "beta57"])), default="beta57"),
-        io.Float.Input("shift_video", default=0.0, min=0.0, max=100),
-        io.Float.Input("shift_audio", default=0.0, min=0.0, max=100)]
+        io.Float.Input("shift_video", default=0.0, min=0.0, max=100, step=0.1),
+        io.Float.Input("shift_audio", default=0.0, min=0.0, max=100, step=0.1)]
 
 
 def refresh_keyframes(pipe, positive, latent):
@@ -444,10 +444,10 @@ class H3SamplingSettings(io.ComfyNode):
         inputs = sampling_inputs()
         inputs += [io.Int.Input("refine_steps", default=3, min=1, max=1000,
                 tooltip="The refine_* inputs and start_sigma drive the second pass, which runs only when Upscale Settings is enabled."),
-            io.Float.Input("refine_cfg", default=1.0, min=0, max=100),
+            io.Float.Input("refine_cfg", default=1.0, min=0, max=100, step=0.1),
             io.Combo.Input("refine_sampler", options=comfy.samplers.KSampler.SAMPLERS, default="er_sde"),
             io.Combo.Input("refine_scheduler", options=list(dict.fromkeys(["linear from start", *comfy.samplers.KSampler.SCHEDULERS, "beta57"])), default="linear from start"),
-            io.Float.Input("start_sigma", default=0.9035, min=0.001, max=1.0)]
+            io.Float.Input("start_sigma", default=0.9035, min=0.001, max=1.0, step=0.01)]
         return schema("SAMPLING_SETTINGS", "Sampling Settings", inputs)
 
     @classmethod
@@ -473,11 +473,11 @@ class H3Sample(io.ComfyNode):
             io.Int.Input("seed", optional=True, force_input=True,
                          tooltip="Connected seed for this call. Unconnected takes the seed from Sampling Settings."),
             io.Int.Input("steps", default=8, min=1, max=10000),
-            io.Float.Input("cfg", default=1.0, min=0.0, max=100.0),
+            io.Float.Input("cfg", default=1.0, min=0.0, max=100.0, step=0.1),
             io.Combo.Input("sampler_name", options=comfy.samplers.KSampler.SAMPLERS, default="euler"),
             io.Combo.Input("scheduler", options=list(dict.fromkeys([*comfy.samplers.KSampler.SCHEDULERS, "beta57"])), default="beta57"),
-            io.Float.Input("shift_video", default=0.0, min=0.0, max=100),
-            io.Float.Input("shift_audio", default=0.0, min=0.0, max=100)],
+            io.Float.Input("shift_video", default=0.0, min=0.0, max=100, step=0.1),
+            io.Float.Input("shift_audio", default=0.0, min=0.0, max=100, step=0.1)],
             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
     @classmethod
@@ -619,7 +619,7 @@ class H3Decode(io.ComfyNode):
             io.Int.Input("frames_per_pass", default=0, min=0, max=4096),
             io.Combo.Input("output_device", options=["auto", "gpu", "cpu"], default="auto"),
             io.Boolean.Input("audio_normalize", default=False, tooltip="Peak-normalise the decoded audio to -3 dBFS."),
-            io.Float.Input("audio_gain_db", default=0.0, min=-30.0, max=30.0, step=0.5),
+            io.Float.Input("audio_gain_db", default=0.0, min=-30.0, max=30.0, step=0.1),
             io.Combo.Input("audio_from", options=["second pass", "first pass"], default="second pass", optional=True,
                            tooltip="Which pass the soundtrack comes from. First pass keeps the audio the first sampling made, before the refine pass reworked it; only differs when a second pass runs."),
             io.Combo.Input("decode_with", options=DECODE_CHOICES, default=DECODE_VAE, optional=True, tooltip=DECODE_TOOLTIP)],
@@ -799,7 +799,7 @@ class H3PreviewSave(io.ComfyNode):
             io.Int.Input("bitrate_mbit", default=40, min=1, max=999),
             io.Combo.Input("bit_depth", options=["8", "10"], default="10"),
             io.Int.Input("audio_bitrate_kbps", default=320, min=32, max=512),
-            io.Float.Input("film_grain", default=0.0, min=0.0, max=0.1),
+            io.Float.Input("film_grain", default=0.0, min=0.0, max=0.1, step=0.01),
             # keep pingpong/save_metadata after film_grain: the frontend serializes them there,
             # so a saved workflow lines up with the declaration order
             io.Boolean.Input("pingpong", default=False),

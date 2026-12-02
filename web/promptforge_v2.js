@@ -550,7 +550,7 @@ app.registerExtension({
       if (nodeData.name === "PROMPTFORGE_V2_IMAGE_ENCODE") followPipeFormat(node);
       if (/_(PROMPT_INSPECT|RUN_INSPECT|PROMPT_WRITER|SAVE_METADATA)$/.test(nodeData.name)) {
         // the writer shows its text only after a run: its box starts small and the node can be made as short as its settings
-        const output = panel(node, "output_inspector", /_PROMPT_WRITER$/.test(nodeData.name) ? 36 : 100);
+        const output = panel(node, "output_inspector", /_PROMPT_WRITER$/.test(nodeData.name) ? 64 : 100);
         const text = element("pre");
         text.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;margin:0;user-select:text";
         output.append(text);

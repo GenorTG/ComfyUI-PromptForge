@@ -414,9 +414,9 @@ class ImagePrompt(io.ComfyNode):
                 text += f"\nSound direction: {soundscape.strip()}"
             if audio and music.strip() and music.strip() != "N/A":
                 text += f"\nMusic direction: {music.strip()}"
-        elif source == "idea" and (shot != "auto" or angle != "auto" or camera != "auto"):
-            # the settings used to be read for actions only; for an idea they are the framing the writer must keep
-            asked = [SHOT_NOTES.get(shot, ""), f"{angle}" if angle != "auto" else "", camera if camera != "auto" else ""]
+        elif source == "idea" and (shot != "auto" or angle != "auto"):
+            # distance and viewpoint are separate choices that never contradict each other; the camera list holds both in one entry, so an idea leaves it out
+            asked = [SHOT_NOTES.get(shot, ""), f"camera angle: {angle}" if angle != "auto" else ""]
             text += "\nFraming: " + ", ".join(part for part in asked if part) + ". This framing wins over any other camera wording."
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
@@ -1026,7 +1026,7 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Int.Input("max_tokens", default=4096, min=128, max=32768),
                     io.String.Input("text", optional=True, force_input=True, tooltip="Prompt text from a Prompt or Prompt Library node when no pipe is used."),
                     io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt. Empty uses the family default (Anima gets its anime quality tags)."),
-                    io.Float.Input("temperature", default=.55, min=0, max=2),
+                    io.Float.Input("temperature", default=.55, min=0, max=2, step=0.05),
                     io.Float.Input("top_p", default=.9, min=0, max=1, step=.01),
                     io.Int.Input("top_k", default=40, min=0, max=200),
                     io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),

@@ -54,7 +54,7 @@ class ReferenceManager(io.ComfyNode):
                       inputs=[Pipe.Input("pipe", optional=True),
                               io.String.Input("items", default="[]", multiline=True),
                               io.String.Input("names", default="", tooltip="Comma-separated reference names to use this run; empty uses every enabled reference."),
-                              io.Float.Input("extra_video_fps", default=24.0, min=0.01, max=1000, tooltip="Frame rate of the videos connected to extra_videos."),
+                              io.Float.Input("extra_video_fps", default=24.0, min=0.01, max=1000, tooltip="Frame rate of the videos connected to extra_videos.", step=1.0),
                               grown(io.Image, "extra_images"), grown(io.Image, "extra_videos"), grown(io.Audio, "extra_audios"),
                               io.Combo.Input("sam3_checkpoint", options=focus.checkpoints(), default="auto", optional=True, tooltip="Used by rows whose Focus is on.")],
                       outputs=[Pipe.Output()])

@@ -310,7 +310,7 @@ class PROMPTFORGE_H3Format(_Settings):
                 "aspect_ratio": (list(empty_latent.RATIOS), {"default": "16:9"}),
                 "orientation": (["landscape", "portrait"], {"default": "landscape"}),
                 "megapixels": ("FLOAT", {"default": 0.5, "min": 0.1, "max": 2.0, "step": 0.05, "tooltip": "Size of every part when it is sampled. 0.5 is a good size for a first stage; with a Second Stage node connected the final size is larger."}),
-                "seconds": ("FLOAT", {"default": 5.0, "min": 1.0, "max": 120.0, "step": 0.5, "tooltip": "Length of the clip in seconds, any length (it snaps to what MiniMax H3 can make: 124 frames is about 5 s). With parts: the length of each part, unless its box starts with (8s)."}),
+                "seconds": ("FLOAT", {"default": 5.0, "min": 1.0, "max": 120.0, "step": 0.1, "tooltip": "Length of the clip in seconds, any length (it snaps to what MiniMax H3 can make: 124 frames is about 5 s). With parts: the length of each part, unless its box starts with (8s)."}),
             },
         }
 
@@ -415,7 +415,7 @@ class PROMPTFORGE_H3Performance(_Settings):
                 "attention": (list(ATTENTION), {"default": ATTENTION[0], "tooltip": "comfy kitchen attention is INT8 attention: about 40% faster for MiniMax H3 with a tiny precision cost (it falls back to pytorch where it is not available). as connected keeps what the model already has."}),
                 "ffn_chunks": ("INT", {"default": 3, "min": 1, "max": 64, "tooltip": "Splits the model's feed-forward layers into this many chunks: lower peak VRAM, same result. 1 = off."}),
                 "sparse_attention": ("BOOLEAN", {"default": False, "tooltip": "Video sparse attention (VSA): faster, but the 10Eros Max two-pass workflow gets cleaner detail with it off. Turn on to save memory; keep off for other H3 checkpoints."}),
-                "keep_percent": ("FLOAT", {"default": 10.0, "min": 0.5, "max": 95.0, "step": 0.5, "tooltip": "Share of the video each part of the picture attends to. FastH3 models are trained at 10 (90% sparse)."}),
+                "keep_percent": ("FLOAT", {"default": 10.0, "min": 0.5, "max": 95.0, "step": 0.1, "tooltip": "Share of the video each part of the picture attends to. FastH3 models are trained at 10 (90% sparse)."}),
                 "decode_tile": ("INT", {"default": 0, "min": 0, "max": 4096, "step": 256, "tooltip": "Decode tile size. 0 = auto: 256 px, the size H3's decoder was built for; whole frames and larger tiles decode faster but look fried and banded."}),
                 "decode_frames": ("INT", {"default": 0, "min": 0, "max": 4096, "step": 17, "tooltip": "Frames decoded per pass. 0 = auto: the whole part in one pass, which is the fastest; on out-of-memory it retries shorter. Fewer frames per pass use less VRAM but decode their context again."}),
                 "decode_tiles": ("INT", {"default": 0, "min": 0, "max": 16, "tooltip": "Tiles decoded in one call. 0 = auto: from free memory. More is faster and uses more VRAM."}),
