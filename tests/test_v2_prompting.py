@@ -469,6 +469,38 @@ class PromptTests(unittest.TestCase):
         self.assertTrue(user.startswith("Write the prompt for this request."))
         self.assertIn("Request:\n" + idea, user)
 
+    def test_an_ideas_sound_and_music_fields_reach_the_h3_writer(self):
+        written = ("subject_definitions:\n<Subject 1> is a robot.\n\nsummary:\nA robot walks.\n\nretention_analysis:\n<Subject 1> (appears in ): fully_preserved - all.\n\n"
+                   "detailed_description:\n[Shot 1] The robot walks.\n\noverall_soundscape:\nsteps.\n\nnon_diegetic_music:\nN/A")
+        base = self.contracts.new_pipe("minimax_h3")
+        for fields, expected in (({"soundscape": "rain on a tin roof", "music": "slow cello"}, True), ({"soundscape": "", "music": "N/A"}, False)):
+            pipe = self.prompts.H3Prompt.execute(base, source="idea", text="a robot walks", **fields).args[0]
+            with patch.object(self.service.PROMPTFORGE_PromptEnhancer, "_generate", return_value=written) as generate:
+                self.prompts.H3PromptWriter.execute(pipe, writer_model={}, retries="off").args[0]
+            for call in generate.call_args_list:
+                user = call.kwargs["user_prompt"]
+                self.assertEqual("Sound direction, binding: rain on a tin roof" in user, expected)
+                self.assertEqual("Music direction, binding: slow cello" in user, expected)
+            if expected:
+                # the dedicated sound call is told they are binding
+                self.assertTrue(any("directions in the brief are binding" in call.kwargs["user_prompt"] for call in generate.call_args_list))
+
+    def test_a_negative_can_go_to_the_encoder_only_the_writer_only_or_both(self):
+        written = "A red barn in a field at noon, sharp and clean, a small tractor beside it."
+        for target, encoded, avoided in (("writer and encoder", True, True), ("encoder only", True, False), ("writer only", False, True)):
+            pipe = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("krea2"), source="idea", text="a red barn", negative="blurry, watermark", negative_goes_to=target).args[0]
+            settings = pipe["settings"]["prompt"]
+            self.assertEqual(settings["negative"], "blurry, watermark" if encoded else "", target)
+            self.assertEqual(settings["avoid"], "blurry, watermark" if avoided else "", target)
+            with patch.object(self.service.PROMPTFORGE_PromptEnhancer, "_generate", return_value=written) as generate:
+                result = self.prompts.ImagePromptWriter.execute(pipe, writer_model={}, retries="off").args[0]
+            self.assertEqual("The scene must not contain: blurry, watermark" in generate.call_args_list[0].kwargs["system_prompt"], avoided, target)
+            # the encoder always gets the setting as written, never the writer's rewording
+            self.assertEqual(result["settings"]["prompt"]["negative"], "blurry, watermark" if encoded else "")
+        # a workflow saved before the setting existed can hold an empty value there: it means both
+        legacy = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("krea2"), source="idea", text="a red barn", negative="blurry", negative_goes_to="").args[0]
+        self.assertEqual((legacy["settings"]["prompt"]["negative"], legacy["settings"]["prompt"]["avoid"]), ("blurry", "blurry"))
+
     def test_unused_camera_rules_are_dropped_and_a_long_idea_gets_a_facts_first_block(self):
         edit = self.service.PROMPTFORGE_PRESETS["Krea 2 Edit"]["text"]
         plain = self.prompts._drop_unused_camera_rules(edit, "a girl on a bed")
