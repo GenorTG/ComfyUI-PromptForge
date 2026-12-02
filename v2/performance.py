@@ -43,7 +43,7 @@ class Performance(io.ComfyNode):
         elif sparse_attention:
             raise ValueError("This sparse-attention preset is specific to MiniMax H3.")
         if use_slg:
-            model = SkipLayerGuidanceDiTSimple.execute(model, slg_start, slg_end, "", slg_layers).result
+            model = SkipLayerGuidanceDiTSimple.execute(model, slg_start, slg_end, "", slg_layers).args[0]
         return io.NodeOutput(evolve(pipe, "performance", {"attention": attention, "ffn_chunks": ffn_chunks,
                                                           "sparse_attention": sparse_attention, "keep_percent": keep_percent,
                                                           "use_slg": use_slg, "slg_layers": slg_layers,
