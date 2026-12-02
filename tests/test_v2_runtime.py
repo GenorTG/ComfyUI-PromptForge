@@ -261,6 +261,35 @@ class RuntimeTests(unittest.TestCase):
         self.assertIs(both.args[0], second)
         self.assertEqual(image.ImageCompare.execute(self.pipe()).ui, None)
 
+    def test_skip_layer_guidance_hands_on_the_model_and_not_a_tuple(self):
+        from comfy_api.latest import io
+        performance, model, guided = self.v2.performance, object(), object()
+        pipe = self.pipe("krea2")
+        with patch.object(performance, "SkipLayerGuidanceDiTSimple") as skip:
+            skip.execute.return_value = io.NodeOutput(guided)
+            result = performance.Performance.execute(pipe, model=model, use_slg=True)
+        self.assertIs(result.args[1], guided)
+        self.assertIs(result.args[0]["artifacts"]["model"], guided)
+
+    def test_writer_presets_ship_the_models_and_keep_your_own_apart(self):
+        import tempfile
+        presets = self.v2.writer_presets
+        shipped = presets.presets()
+        self.assertTrue({"distill-daily", "distill-fast", "distill-checked"} <= set(shipped))
+        self.assertEqual(shipped["distill-daily"]["settings"]["temperature"], 0.6)
+        for key, preset in shipped.items():
+            self.assertTrue(set(preset["settings"]) <= set(presets.FIELDS), key)
+            self.assertTrue(preset["model"], key)
+        self.assertNotIn("seed", presets.FIELDS)
+        self.assertNotIn("style_prefix", presets.FIELDS)
+        with tempfile.TemporaryDirectory() as folder:
+            mine = Path(folder) / "mine.json"
+            mine.write_text(json.dumps({"distill-daily": {"label": "mine", "model": ["x"], "settings": {"temperature": 0.9}}}))
+            with patch.object(presets, "USER", mine):
+                merged = presets.presets()
+        self.assertEqual((merged["distill-daily"]["label"], merged["distill-daily"]["user"]), ("mine", True))
+        self.assertEqual(presets.slug("My Writer · 3.8!"), "my-writer-3-8")
+
     def test_sampler_seed_comes_from_sampling_settings(self):
         image, torch = self.v2.image, self.torch
         latent = {"samples":torch.zeros(1,16,2,2)}
