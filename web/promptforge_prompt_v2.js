@@ -290,6 +290,26 @@ function promptUI(node, fallback) {
   }
   subjectBlock.append(section("Subjects & camera"), subjectRow, cameraSelect);
 
+  // an idea takes the same shot, angle and camera as an action: the writer keeps them as its framing
+  const framingBlock = element("div");
+  framingBlock.style.cssText = "display:flex;flex-direction:column;gap:4px";
+  const framingRow = element("div");
+  framingRow.style.cssText = "display:flex;gap:4px";
+  const framingSelects = ["shot", "angle", "camera"].map((name) => {
+    const target = widget(node, name);
+    const select = element("select", { ariaLabel: name });
+    select.style.cssText = FIELD + ";flex:1;min-width:0";
+    for (const value of target?.options?.values || ["auto"]) select.append(new Option(value === "auto" ? `${name}: auto` : value, value));
+    select.addEventListener("change", () => {
+      if (!target) return;
+      target.value = select.value;
+      target.callback?.(target.value);
+    });
+    return [target, select];
+  });
+  framingRow.append(...framingSelects.map(([, select]) => select));
+  framingBlock.append(section("Framing"), framingRow);
+
   const notesBlock = element("div");
   notesBlock.append(section("Notes"), field("notes", 40, "Extra direction folded into the action brief"));
 
@@ -425,6 +445,8 @@ function promptUI(node, fallback) {
     // "contents" keeps every box a direct part of the column, so spare height is shared between them
     visible(actionBlock, actionMode, "contents");
     visible(subjectBlock, actionMode, "contents");
+    visible(framingBlock, source?.value === "idea", "contents");
+    for (const [target, select] of framingSelects) if (target) select.value = target.value;
     visible(notesBlock, actionMode, "contents");
     visible(soundBlock, generationOf() === "minimax", "contents");
     visible(promptHeading, !advancedMode);
@@ -459,7 +481,7 @@ function promptUI(node, fallback) {
   };
 
   root.append(generationModes.row, sourceModes.row, promptHeading, promptArea, advanced.element,
-    section("Negative"), negativeArea, targetSelect, savedBlock, actionBlock, subjectBlock, notesBlock, soundBlock, status);
+    section("Negative"), negativeArea, targetSelect, savedBlock, actionBlock, subjectBlock, framingBlock, notesBlock, soundBlock, status);
   for (const [item, callback] of [[source, refresh], [generation, refresh], [action, paint]]) {
     if (!item) continue;
     const original = item.callback;
