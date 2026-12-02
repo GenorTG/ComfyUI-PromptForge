@@ -108,7 +108,6 @@ class ImageLatentUpscale(io.ComfyNode):
                                             tooltip="auto picks the learned SesquiLSR upscaler of the model's family (Wan 2.1 for Anima and Krea 2, Flux 2 for MOSS). bicubic always works. Without the SesquiLSR weights the method falls back to bicubic."),
                              io.Float.Input("scale", default=1.41, min=1.0, max=4.0, step=0.01,
                                             tooltip="Used by the scale per side mode: the factor of width and height. 1.41 doubles the megapixels."),
-                             io.Boolean.Input("enabled", default=True, tooltip="Off passes the first pass through unchanged. Sampling Settings has the same switch for every Latent Upscale of the run."),
                              io.Combo.Input("mode", options=SIZE_MODES, default=SIZE_MODES[0], optional=True,
                                             tooltip="How the second pass size is set. Percent simplified scales the pixel area, so 200 doubles it. Megapixels sets the target area. Scale per side uses the scale above. The aspect never changes."),
                              io.Float.Input("percent", default=200.0, min=100.0, max=800.0, step=5.0, optional=True),
@@ -116,14 +115,15 @@ class ImageLatentUpscale(io.ComfyNode):
                             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
     @classmethod
-    def execute(cls, pipe=None, latent=None, method="auto", scale=1.41, enabled=True, mode=SIZE_MODES[0], percent=200.0, megapixels=2.0):
+    def execute(cls, pipe=None, latent=None, method="auto", scale=1.41, mode=SIZE_MODES[0], percent=200.0, megapixels=2.0):
         from .image import image_pipe, refine
         pipe = take(image_pipe(ensure_pipe(pipe)), latent=latent)
         mode = mode if mode in SIZE_MODES else SIZE_MODES[0]
         source = require(pipe, "latent")
-        pipe = evolve(pipe, "upscale", {"method": method, "scale": side_scale(source, mode, percent, megapixels, scale), "enabled": enabled,
+        pipe = evolve(pipe, "upscale", {"method": method, "scale": side_scale(source, mode, percent, megapixels, scale),
                                         "mode": mode, "percent": percent, "megapixels": megapixels}, invalidate=("images",))
-        if not enabled or not pipe["settings"].get("sampling", {}).get("second_stage", True):
+        # the switch lives in Sampling Settings, with the other second stage settings
+        if not pipe["settings"].get("sampling", {}).get("second_stage", False):
             return io.NodeOutput(pipe, source)
         result = refine(pipe, source)
         return io.NodeOutput(result, require(result, "latent"))

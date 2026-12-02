@@ -225,7 +225,7 @@ class ImageSamplingSettings(io.ComfyNode):
             io.Float.Input("refine_denoise", default=0.25, min=0.0, max=1.0,
                            tooltip="Denoise of the second pass after Latent Upscale. 0.20 to 0.25 keeps the first pass; around 0.5 recovers a plain bicubic."),
             io.Int.Input("refine_steps", default=4, min=1, max=1000,
-                         tooltip="Steps of the second stage, which runs only when Latent Upscale and the second stage switch below are on."),
+                         tooltip="Steps of the second stage, which runs when the second stage switch below is on and a Latent Upscale follows."),
             io.Boolean.Input("use_nag", default=False, tooltip="For models run at cfg 1, which ignore a negative: normalized attention guidance keeps it out anyway. A model with a real cfg above 1 uses the encoded negative directly, so leave this off."),
             io.Float.Input("nag_phi", default=4.0, min=0.0, max=20.0),
             io.Float.Input("nag_tau", default=2.5, min=0.01, max=20.0),
@@ -234,22 +234,39 @@ class ImageSamplingSettings(io.ComfyNode):
                              tooltip="Experimental: ComfyUI's EasyCache reuses earlier results to skip steps in the first pass. Faster on some models, and the picture changes."),
             io.Float.Input("easycache_threshold", default=0.2, min=0.0, max=3.0, step=0.01, optional=True,
                            tooltip="How much change EasyCache lets a skipped step hide. Higher skips more and drifts further from the normal picture."),
-            io.Boolean.Input("second_stage", default=True, optional=True, label_on="second stage on", label_off="first pass only",
-                             tooltip="The second stage: Latent Upscale enlarges the first pass (200% of the area by default) and samples it again with the refine steps and denoise above. "
-                                     "Off skips it for the whole run without touching the Latent Upscale node.")])
+            io.Boolean.Input("second_stage", default=False, optional=True, label_on="second stage on", label_off="first pass only",
+                             tooltip="The second stage: Latent Upscale enlarges the first pass (200% of the area by default) and samples it again with the refine settings above, "
+                                     "which makes a larger picture faster than sampling it large from the start. Off keeps the first pass."),
+            io.Combo.Input("refine_sampler", options=[SAME, *comfy.samplers.KSampler.SAMPLERS], default=SAME, optional=True,
+                           tooltip="Sampler of the second stage. The same as the first pass unless you pick one."),
+            io.Combo.Input("refine_scheduler", options=[SAME, *comfy.samplers.KSampler.SCHEDULERS], default=SAME, optional=True,
+                           tooltip="Scheduler of the second stage. The same as the first pass unless you pick one."),
+            io.Float.Input("refine_cfg", default=0.0, min=0.0, max=100.0, step=0.1, optional=True,
+                           tooltip="Cfg of the second stage. 0 uses the first pass cfg.")])
 
     @classmethod
     def execute(cls, pipe=None, seed=0, steps=10, cfg=1.0, sampler_name="euler", scheduler="simple", denoise=1.0,
                 refine_denoise=0.25, refine_steps=4, use_nag=False, nag_phi=4.0, nag_tau=2.5, nag_alpha=0.25, model=None,
-                easycache=False, easycache_threshold=0.2, second_stage=True):
+                easycache=False, easycache_threshold=0.2, second_stage=False,
+                refine_sampler=None, refine_scheduler=None, refine_cfg=0.0):
         pipe = image_pipe(ensure_pipe(pipe, model=model))
         if use_nag and (pipe["family"] != "krea2" or cfg != 1.0):
             raise ValueError("Krea NAG requires family krea2 and CFG 1.")
         settings = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler,
                         "denoise": denoise, "refine_denoise": refine_denoise, "refine_steps": refine_steps,
                         "use_nag": use_nag, "nag_phi": nag_phi, "nag_tau": nag_tau, "nag_alpha": nag_alpha,
-                        "easycache": easycache, "easycache_threshold": easycache_threshold, "second_stage": second_stage}
+                        "easycache": easycache, "easycache_threshold": easycache_threshold, "second_stage": second_stage,
+                        "refine_sampler": refine_sampler or SAME, "refine_scheduler": refine_scheduler or SAME, "refine_cfg": refine_cfg or 0.0}
         return io.NodeOutput(evolve(pipe, section="sampling", settings=settings, invalidate=("images",)))
+
+
+SAME = "same as first pass"
+
+
+def pick(sampling, name, first, fallback):
+    """The second stage's own choice, or the first pass's when it says the same."""
+    value = sampling.get(name)
+    return sampling.get(first, fallback) if value in (None, SAME) else value
 
 
 def refine(pipe, latent):
@@ -265,8 +282,8 @@ def refine(pipe, latent):
                             {**pipe["settings"].get("krea_edit", {}), "masks": pipe["artifacts"].get("krea_masks")}, sampling)
     upscaled = latent
     latent = retry_unloaded("refining", lambda: nodes.common_ksampler(model, (sampling.get("seed", 0) + 1) % 2**64, sampling.get("refine_steps", 4),
-                                   sampling.get("cfg", 1.0), sampling.get("sampler_name", "euler"),
-                                   sampling.get("scheduler", "simple"), positive, negative, upscaled,
+                                   sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
+                                   pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, upscaled,
                                    denoise=sampling.get("refine_denoise", 0.25))[0])
     fmt = pipe["settings"].get("format")
     if fmt:

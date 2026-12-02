@@ -180,7 +180,8 @@ def workflow_id(path):
 
 
 def workflow_files(root):
-    return sorted(path for path in root.rglob("*.json") if not path.name.startswith("."))
+    # a folder or file starting with a dot is the sync tool's (older versions of a file), not a workflow
+    return sorted(path for path in root.rglob("*.json") if not any(part.startswith(".") for part in path.relative_to(root).parts))
 
 
 def locate(args, ref):
@@ -353,11 +354,24 @@ def place_negative_setting(data):
     return fixed
 
 
+def retire_upscale_switch(catalogue, data):
+    """The second stage switch is in Sampling Settings now: the old Latent Upscale `enabled` value moves there."""
+    enabled = None
+    for node in data["nodes"]:
+        values = node.get("widgets_values")
+        if node.get("type") == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE" and isinstance(values, list) and len(values) >= 3 and isinstance(values[2], bool):
+            enabled = bool(values.pop(2)) or bool(enabled)
+    if enabled is None:
+        return []
+    return [("second_stage", enabled)]
+
+
 def upgrade(catalogue, data):
     """Appends the defaults of settings added to PromptForge nodes since the workflow was saved."""
     changes = []
     if place_negative_setting(data):
         changes.append("negative_goes_to moved into place")
+    switch = retire_upscale_switch(catalogue, data)
     for node in data["nodes"]:
         kind = node.get("type", "")
         if not kind.startswith("PROMPTFORGE"):
@@ -387,6 +401,10 @@ def upgrade(catalogue, data):
         if isinstance(named, dict):
             named.update({name: catalogue.default(wkind, options) for name, wkind, options in added})
         changes.append(f"[{node['id']}] {kind}: added {', '.join(name for name, _, _ in added)}")
+    if switch:
+        for node in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS"]:
+            Editor(catalogue, data).set(node["id"], "second_stage", switch[0][1])
+            changes.append(f"[{node['id']}] second stage switch moved here from Latent Upscale")
     if "writer_llm" in {name for name, _, _ in catalogue.widgets("PROMPTFORGE_V2_IMAGE_PROMPT_WRITER")}:
         changes += retire_writer_model(catalogue, data)
     if fit_slots(data):
@@ -763,7 +781,7 @@ def run(args):
         if args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
-            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "panel slots", "moved into place")):
+            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "panel slots", "moved into place", "switch moved")):
                 return
         else:
             if not args.out:

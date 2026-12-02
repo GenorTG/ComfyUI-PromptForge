@@ -6,8 +6,11 @@
    "steps": 8,
    "cfg": 1.0,
    "sampler_name": "euler",
-   "scheduler": "simple"
-  }
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "tested: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
  },
  "muse by stable yogi krea2 v4.0 extended civ c86": {
   "label": "Muse by Stable Yogi V4.0 Extended",
@@ -16,8 +19,11 @@
    "steps": 16,
    "cfg": 2.0,
    "sampler_name": "er_sde",
-   "scheduler": "beta"
-  }
+   "scheduler": "beta",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
  },
  "fineporn v6.1": {
   "label": "FinePorn V6.1",
@@ -27,8 +33,11 @@
    "steps": 8,
    "cfg": 1.0,
    "sampler_name": "euler",
-   "scheduler": "simple"
-  }
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "tested on FinePorn V7: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
  },
  "dirty mossv2": {
   "label": "Dirty-Moss V2",
@@ -37,8 +46,11 @@
    "steps": 25,
    "cfg": 2.5,
    "sampler_name": "er_sde",
-   "scheduler": "simple"
-  }
+   "scheduler": "simple",
+   "refine_steps": 10,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
  },
  "jib mix moss v3 b 00001": {
   "label": "Jib Mix Moss V3 B",
@@ -48,8 +60,11 @@
    "steps": 25,
    "cfg": 3.0,
    "sampler_name": "er_sde",
-   "scheduler": "simple"
-  }
+   "scheduler": "simple",
+   "refine_steps": 10,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "tested: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
  },
  "animaika v51": {
   "label": "AnimaIka v51",
@@ -59,8 +74,11 @@
    "steps": 24,
    "cfg": 3.5,
    "sampler_name": "er_sde",
-   "scheduler": "simple"
-  }
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "tested on AnimaIka v52: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
  },
  "mistoon anima": {
   "label": "mistoon Anima",
@@ -70,8 +88,11 @@
    "steps": 30,
    "cfg": 4.5,
    "sampler_name": "er_sde",
-   "scheduler": "simple"
-  }
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
  },
  "prism dmad pdmd w6a8 g32": {
   "label": "PRISM DMAD (pack defaults)",
@@ -143,5 +164,33 @@
    "refine_scheduler": "linear from start",
    "start_sigma": 0.9035
   }
+ },
+ "fineporn v7": {
+  "label": "FinePorn V7",
+  "source": "baked on Krea 2 Turbo like V6.1, tested at 10 steps, CFG 1, euler + simple; the author's own numbers were not found",
+  "assumed": true,
+  "settings": {
+   "steps": 10,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "tested: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+ },
+ "animaika v52": {
+  "label": "AnimaIka v52",
+  "source": "same as v51 (v4.7 page): ER SDE + simple, 24 steps, CFG 3.5, tested",
+  "assumed": true,
+  "settings": {
+   "steps": 24,
+   "cfg": 3.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
  }
 }

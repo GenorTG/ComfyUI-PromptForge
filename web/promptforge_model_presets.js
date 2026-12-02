@@ -11,7 +11,7 @@ const TAG = /\[[a-z]+\]\s+/gi;
 
 // A model only brings its sampling values: size, format, upscalers and prompts stay the user's.
 const FIELDS = new Map([
-  [SAMPLING, ["steps", "cfg", "sampler_name", "scheduler"]],
+  [SAMPLING, ["steps", "cfg", "sampler_name", "scheduler", "refine_steps", "refine_denoise", "refine_cfg", "refine_sampler", "refine_scheduler"]],
   [H3_SAMPLING, ["steps", "cfg", "sampler_name", "scheduler", "shift_video", "shift_audio", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"]],
 ]);
 
