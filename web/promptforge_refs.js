@@ -269,11 +269,108 @@ function replace(node, index, kind, redraw) {
   };
   const picker = element("input", { type: "file", accept: LANES.find(([name]) => name === kind)[2] });
   picker.addEventListener("change", async () => { if (picker.files[0]) set(await upload(picker.files[0])); });
-  if (kind !== "image") return picker.click();
   const own = element("button", { textContent: "Upload a file…", type: "button" });
+  if (kind !== "image") {
+    const closeMedia = openMediaLibrary(kind, "Click one to use instead.", (name) => { set(name); closeMedia(); }, [own]);
+    return own.addEventListener("click", () => { picker.addEventListener("change", closeMedia, { once: true }); picker.click(); });
+  }
   const close = openLibrary("Click the picture to use instead, or paste one with Ctrl+V.", (name) => { set(name); close(); },
     async ([file]) => { set(await upload(file)); close(); }, [own]);
   own.addEventListener("click", () => { picker.addEventListener("change", close, { once: true }); picker.click(); });
+}
+
+// the videos or voices already in the input folder: search, hover a video to preview it, press ▶ to hear a voice
+function openMediaLibrary(kind, hint, onPick, extraControls = []) {
+  const backdrop = element("div");
+  backdrop.style.cssText = "position:fixed;inset:0;z-index:10001;background:#0009;display:flex;align-items:center;justify-content:center";
+  const card = element("div");
+  card.style.cssText = "width:min(1180px,95vw);height:min(800px,92vh);display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box;background:var(--comfy-menu-bg,#222);color:var(--input-text,#ddd);border:1px solid #555;border-radius:8px;font:13px sans-serif";
+  const bar = element("div");
+  bar.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+  const close = element("button", { textContent: "Close", type: "button" });
+  close.style.cssText = "padding:7px 14px;font:13px sans-serif";
+  const search = element("input", { type: "search", placeholder: `Search ${kind === "video" ? "videos" : "voices"} by name or folder` });
+  search.style.cssText = "flex:1 1 220px;min-width:140px;padding:7px;font:13px sans-serif;background:var(--comfy-input-bg,#333);color:inherit;border:1px solid var(--border-color,#555);border-radius:4px";
+  const status = element("span", { textContent: hint });
+  status.style.cssText = "opacity:.75";
+  bar.append(close, search, ...extraControls, status);
+  const grid = element("div");
+  grid.style.cssText = `flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start;grid-template-columns:repeat(auto-fill,minmax(${kind === "video" ? 240 : 320}px,1fr))`;
+  card.append(bar, grid);
+  backdrop.append(card);
+
+  const sound = new Audio();
+  let playing = null;
+  const lazy = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const video = entry.target;
+      video.src = video.dataset.src;
+      lazy.unobserve(video);
+    }
+  }, { root: grid, rootMargin: "300px" });
+  const cleanup = () => { sound.pause(); lazy.disconnect(); backdrop.remove(); };
+  close.onclick = cleanup;
+
+  let names = [];
+  const draw = () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = names.filter((name) => words.every((word) => name.toLowerCase().includes(word)));
+    status.textContent = `${shown.length} of ${names.length} ${kind === "video" ? "videos" : "voices"}, newest first. ${hint}`;
+    grid.replaceChildren(...shown.map((name) => {
+      const tile = element("div", { title: name });
+      tile.style.cssText = "display:flex;flex-direction:column;gap:4px;padding:5px;border:1px solid var(--border-color,#555);border-radius:6px;cursor:pointer;min-width:0";
+      const label = element("div", { textContent: name.split("/").pop() });
+      label.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      const folder = name.includes("/") ? element("div", { textContent: name.slice(0, name.lastIndexOf("/")) }) : null;
+      if (folder) folder.style.cssText = "font-size:10px;opacity:.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      if (kind === "video") {
+        const video = element("video", { muted: true, loop: true, playsInline: true, preload: "metadata" });
+        video.dataset.src = viewUrl(name) + "#t=0.1";
+        video.style.cssText = "width:100%;aspect-ratio:16/10;object-fit:contain;background:#0d1013;border-radius:4px";
+        tile.addEventListener("mouseenter", () => video.play().catch(() => {}));
+        tile.addEventListener("mouseleave", () => { video.pause(); video.currentTime = 0.1; });
+        lazy.observe(video);
+        tile.append(video);
+      } else {
+        const play = element("button", { textContent: "▶", type: "button", title: "Listen" });
+        play.style.cssText = "padding:6px 12px;font:13px sans-serif;flex:none";
+        play.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const stop = playing === play;
+          sound.pause();
+          if (playing) playing.textContent = "▶";
+          playing = null;
+          if (stop) return;
+          sound.src = viewUrl(name);
+          sound.play().catch(() => {});
+          play.textContent = "■";
+          playing = play;
+          sound.onended = () => { play.textContent = "▶"; playing = null; };
+        });
+        const row = element("div");
+        row.style.cssText = "display:flex;gap:8px;align-items:center;min-width:0";
+        const text = element("div");
+        text.style.cssText = "min-width:0;flex:1";
+        text.append(label, ...(folder ? [folder] : []));
+        row.append(play, text);
+        tile.append(row);
+        tile.addEventListener("click", () => onPick(name, status));
+        return tile;
+      }
+      tile.append(label, ...(folder ? [folder] : []));
+      tile.addEventListener("click", () => onPick(name, status));
+      return tile;
+    }));
+    if (!shown.length) grid.textContent = names.length ? "Nothing matches that search." : `No ${kind === "video" ? "video" : "audio"} files in the input folder yet; use Upload.`;
+  };
+  search.addEventListener("input", draw);
+  api.fetchApi(`/promptforge/v2/media?kind=${kind}`).then((response) => response.json()).then((data) => { names = data.newest || data.files || []; draw(); })
+    .catch(() => { grid.textContent = "The file list could not be loaded."; });
+  backdrop.addEventListener("pointerdown", (event) => event.stopPropagation());
+  backdrop.addEventListener("click", (event) => { if (event.target === backdrop) cleanup(); });
+  document.body.append(backdrop);
+  return cleanup;
 }
 
 function openLibrary(hint, onPick, onPaste, extraControls = []) {
@@ -325,6 +422,20 @@ function pickFromLibrary(node, redraw) {
     async (files, status) => { for (const file of files) add(await upload(file), status); });
 }
 
+function pickFromMedia(node, kind, redraw) {
+  const own = element("button", { textContent: "Upload…", type: "button" });
+  const picker = element("input", { type: "file", accept: LANES.find(([name]) => name === kind)[2], multiple: true });
+  const added = (name, status) => {
+    append(node, kind, name);
+    redraw();
+    status.textContent = `Added ${name.split("/").pop()}. Click more or Close.`;
+  };
+  openMediaLibrary(kind, "Click to add; Close when done.", added, [own]);
+  const status = element("span");
+  own.addEventListener("click", () => picker.click());
+  picker.addEventListener("change", async () => { for (const file of picker.files || []) added(await upload(file), status); });
+}
+
 function build(node) {
   const root = element("div");
   root.style.cssText = "position:relative;width:100%;height:100%;min-width:0;overflow:hidden;contain:layout paint;border-radius:8px;background:linear-gradient(180deg,#0006,#0002)";
@@ -364,11 +475,9 @@ function build(node) {
         redraw();
       });
       head.append(add, picker);
-      if (kind === "image") {
-        const library = iconButton("Library…", "Add pictures from the input library", () => pickFromLibrary(node, redraw));
-        library.style.width = "auto"; library.style.padding = "0 10px"; library.style.marginLeft = "6px";
-        head.append(library);
-      }
+      const library = iconButton("Library…", `Add ${lane.toLowerCase()} from the input folder`, () => (kind === "image" ? pickFromLibrary(node, redraw) : pickFromMedia(node, kind, redraw)));
+      library.style.width = "auto"; library.style.padding = "0 10px"; library.style.marginLeft = "6px";
+      head.append(library);
       group.append(head);
 
       const grid = element("div");

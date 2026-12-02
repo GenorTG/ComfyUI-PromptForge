@@ -32,9 +32,9 @@ async def media_files(request):
     kind = request.query.get("kind", "image")
     if kind not in extensions:
         raise web.HTTPBadRequest(text="Unknown media kind")
-    files = [path.relative_to(root).as_posix() for path in root.rglob("*")
-             if path.is_file() and path.suffix.lower() in extensions[kind] and root.resolve() in path.resolve().parents]
-    return web.json_response({"files": sorted(files)})
+    found = [path for path in root.rglob("*") if path.is_file() and path.suffix.lower() in extensions[kind] and root.resolve() in path.resolve().parents]
+    names = lambda paths: [path.relative_to(root).as_posix() for path in paths]
+    return web.json_response({"files": sorted(names(found)), "newest": names(sorted(found, key=lambda path: path.stat().st_mtime, reverse=True))})
 
 
 def input_path(filename):
