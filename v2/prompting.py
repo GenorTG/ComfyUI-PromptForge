@@ -111,12 +111,27 @@ def _strip_context_echo(text):
 
 
 SHOTS = ["auto", "close up", "upper body", "cowboy shot", "full body", "wide shot"]
-# what each shot setting asks of the writer: the picture models crop a "full body" to the edges unless the prompt leaves room around the figure
-SHOT_NOTES = {"close up": "close-up on the face",
-              "upper body": "upper body shot from the waist up",
-              "cowboy shot": "cowboy shot from mid-thigh up",
-              "full body": "full body shot with the whole figure from head to feet in frame, open space above the head and below the feet, nothing cropped at the edges",
-              "wide shot": "wide shot with the whole figure small in a wide frame, the camera far back, plenty of open space around the figure, nothing cropped at the edges"}
+# what each shot setting asks of the writer. The picture models weigh the start of a prompt most and crop a "full body" to the edges when the
+# framing comes last, after pages of face and skin detail: the first sentence is a concrete photo sentence, the details follow inside it
+SHOT_NOTES = {"close up": "open with a sentence like 'A close-up photograph of the face,' and keep the face large in the frame",
+              "upper body": "open with a sentence like 'A waist-up photograph,' with the head well inside the frame",
+              "cowboy shot": "open with a sentence like 'A cowboy shot photograph from mid-thigh up,' with the whole head inside the frame",
+              "full body": "open with a sentence like 'A full-length photograph of the whole person from head to feet, taken from several metres away,' and keep the whole person "
+                           "well inside the frame with empty floor or ground around them; the details the request names stay, written as parts of the whole figure and never as a close-up",
+              "wide shot": "open with a sentence like 'A wide photograph taken from far away with a wide-angle lens,' show the person small in the frame, about a third of the image "
+                           "height, with a lot of floor and background visible all around them; the details the request names stay, written as parts of the whole figure and never as a close-up"}
+# a framing the idea names in its own words counts like the dropdown, wherever in the text it stands; the first that is not negated wins
+_NAMED_SHOTS = (("wide shot", re.compile(r"(?i)(?<!not a )(?<!no )\bwide[- ](?:angle )?shot\b")),
+                ("full body", re.compile(r"(?i)(?<!not a )(?<!no )\b(?:full[- ]body|full[- ]length|whole[- ]body|head to (?:toe|feet))\b")),
+                ("cowboy shot", re.compile(r"(?i)(?<!not a )(?<!no )\bcowboy shot\b")),
+                ("upper body", re.compile(r"(?i)(?<!not a )(?<!no )\b(?:upper[- ]body|waist[- ]up|half[- ]body)\b")),
+                ("close up", re.compile(r"(?i)(?<!not a )(?<!no )(?<!not )\bclose[- ]?up\b")))
+
+
+def _named_shot(text):
+    return next((name for name, pattern in _NAMED_SHOTS if pattern.search(text)), "auto")
+
+
 ANGLES = ["auto", "front view", "side view", "three-quarter view", "from above", "from below", "from behind", "pov"]
 
 
@@ -414,10 +429,11 @@ class ImagePrompt(io.ComfyNode):
                 text += f"\nSound direction: {soundscape.strip()}"
             if audio and music.strip() and music.strip() != "N/A":
                 text += f"\nMusic direction: {music.strip()}"
-        elif source == "idea" and (shot != "auto" or angle != "auto"):
+        elif source == "idea" and (_named_shot(text) != "auto" or shot != "auto" or angle != "auto"):
+            shot = shot if shot != "auto" else _named_shot(text)
             # distance and viewpoint are separate choices that never contradict each other; the camera list holds both in one entry, so an idea leaves it out
             asked = [SHOT_NOTES.get(shot, ""), f"camera angle: {angle}" if angle != "auto" else ""]
-            text += "\nFraming: " + ", ".join(part for part in asked if part) + ". This framing wins over any other camera wording."
+            text += "\nFraming, the first sentence of the prompt and it outranks the order rules: " + ", ".join(part for part in asked if part) + ". This framing wins over any other camera wording."
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
         result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot,
