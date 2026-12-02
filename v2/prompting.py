@@ -116,7 +116,7 @@ SHOTS = ["auto", "close up", "upper body", "cowboy shot", "full body", "wide sho
 SHOT_NOTES = {"close up": "open with a sentence like 'A close-up photograph of the face,' and keep the face large in the frame",
               "upper body": "open with a sentence like 'A waist-up photograph,' with the head well inside the frame",
               "cowboy shot": "open with a sentence like 'A cowboy shot photograph from mid-thigh up,' with the whole head inside the frame",
-              "full body": "open with a sentence like 'A full-length photograph of the whole person from head to feet, taken from several metres away,' and keep the whole person "
+              "full body": "open with a sentence like 'A full-length photograph of everyone in the picture from head to feet, taken from several metres away,' and keep every person "
                            "well inside the frame with empty floor or ground around them; the details the request names stay, written as parts of the whole figure and never as a close-up",
               "wide shot": "open with a sentence like 'A wide photograph taken from far away with a wide-angle lens,' show the person small in the frame, about a third of the image "
                            "height, with a lot of floor and background visible all around them; the details the request names stay, written as parts of the whole figure and never as a close-up"}
@@ -465,6 +465,10 @@ class ImagePrompt(io.ComfyNode):
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
         if source == "idea" and (label := _named_act(text, "h3" if cls.H3 else "image")):
+            if not cls.H3 and shot == "auto" and _named_shot(text) == "auto" and "Framing, the first sentence" not in text:
+                # two bodies in one pose are cropped to a detail unless the framing is asked for: default to everyone in frame
+                text += "\nFraming, the first sentence of the prompt and it outranks the order rules: " + SHOT_NOTES["full body"] + ". This framing wins over any other camera wording."
+                shot = "full body"
             arrangement = _action_text(f"{'h3' if cls.H3 else 'image'}: {label}", ("", "", "") if cls.H3 else ("", ""), "", "auto")
             text += "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it exactly; the idea's own details still apply:\n" + arrangement
         result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot,
@@ -887,6 +891,18 @@ def _positive(line):
     return " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", line) if not _NEGATIVE.search(sentence))
 
 
+_GARMENT = re.compile(r"(?i)\b(?:bras?|lingerie|panties|thongs?|briefs|boxers|underwear|lace|stockings|garters?)\b")
+_NEGATED = re.compile(r"(?i)\b(?:no|without|not wearing|free of|bare of)\b")
+
+
+def _drop_unrequested_garments(text, request):
+    """A small writer dresses people in underwear that then fights the act: sentences about garments the request never named are cut."""
+    if _GARMENT.search(request):
+        return text
+    kept = [sentence for sentence in re.split(r"(?<=[.!?])\s+", text) if not _GARMENT.search(sentence) or _NEGATED.search(sentence)]
+    return " ".join(kept) or text
+
+
 def _is_explicit(prompt):
     """Whether the request asks for nudity or sex: an action carries its own flag, an idea is read for the words."""
     if prompt.get("source") == "action":
@@ -899,7 +915,7 @@ _SIZE_SECTION = re.compile(r"(?ms)^# Body size and scale\n.*?(?=^# |\Z)")
 _TIGHT_FRAMING = re.compile(r"(?i)(?<!not a )(?<!not )(?<!no )(?<!never )\b(?:close[- ]?up|headshot|portrait shot|upper[- ]body shot|waist[- ]up|bust shot|tight crop)\b")
 # a prompt that talks about panels or a collage gets drawn as two pictures in one
 _ONE_FRAME = "The result is one single undivided photograph: no collage, diptych, split frame, panels, inset or comic layout."
-_PANELS = re.compile(r"(?i)\b(?:collage|diptych|triptych|split[- ]screen|split frame|comic|manga page|storyboard|(?:two|three|four|multiple) (?:panels|images|photos|pictures|views)|panels?|inset|before and after|side[- ]by[- ]side)\b")
+_PANELS = re.compile(r"(?i)\b(?:collage|diptych|triptych|split[- ]screen|split frame|comic|manga page|storyboard|picture[- ]in[- ]picture|(?:two|three|four|multiple) (?:panels|images|photos|pictures|views)|(?:photo|image|picture) panels?|inset (?:image|photo|picture|view))\b")
 _SIZE_WORDS = re.compile(r"(?i)\b(?:flat|small|narrow|skinny|slim|thick|curvy|petite|tiny|huge|plump|muscular|bigger|smaller|taller|shorter|larger|big (?:breasts|tits|ass)|large (?:breasts|tits))\b")
 _MALE_ANATOMY = re.compile(r"(?i)\b(?:penis|glans|foreskin|shaft|erect\w*|balls|scrotum)\b")
 _MALE_WORDS = re.compile(r"(?i)\b(?:man|men|male|boy|guy|he|his|him|husband|boyfriend|penis|cock|dick)\b")
@@ -1190,7 +1206,7 @@ class ImagePromptWriter(io.ComfyNode):
                 user_text += "\n\nName what each person wears, with colour and material." if pipe["family"] != "anima" else "\n\nTag every garment each person wears."
             else:
                 # without this a small writer adds garments that then contradict the act
-                user_text += "\n\nA person the request gives no clothing is fully naked: add no underwear, lingerie or garment it does not name."
+                user_text += "\n\nA person the request gives no clothing is fully naked: write them as naked and mention no garment at all, not even to say it is absent."
         if directions:
             user_text += "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions."
         if prompt.get("origin") == "advanced":
@@ -1231,6 +1247,8 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _clean_tags(text)
                 elif not cls.H3:
                     text = _drop_negations(text)
+                    if explicit:
+                        text = _drop_unrequested_garments(text, prompt.get("text", ""))
                 if prompt.get("source") == "action" and not cls.H3:
                     text = _grounded(text, user_text, tags=pipe["family"] == "anima")
                 audio_text = ""
@@ -1283,7 +1301,7 @@ class ImagePromptWriter(io.ComfyNode):
                 conflict = _shot_conflict(text) if pipe["family"] == "anima" and checks != "off" else ""
                 # negative wording alone is a blemish, not a failure: after the last retry the text is used and the warning stays in the report
                 last = index == attempts - 1
-                blemish = all(issue.startswith(("negative wording", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing")) for issue in issues)
+                blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing")) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
                     if agentic and revisions:
                         reviewed, records[-1]["steps"] = _write(
