@@ -127,15 +127,58 @@ class PromptTests(unittest.TestCase):
         plain = self.prompts.ImagePrompt.execute(pipe, source="idea", text="a woman doing a tree pose").args[0]["settings"]["prompt"]
         self.assertNotIn("Framing", plain["text"])
         framed = self.prompts.ImagePrompt.execute(pipe, source="idea", text="a woman doing a tree pose", shot="full body", angle="front view").args[0]["settings"]["prompt"]
-        self.assertTrue(framed["text"].startswith("a woman doing a tree pose\nFraming: full body shot with the whole figure from head to feet in frame"))
-        self.assertIn("open space above the head and below the feet", framed["text"])
+        self.assertTrue(framed["text"].startswith("a woman doing a tree pose\nFraming, the first sentence of the prompt and it outranks the order rules: open with a sentence like 'A full-length photograph"))
+        self.assertIn("empty floor or ground around them", framed["text"])
         self.assertIn("front view", framed["text"])
         self.assertEqual(framed["shot"], "full body")
         wide = self.prompts.ImagePrompt.execute(pipe, source="idea", text="a woman doing a tree pose", shot="wide shot").args[0]["settings"]["prompt"]
-        self.assertIn("plenty of open space around the figure", wide["text"])
+        self.assertIn("a lot of floor and background visible all around them", wide["text"])
         # a close-up in the written prompt is caught, and "not a close-up" is not
         self.assertTrue(self.prompts._TIGHT_FRAMING.search("A close-up of her face"))
         self.assertFalse(self.prompts._TIGHT_FRAMING.search("Not a close-up: the whole figure is in frame"))
+
+    def test_a_framing_named_in_the_idea_counts_like_the_dropdown(self):
+        named = self.prompts._named_shot
+        self.assertEqual(named("a girl, face in the frame, full body picture, smiling"), "full body")
+        self.assertEqual(named("a wide shot of a man on a pier"), "wide shot")
+        self.assertEqual(named("not a close-up, a girl at a window"), "auto")
+        self.assertEqual(named("a girl at a window"), "auto")
+        pipe = self.contracts.new_pipe("krea2")
+        stored = self.prompts.ImagePrompt.execute(pipe, source="idea", text="a girl, full body picture").args[0]["settings"]["prompt"]
+        self.assertIn("Framing, the first sentence of the prompt", stored["text"])
+        self.assertEqual(stored["shot"], "full body")
+
+    def test_an_idea_naming_a_position_gets_the_arrangement_from_the_action_library(self):
+        prompts = self.prompts
+        entries = {"Pair - piggyback": {"people": 2, "brief": "x"}, "Pair - lift": {"people": 2, "brief": "x"}, "Solo - lift": {"people": 1, "brief": "x"},
+                   "Pair - piggyback ride": {"people": 2, "brief": "x"}}
+        with patch.object(prompts._store, "labels", return_value=list(entries)), patch.object(prompts._store, "get", side_effect=lambda family, label: entries[label]),                 patch.object(prompts, "_action_text", return_value="Arrangement: the carrier stands, the rider is on the back."):
+            self.assertEqual(prompts._named_act("two friends, a piggyback ride across a field", "image"), "Pair - piggyback ride")
+            self.assertEqual(prompts._named_act("two friends, a piggyback across a field", "image"), "Pair - piggyback")
+            self.assertIsNone(prompts._named_act("no piggyback, just standing", "image"))
+            self.assertEqual(prompts._named_act("a lift", "image"), "Pair - lift")   # the solo entry of the same name is never chosen
+            self.assertIsNone(prompts._named_act("two friends walking", "image"))
+            stored = prompts.ImagePrompt.execute(self.contracts.new_pipe("krea2"), source="idea", text="two friends, a piggyback across a field").args[0]["settings"]["prompt"]["text"]
+        self.assertIn("Position reference", stored)
+        self.assertIn("the rider is on the back", stored)
+
+    def test_a_written_prompt_that_talks_about_panels_is_rejected_unless_the_idea_asked_for_them(self):
+        pattern = self.prompts._PANELS
+        for text in ("A collage of two photos", "a split-screen view", "a comic panel", "an inset showing her face", "two panels side by side"):
+            self.assertTrue(pattern.search(text), text)
+        for text in ("A woman standing on a beach", "a panel of wood on the wall behind her" if False else "her panelled hallway"):
+            self.assertFalse(pattern.search(text), text)
+
+    def test_an_act_told_in_plain_words_counts_as_explicit_and_gets_the_named_arrangement(self):
+        prompts = self.prompts
+        plain = "A woman on all fours on a bed, a man kneeling behind her, entering her."
+        self.assertTrue(prompts._EXPLICIT.search(plain))
+        self.assertFalse(prompts._EXPLICIT.search("A woman on all fours in a garden, planting seeds"))
+        self.assertFalse(prompts._EXPLICIT.search("a missionary preaching in a village"))
+        entries = {"Sex - doggy style": {"people": 2, "brief": "x"}}
+        with patch.object(prompts._store, "labels", return_value=list(entries)), patch.object(prompts._store, "get", side_effect=lambda family, label: entries[label]):
+            self.assertEqual(prompts._named_act(plain, "image"), "Sex - doggy style")
+            self.assertIsNone(prompts._named_act("A woman on all fours in a garden, a man behind her planting seeds", "image"))
 
     def test_exhausted_repairs_block_output(self):
         pipe = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("moss_image"), source="idea", text="portrait").args[0]
