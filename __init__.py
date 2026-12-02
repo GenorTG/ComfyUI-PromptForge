@@ -567,6 +567,53 @@ def _generate_checked(attempt, seed, min_chars, auto_retry, tries=3):
     return texts[-1]
 
 
+def _fits_schema(value, schema):
+    """Whether parsed JSON has the keys, types and list sizes the schema asks for."""
+    kind = schema.get("type")
+    if kind == "object":
+        return isinstance(value, dict) and all(name in value and _fits_schema(value[name], part) for name, part in schema["properties"].items())
+    if kind == "array":
+        return (isinstance(value, list) and schema.get("minItems", 0) <= len(value) <= schema.get("maxItems", len(value))
+                and all(_fits_schema(item, schema["items"]) for item in value))
+    if kind == "integer":
+        return isinstance(value, int)
+    return isinstance(value, str) and value in schema.get("enum", [value])
+
+
+def _read_reply(reply, schema):
+    """The reply's object when it fits the schema, else None. Slips of form that lose nothing are accepted."""
+    reply = re.sub(r"(?s)<think>.*?</think>", "", reply).strip()
+    if "<think>" in reply:
+        return None
+    fields = schema["properties"]
+    texts = all(part.get("type") == "string" and "enum" not in part for part in fields.values())
+    found = re.search(r"(?s)\{.*\}", reply)
+    data = None
+    if found:
+        try:
+            # a writer leaves line breaks inside strings
+            data = json.loads(found.group(0), strict=False)
+        except ValueError:
+            pass
+    if data is None and texts and reply.endswith("}") == reply.startswith("{"):
+        # only text is asked for: take what follows each field name, with or without its quotes, or a lone field's bare text
+        pieces = re.split(rf'(?m)(?:^|[{{,])\s*"?({"|".join(fields)})"?\s*:', reply)
+        data = {name: text.strip().rstrip("}").strip().rstrip(",").strip().strip('"').strip() for name, text in zip(pieces[1::2], pieces[2::2])}
+        if not data and len(fields) == 1 and not reply.startswith("{"):
+            data = {next(iter(fields)): reply}
+        data = data if all(data.values()) else None
+    if isinstance(data, dict):
+        for name, part in fields.items():
+            if part.get("type") != "array":
+                continue
+            if name not in data and not part.get("minItems"):
+                data[name] = []
+            elif isinstance(data.get(name), str) and part["items"].get("type") == "string":
+                # a tag list sent as one line
+                data[name] = [item.strip() for item in data[name].split(",") if item.strip()][:part.get("maxItems")]
+    return data if data and _fits_schema(data, schema) else None
+
+
 # MiniMax H3 modes: how many images the mode can use, whether a reference video is allowed, and each image's role.
 # Labels follow the H3 text encoder: <Picture i> / <Video k> are 1-based per type in connection order, gaps closed up.
 _MINIMAX_MODES = {
@@ -1205,7 +1252,7 @@ def _gguf_metadata(path):
                 needed = {f"{value}.{k}" for k in (
                     "block_count", "attention.head_count", "attention.head_count_kv",
                     "embedding_length", "attention.key_length", "attention.value_length",
-                    "attention.sliding_window",
+                    "attention.sliding_window", "nextn_predict_layers",
                 )}
                 needed.add("tokenizer.chat_template")
             if needed is not None and needed <= meta.keys():
@@ -2306,7 +2353,10 @@ class PROMPTFORGE_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # Generation dispatch
     # ------------------------------------------------------------------ #
-    def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20):
+    def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None):
+        # max_tokens is the room for the answer; reasoning gets its own on top, so it cannot eat the answer's
+        thinking_budget = 0 if disable_thinking else int(thinking_budget)
+        max_tokens = int(max_tokens) + thinking_budget
         try:
             if engine == "gguf":
                 return self._generate_gguf(
@@ -2319,7 +2369,7 @@ class PROMPTFORGE_PromptEnhancer:
                     num_beams=num_beams, repetition_penalty=repetition_penalty, presence_penalty=presence_penalty, seed=seed,
                     image=image, image2=image2, image3=image3, video=video, frame_count=frame_count,
                     local_model_path=local_model_path, mmproj_path=mmproj_path,
-                    disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars,
+                    disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars, thinking_budget=thinking_budget, converse=converse,
                 )
             return self._generate_text_encoder(
                 full_prompt=full_prompt, system_prompt=system_prompt, user_prompt=user_prompt,
@@ -2328,7 +2378,7 @@ class PROMPTFORGE_PromptEnhancer:
                 num_beams=num_beams, repetition_penalty=repetition_penalty, presence_penalty=presence_penalty,
                 image=image, image2=image2, image3=image3, video=video, frame_count=frame_count,
                 seed=seed, clip=clip, local_model_path=local_model_path,
-                disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars,
+                disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars, thinking_budget=thinking_budget,
             )
         finally:
             gc.collect()
@@ -2338,7 +2388,7 @@ class PROMPTFORGE_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # GGUF / llama.cpp engine
     # ------------------------------------------------------------------ #
-    def _generate_gguf(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, seed, image, image2, image3, video, frame_count, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20):
+    def _generate_gguf(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, seed, image, image2, image3, video, frame_count, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None):
         entry = None
         gguf_path = None
         eff_local = (local_model_path or "").strip() or _local_model_option(model_name)
@@ -2404,19 +2454,30 @@ class PROMPTFORGE_PromptEnhancer:
             "use_mmap": True,
             "verbose": False,
         }
-        supports_flash = "flash_attn_type" in inspect.signature(Llama.__init__).parameters
+        llama_parameters = inspect.signature(Llama.__init__).parameters
+        supports_flash = "flash_attn_type" in llama_parameters
         if supports_flash:
             llama_kwargs["flash_attn_type"] = flash_type
+        metadata = _gguf_metadata(gguf_path)
+        architecture = str(metadata.get("general.architecture", ""))
+        if architecture == "qwen35" and metadata.get("qwen35.nextn_predict_layers") and "speculative" in llama_parameters:
+            # llama.cpp drafts with the file's multi-token-prediction head and checks every drafted token: the same sampling, written faster
+            from llama_cpp.llama_speculative import SpecConfig, SpeculativeType
+            llama_kwargs["speculative"] = SpecConfig(spec_type=SpeculativeType.DRAFT_MTP, draft_n_max=2)
         if images:
             from llama_cpp import llama_chat_format
             model_name_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
             handler_name = _gguf_vision_handler(model_name_lower)
+            # newer Qwen releases keep the 3.5 architecture under other names; only its handler opens a reasoning block, or closes it
+            # up front with thinking off. Any other leaves the choice to the model, which can then reason for a thousand tokens.
+            if architecture.startswith("qwen35"):
+                handler_name = "Qwen35ChatHandler"
             handler_cls = getattr(llama_chat_format, handler_name, None)
             if handler_cls is None:
                 raise ValueError(f"[PromptForge] this llama-cpp-python build has no {handler_name}; upgrade llama-cpp-python for this vision architecture.")
-            llama_kwargs["chat_handler"] = handler_cls(clip_model_path=str(mmproj), verbose=False)
+            switch = {"enable_thinking": not disable_thinking} if handler_name in ("Qwen35ChatHandler", "Gemma4ChatHandler") else {}
+            llama_kwargs["chat_handler"] = handler_cls(clip_model_path=str(mmproj), verbose=False, **switch)
         else:
-            metadata = _gguf_metadata(gguf_path)
             if "tokenizer.chat_template" not in metadata:
                 chat_format = _gguf_chat_format(f"{gguf_path.name} {(entry or {}).get('name', '')}")
                 if chat_format:
@@ -2447,6 +2508,8 @@ class PROMPTFORGE_PromptEnhancer:
             fallbacks.append(("flash_attn", {"flash_attn_type": flash_types["auto"]}))
         if bool(swa_full):
             fallbacks.append(("swa_full", {"swa_full": False}))
+        if "speculative" in llama_kwargs:
+            fallbacks.append(("multi-token drafting", {"speculative": None}))
 
         llm = None
         last_error = None
@@ -2490,7 +2553,8 @@ class PROMPTFORGE_PromptEnhancer:
             # the vision chat handler renders its own template: fold the system turn into the user turn and ask for no thought channel
             if (system_prompt or "").strip():
                 user_text_value = f"{system_prompt.strip()}\n\n{user_text_value}".strip()
-            user_text_value += "\n\nIMPORTANT: Return the final prompt directly. Do not use a thought channel. Do not write reasoning."
+            if disable_thinking:
+                user_text_value += "\n\nIMPORTANT: Return the final prompt directly. Do not use a thought channel. Do not write reasoning."
         if images:
             content = [{"type": "text", "text": user_text_value}]
             content.extend({"type": "image_url", "image_url": {"url": self._pil_data_url(p)}} for p in images)
@@ -2500,6 +2564,11 @@ class PROMPTFORGE_PromptEnhancer:
         if (system_prompt or "").strip() and not (images and gemma4):
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": content})
+        if converse is not None:
+            try:
+                return converse(self._json_turn(llm, chat_template, max_tokens, top_p, top_k, repetition_penalty))
+            finally:
+                self._release(llm=llm)
         completion_kwargs = {
             "max_tokens": max_tokens,
             "temperature": temperature,
@@ -2531,6 +2600,17 @@ class PROMPTFORGE_PromptEnhancer:
             completion_kwargs["messages"] = messages
             if disable_thinking and "reasoning_budget" in supported:
                 completion_kwargs["reasoning_budget"] = 0
+
+        if thinking_budget and "reasoning_budget" in supported:
+            template = llm.metadata.get("tokenizer.chat_template") or ""
+            tags = ("<think>", "</think>") if "<think>" in template else ("<|channel>thought", "<channel|>") if "<|channel>" in template else None
+            if tags:
+                # llama.cpp closes the reasoning block itself once the budget is spent, and the answer follows
+                completion_kwargs.update(reasoning_budget=thinking_budget, reasoning_start=tags[0], reasoning_end=tags[1],
+                                         reasoning_budget_message="\nThat is enough planning. Now the finished answer.\n",
+                                         # the Qwen vision handler renders the prompt itself and opens the block there
+                                         reasoning_start_in_prompt=completion_kwargs["prompt"].rstrip().endswith(tags[0]) if chat_template
+                                         else bool(images) and handler_name == "Qwen35ChatHandler")
 
         def attempt(seed_value):
             import comfy.utils as comfy_utils
@@ -2573,10 +2653,55 @@ class PROMPTFORGE_PromptEnhancer:
             self._release(llm=llm)
         return enhanced
 
+    def _json_turn(self, llm, chat_template, max_tokens, top_p, top_k, repetition_penalty):
+        """turn(messages, schema, temperature, seed) on a loaded model: the next reply, without reasoning, as JSON that fits the schema."""
+        from llama_cpp import LlamaGrammar
+        import comfy.utils as comfy_utils
+        stops = ["<|im_end|>", "<turn|>", "<end_of_turn>", "<|eot_id|>", "<|end|>"]
+        # a reply is far shorter than this; a looping one must not run on, grammar sampling is slow
+        limit = min(max_tokens, 3072)
+
+        def generate(call, budget, **kwargs):
+            # streamed so the progress bar moves and cancelling the queue stops the writer
+            progress = comfy_utils.ProgressBar(budget)
+            parts, finish, started = [], None, time.time()
+            for count, chunk in enumerate(call(max_tokens=budget, stream=True, **kwargs), 1):
+                choice = chunk["choices"][0]
+                parts.append(choice.get("text") or choice.get("delta", {}).get("content") or "")
+                finish = choice.get("finish_reason") or finish
+                progress.update_absolute(min(count, budget), budget)
+                if not count % 64 and _hard_loop("".join(parts)):
+                    finish = "loop"
+                    break
+            print(f"[PromptForge] writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.", flush=True)
+            return "".join(parts), finish
+
+        def turn(messages, schema, temperature, seed):
+            kwargs = {"temperature": temperature, "top_p": top_p, "top_k": top_k, "repeat_penalty": repetition_penalty, "seed": seed}
+            if chat_template:
+                prompt = render_jinja_template([messages], chat_template=chat_template, add_generation_prompt=True, bos_token="", eos_token="",
+                                               enable_thinking=False)[0][0]
+                call, request = llm.create_completion, {"prompt": prompt, "stop": stops}
+            else:
+                call, request = llm.create_chat_completion, {"messages": messages}
+            # grammar sampling writes about a third as fast, so the first try is free text; one that does not fit is written
+            # again under the grammar. A reply that repeats itself is dropped, each retry pushed harder off the repeat.
+            for attempt in range(3):
+                held = {"grammar": LlamaGrammar.from_json_schema(json.dumps(schema))} if attempt else {}
+                reply, finish = generate(call, limit, **held, **request,
+                                         **{**kwargs, "seed": seed + 7919 * attempt, "repeat_penalty": repetition_penalty + .05 * attempt})
+                data = None if finish in ("length", "loop") else _read_reply(reply, schema)
+                if data is not None:
+                    return json.dumps(data, ensure_ascii=False)
+                print(f"[PromptForge] writer reply {'looped' if finish in ('length', 'loop') else 'did not fit the format'} (try {attempt + 1} of 3).", flush=True)
+            raise ValueError("[PromptForge] the writer failed one turn three times.")
+
+        return turn
+
     # ------------------------------------------------------------------ #
     # Text encoder engines (native ComfyUI CLIP route / bitsandbytes route)
     # ------------------------------------------------------------------ #
-    def _generate_text_encoder(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, disable_thinking, auto_retry, min_chars=20):
+    def _generate_text_encoder(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0):
         if clip is not None:
             enhanced = self._generate_with_clip(
                 system_prompt=system_prompt, user_prompt=user_prompt or full_prompt, mode=mode, max_tokens=max_tokens, temperature=temperature,
@@ -2745,8 +2870,22 @@ class PROMPTFORGE_PromptEnhancer:
                         text = tokenizer.decode(input_ids[0, input_len:], skip_special_tokens=True)
                         return len(text) > 900 and _hard_loop(text)
 
+                # the chat template may open the reasoning block itself, so the reply alone does not show it
+                opened = chat.rstrip().endswith("<think>")
+                close_ids = tokenizer.encode("</think>", add_special_tokens=False)
+
+                class _ThinkingBudget(LogitsProcessor):
+                    def __call__(self, input_ids, scores):
+                        written = input_ids[0, input_len:]
+                        if len(written) >= thinking_budget and not (written == close_ids[0]).any():
+                            scores = torch.full_like(scores, -torch.inf)
+                            scores[:, close_ids[0]] = 0
+                        return scores
+
                 kwargs["stopping_criteria"] = StoppingCriteriaList([_LoopStop()])
                 kwargs["logits_processor"] = LogitsProcessorList([_FiniteLogits()])
+                if thinking_budget and opened and len(close_ids) == 1:
+                    kwargs["logits_processor"].append(_ThinkingBudget())
 
                 def attempt(seed_value):
                     torch.manual_seed(seed_value)
@@ -2755,7 +2894,7 @@ class PROMPTFORGE_PromptEnhancer:
                     tokens = outputs.shape[-1] - input_len
                     if tokens:
                         print(f"[PromptForge] safetensors generated {tokens} tokens in {time.time() - started:.1f}s.")
-                    return tokenizer.decode(outputs[0, input_len:], skip_special_tokens=True)
+                    return ("<think>" if opened else "") + tokenizer.decode(outputs[0, input_len:], skip_special_tokens=True)
 
                 return _generate_checked(attempt, seed, min_chars, auto_retry)
             except RuntimeError as exc:
@@ -2848,15 +2987,18 @@ class PROMPTFORGE_PromptEnhancer:
                 presence_penalty=presence_penalty,
             )
 
+        # Qwen encoders open the reasoning block in the prompt; without the tag an unfinished thought would read as the answer
+        opened = "<think>" if not disable_thinking and _tokens_text(clip, tokens).rstrip().endswith("<think>") else ""
+
         def attempt(seed_value):
             try:
-                return clip.decode(run(effective_top_p, seed_value), skip_special_tokens=True)
+                return opened + clip.decode(run(effective_top_p, seed_value), skip_special_tokens=True)
             except AttributeError as exc:
                 raise ValueError("[PromptForge] this text encoder cannot generate text (CLIP/T5-style encoder). Use a Qwen / Gemma LLM encoder, or a safetensors/GGUF model.") from exc
             except RuntimeError as exc:
                 if effective_top_p < 1.0 and "single memory location" in str(exc):
                     print("[PromptForge] ComfyUI's CLIP sampler hit a torch overlap error on top_p; retrying with top_p=1.0 (temperature, top_k, repetition and seed still apply).")
-                    return clip.decode(run(1.0, seed_value), skip_special_tokens=True)
+                    return opened + clip.decode(run(1.0, seed_value), skip_special_tokens=True)
                 raise
 
         return _generate_checked(attempt, seed, min_chars, auto_retry)

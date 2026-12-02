@@ -395,6 +395,52 @@ adds the source-reference path and can also apply NAG for the edit and transfer 
 ### PromptForge MOSS Edit Encode / Krea Edit Encode (`PROMPTFORGE_MossEditEncode`, `PROMPTFORGE_KreaEditEncode`)
 Edit conditioning for both CFG passes in one node. The MOSS node VAE-encodes the reference images into reference latents and attaches them to the positive and to the negative, each with its own image strength (the strength scales the text-encoder vision tokens, so it only applies to the ai-toolkit formats or when no VAE is connected). The Krea node grounds the positive and the negative on the source image through the `Krea2EditGroundedEncode` path. The prompt is the positive instruction, the negative is what to avoid. The negative is always encoded; the model patch's `use_nag` decides whether NAG uses it at cfg 1.
 
+#### Seeds and kept prompts
+The **Workflow Presets** node lists the seed of every node feeding it. Edit a seed or its after-generate mode there, or
+use **Fix all** / **Randomize all**; after a run it shows the seeds that run used.
+
+A Prompt Writer keeps its finished prompts until ComfyUI restarts (the last 16). When the writer would be given the
+same request, references, settings and seed again, for example after only a LoRA seed or a performance switch changed,
+it returns the kept prompt without loading the writer model. A new seed writes a new one.
+
+ComfyUI reruns every node behind a changed one, so wire the pipe as model, the reference nodes (Load, Reference
+Manager, Subject Mask), Format, H3 References or Edit Prepare, and only then LoRA and other nodes with seeds. Format
+may also sit ahead of the reference nodes, as it must for Image Scale with `use_format`, but **closest to input**
+cannot see them there. Where a rerun does happen, Subject Mask, reference focus and Krea Edit Prepare
+reuse their kept masks and latents without loading SAM3 or the VAE.
+
+#### Writer thinking
+With `thinking` on, `thinking_tokens` is the most the writer may think, and the answer keeps its own `max_tokens` room on
+top. GGUF and model-folder writers are made to answer when the thinking budget is spent. A single-file text encoder cannot
+be interrupted; if any writer still returns nothing or only a stub, the prompt is written again without thinking.
+
+#### Agentic writing (beta)
+Turn `agentic` on in either Prompt Writer to have the written prompt checked against your request. The prompt is first
+written exactly as with agentic off, with your sampling and thinking settings. **Check**: code looks for quoted lines and
+sign text that are not there word for word, swapped colours, numbers and sides, and parts of the request with no trace;
+the writer model is then asked once, without thinking, what the prompt changed, left out or added uninvited (an uninvited
+person or object counts only when no reference pictures are attached). With nothing found, the prompt stays as it is.
+**Fix**: otherwise one short turn rewrites only the named sentences (tags for Anima) and adds what is missing, and an edit
+is kept only when it settles a finding and loses no other fact, quoted line, shot label or format check. A draft that
+leaves out most of an idea is written again within `retries`. `revisions` is the most check-and-fix rounds. It needs a
+GGUF writer model and no second model; each check or fix loads the writer text-only for a few seconds. The turns are kept
+in the writer's attempt record, with the unchecked draft.
+
+#### Aspect closest to the input
+Both Format nodes offer **closest to input** in their aspect list. It picks the listed ratio and orientation nearest to
+the `image` input, or to the first frame or first reference loaded ahead of Format on the pipe, at the set megapixels.
+Connect `mask` to measure the masked area instead, the one Edit Prepare's `crop_to_mask` cuts out. H3 References then
+keeps that size, even with `frame_fit` on match first frame.
+
+#### Random aspect and orientation
+Both Format nodes also offer **randomize** for aspect and orientation. The pick comes from the node's `seed`, shown while
+something is random: set to `randomize` after generate it changes every run (and the nodes behind Format run again), set to
+`fixed` it keeps the pick. A random aspect is one from 21:9 to 1:1.
+
+#### Pasting references
+Press Ctrl+V with the pointer over a Load node or the Reference Manager (or with that node selected, or with its picture
+picker open). The **Paste** buttons need an https page or localhost; Ctrl+V also works over plain http.
+
 #### Preview only
 Every image and video save node has a **save file / preview only** switch (`save`, or `save_output` on the older Save
 Video). Preview only writes to ComfyUI's temp folder, which is emptied when ComfyUI starts, so nothing reaches the

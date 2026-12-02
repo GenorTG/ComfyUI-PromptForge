@@ -20,7 +20,7 @@ from comfy_extras import nodes_minimax_h3 as core
 from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio
 from .. import frame_buffer, minimax_decode, video_save, unified_loader as loader
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, take
-from .image import ASPECT_NAMES
+from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input
 from .shared import expand_tokens, free_vram, retry_unloaded
 # the sequence nodes use these same encode/sample/upscale/refine/decode/join services
 from .h3_sequence import H3Parts, H3Continuity, H3Sequence
@@ -89,9 +89,10 @@ class H3Format(io.ComfyNode):
         return schema("FORMAT", "Format", [Pipe.Input("pipe", optional=True), io.Int.Input("width", default=1344, min=32, max=16384, step=32),
             io.Int.Input("height", default=768, min=32, max=16384, step=32),
             io.Float.Input("seconds", default=5.0, min=0.01, max=3600),
-            io.Combo.Input("aspect", options=[*ASPECT_NAMES, "custom"], default="custom", tooltip="Width to height; orientation turns it upright. custom uses width and height."),
+            io.Combo.Input("aspect", options=[*ASPECT_NAMES, CLOSEST, RANDOM, "custom"], default="custom",
+                           tooltip="Width to height; orientation turns it upright. custom uses width and height. " + ASPECT_TOOLTIP + " " + RANDOM_TOOLTIP),
             io.Float.Input("megapixels", default=1.0, min=0.01, max=64),
-            io.Combo.Input("orientation", options=["landscape", "portrait"], default="landscape")],
+            io.Combo.Input("orientation", options=["landscape", "portrait", RANDOM], default="landscape", tooltip=RANDOM_TOOLTIP), *reference_inputs(), seed_input()],
             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
     @classmethod
@@ -100,8 +101,13 @@ class H3Format(io.ComfyNode):
         return True
 
     @classmethod
-    def execute(cls, pipe=None, width=1344, height=768, seconds=5.0, aspect="custom", megapixels=1.0, orientation="landscape"):
+    def execute(cls, pipe=None, width=1344, height=768, seconds=5.0, aspect="custom", megapixels=1.0, orientation="landscape", image=None, mask=None, seed=0):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
+        if aspect != "custom":
+            aspect, orientation = pick_random(aspect, orientation, seed)
+        closest = aspect == CLOSEST
+        if closest:
+            aspect, orientation = closest_aspect(pipe, image, mask)
         if aspect != "custom":
             aw, ah = (float(value) for value in aspect.split(":"))
             upright = orientation == "portrait" or orientation != "landscape" and aw < ah
@@ -113,7 +119,8 @@ class H3Format(io.ComfyNode):
         orientation = "portrait" if height > width else "landscape" if width > height else "square"
         frames = core.align_frame_count(max(5, math.ceil(seconds * 24)))
         fmt = {"width": max(32, round(width / 32) * 32), "height": max(32, round(height / 32) * 32),
-                   "fps": 24, "seconds": frames / 24, "frames": frames, "requested_seconds": seconds, "aspect": aspect, "megapixels": megapixels, "orientation": orientation}
+                   "fps": 24, "seconds": frames / 24, "frames": frames, "requested_seconds": seconds, "aspect": aspect, "megapixels": megapixels, "orientation": orientation,
+                   **({"closest": True} if closest else {})}
         result = evolve(pipe, section="format", settings=fmt, invalidate=DIRTY)
         model = result["artifacts"].get("model")
         latent = None
@@ -164,7 +171,8 @@ class H3References(io.ComfyNode):
         for candidate in ("first_frame", "last_frame", "images"):
             if frame is None and a.get(candidate) is not None:
                 frame = a[candidate]
-        if frame_fit == "match first frame" and frame is not None and mode in ("i2v", "fl2v", "l2v"):
+        # a format already fitted to the reference keeps its listed ratio
+        if frame_fit == "match first frame" and frame is not None and mode in ("i2v", "fl2v", "l2v") and not pipe["settings"].get("format", {}).get("closest"):
             pipe = _frame_format(pipe, frame)
         refs = dict(pipe["settings"].get("references", {}), mode=mode, ref_image_size=ref_image_size, frame_fit=frame_fit)
         return io.NodeOutput(evolve(pipe, section="references", settings=refs, artifacts=artifacts, invalidate=DIRTY))
@@ -225,6 +233,40 @@ def check_syntax(text, mode):
         raise ValueError("H3 prompt needs [Shot 1] first, then consecutive [Shot N] labels.")
 
 
+def repaired(text, pipe, mode):
+    """The prompt with the sections and sound lines H3 needs filled in."""
+    from .prompting import _h3_repair_audio, _h3_repair_sections
+    return _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
+
+
+def carried_count(pipe, available):
+    """How many frames of an ending are carried forward: Continuity's number on H3's 17k + 5 grid, or one."""
+    count = max(1, min(pipe["settings"].get("continuity", {}).get("carried_frames", 22), available))
+    return 1 if count < 5 else count - ((count - 5) % 17)
+
+
+def add_guides(pipe, positive, latent, mode):
+    """Anchors the ending a part continues from and the video's last frame: (positive, carried frames or 0)."""
+    a = pipe["artifacts"]
+    source, audio = a.get("carried_video"), a.get("carried_audio")
+    if source is None and mode == "continue":
+        source = video_at_24(require(pipe, "reference_video"), a.get("reference_video_fps", a.get("continue_fps", 24)))
+        audio = a.get("reference_audio") or a.get("reference_video_audio")
+    count = 0
+    if source is not None:
+        count = carried_count(pipe, min(source.shape[0], pipe["settings"]["format"]["frames"]))
+        if audio is not None:
+            audio = dict(audio, waveform=audio["waveform"][..., -round(count / 24 * audio["sample_rate"]):].clone())
+        positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=require(pipe, "vae"),
+            audio_vae=a.get("audio_vae"), image=source[-count:], audio=audio).args[0]
+        # a single carried still replays nothing, so the join keeps it
+        if mode != "continue" and source.shape[0] == 1:
+            count = 0
+    if a.get("end_frame") is not None:
+        positive = core.MiniMaxH3AddGuide.execute(positive, latent, -1, vae=require(pipe, "vae"), image=a["end_frame"][:1]).args[0]
+    return positive, count
+
+
 def encode(pipe):
     checked(pipe)
     prompt = pipe["settings"].get("prompt", {})
@@ -235,8 +277,7 @@ def encode(pipe):
     fmt = pipe["settings"]["format"]
     refs = pipe["settings"].get("references", {})
     mode = refs.get("mode", "t2v")
-    from .prompting import _h3_repair_audio, _h3_repair_sections
-    text = _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
+    text = repaired(text, pipe, mode)
     check_syntax(text, mode)
     a = pipe["artifacts"]
     args = {"clip": clip, "vae": vae, "prompt": text, "width": fmt["width"], "height": fmt["height"], "length": fmt["frames"]}
@@ -257,18 +298,9 @@ def encode(pipe):
         if mode in ("l2v", "fl2v"):
             args["last_frame"] = fit_frame(require(pipe, "last_frame"), fmt["width"], fmt["height"])
         positive, latent = core.MiniMaxH3ImageToVideo.execute(**args).args
-        if mode == "continue":
-            source = video_at_24(require(pipe, "reference_video"), a.get("reference_video_fps", a.get("continue_fps", 24)))
-            count = min(pipe["settings"].get("continuity", {}).get("carried_frames", 22), source.shape[0], fmt["frames"])
-            count = max(1, count)
-            count = 1 if count < 5 else count - ((count - 5) % 17)
-            guide_audio = a.get("reference_audio") or a.get("reference_video_audio")
-            if guide_audio is not None:
-                rate = guide_audio["sample_rate"]
-                guide_audio = dict(guide_audio, waveform=guide_audio["waveform"][..., -round(count / 24 * rate):].clone())
-            positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=vae, audio_vae=a.get("audio_vae"),
-                image=source[-count:], audio=guide_audio).args[0]
-            pipe = evolve(pipe, artifacts={"continuation_overlap": count})
+    positive, count = add_guides(pipe, positive, latent, mode)
+    if count:
+        pipe = evolve(pipe, artifacts={"continuation_overlap": count})
     negative_text = pipe["settings"].get("prompt", {}).get("negative", "")
     negative = clip.encode_from_tokens_scheduled(clip.tokenize(negative_text))
     return evolve(pipe, artifacts={"positive": positive, "negative": negative, "latent": latent}, invalidate=OUTPUTS)
@@ -309,7 +341,6 @@ def sampling_inputs():
 def refresh_keyframes(pipe, positive, latent):
     if not positive or not positive[0][1].get("minimax_keyframes"):
         return positive
-    a = pipe["artifacts"]
     refs = pipe["settings"].get("references", {})
     mode = refs.get("mode", "t2v")
     positive = node_helpers.conditioning_set_values(positive, {"minimax_keyframes": []})
@@ -322,15 +353,7 @@ def refresh_keyframes(pipe, positive, latent):
         if name == "first_frame":
             image = core._resize(image, width, height, "disabled")
         positive = core.MiniMaxH3AddGuide.execute(positive, latent, index, vae=require(pipe, "vae"), image=image).args[0]
-    if mode == "continue":
-        source = video_at_24(require(pipe, "reference_video"), a.get("reference_video_fps", a.get("continue_fps", 24)))
-        count = a["continuation_overlap"]
-        audio = a.get("reference_audio") or a.get("reference_video_audio")
-        if audio is not None:
-            audio = dict(audio, waveform=audio["waveform"][..., -round(count / 24 * audio["sample_rate"]):].clone())
-        positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=require(pipe, "vae"),
-            audio_vae=a.get("audio_vae"), image=source[-count:], audio=audio).args[0]
-    return positive
+    return add_guides(pipe, positive, latent, mode)[0]
 
 
 def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="simple", shift_video=12.0, shift_audio=3.0, start_sigma=None):
@@ -606,7 +629,8 @@ def repair_stalls(images, count):
     repaired = images.clone()
     for index in (step < .5 * local).nonzero().flatten().tolist():
         held = index + 1
-        if 0 < held < count - 1:
+        # a blend of frames far apart shows every moving edge twice, which looks worse than one held frame
+        if 0 < held < count - 1 and ((gray[held + 1] - gray[index]).abs() > .1).float().mean() <= .035:
             repaired[held] = (repaired[index] + repaired[held + 1]) / 2
     return repaired
 

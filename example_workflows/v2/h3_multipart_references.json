@@ -29,7 +29,7 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            1
+            8
           ],
           "slot_index": 0
         },
@@ -356,7 +356,7 @@
           "name": "PROMPTFORGE_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            7
+            10
           ],
           "slot_index": 0
         },
@@ -422,7 +422,7 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            8
+            9
           ],
           "slot_index": 0
         },
@@ -484,7 +484,7 @@
           "name": "PROMPTFORGE_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            9
+            7
           ],
           "slot_index": 0
         }
@@ -560,7 +560,7 @@
           "name": "PROMPTFORGE_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            10
+            1
           ],
           "slot_index": 0
         }
@@ -1572,7 +1572,7 @@
   "links": [
     [
       1,
-      1,
+      8,
       0,
       2,
       0,
@@ -1620,7 +1620,7 @@
     ],
     [
       7,
-      5,
+      7,
       0,
       6,
       0,
@@ -1628,7 +1628,7 @@
     ],
     [
       8,
-      6,
+      1,
       0,
       7,
       0,
@@ -1636,7 +1636,7 @@
     ],
     [
       9,
-      7,
+      6,
       0,
       8,
       0,
@@ -1644,7 +1644,7 @@
     ],
     [
       10,
-      8,
+      5,
       0,
       10,
       0,

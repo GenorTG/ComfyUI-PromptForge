@@ -1,0 +1,143 @@
+"""Long H3 videos: every part's take saved to disk, and the page asked about it.
+
+A take is the sampled latent (a few megabytes) plus the prompt and seed that made it; reusing one only decodes it again.
+Its file is named after everything that shaped it, so a changed part renders again, its old take stays, and
+changing the settings back finds it.
+"""
+import hashlib
+import json
+import os
+import re
+import threading
+import uuid
+from pathlib import Path
+
+import torch
+from aiohttp import web
+from server import PromptServer
+
+import comfy.model_management
+import comfy.utils
+import folder_paths
+
+RUNS = "promptforge_runs"
+MEDIA = ("first_frame", "last_frame", "reference_images", "reference_video", "reference_videos", "reference_audio",
+         "reference_audios", "reference_video_audio", "reference_video_audios")
+# node id: the review the page has not answered yet
+_waiting = {}
+# run name: changes when a run ends with parts left, so queueing the same graph again runs it
+unfinished = {}
+
+
+def folder(run_name):
+    name = run_name.strip()
+    if not name:
+        return None
+    if not re.fullmatch(r"\w[\w .()-]*", name):
+        raise ValueError("run_name takes letters, digits, spaces, dots, dashes, underscores and brackets.")
+    path = Path(folder_paths.get_output_directory()) / RUNS / name
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _feed(digest, value):
+    if torch.is_tensor(value):
+        # about a million values spread over the whole tensor: a reference video is gigabytes
+        flat = value.flatten()
+        sample = flat[::max(1, flat.numel() // 1_000_000) | 1].detach().cpu().float()
+        digest.update(f"{tuple(value.shape)}".encode())
+        digest.update(sample.numpy().tobytes())
+    elif isinstance(value, dict):
+        for key in sorted(value, key=str):
+            digest.update(str(key).encode())
+            _feed(digest, value[key])
+    elif isinstance(value, (list, tuple)):
+        digest.update(f"[{len(value)}]".encode())
+        for item in value:
+            _feed(digest, item)
+    else:
+        digest.update(json.dumps(value, default=str).encode())
+    digest.update(b"\0")
+
+
+def fingerprint(pipe, part, previous_take, end_anchor):
+    """Everything that shapes one part. The Sampling Settings and LoRA seeds are left out: they are
+    randomized between queues, and a saved take keeps the seed it was made with. A part's own seed counts."""
+    settings = pipe["settings"]
+    sampling = {stage: {key: value for key, value in values.items() if key != "seed"}
+                for stage, values in settings["sampling"].items()}
+    shared = {name: settings.get(name) for name in ("models", "single_loras", "references", "upscale")}
+    # how parts are joined can change without rendering them again
+    shared["continuity"] = {key: value for key, value in settings.get("continuity", {}).items()
+                            if key in ("mode", "carried_frames", "anchor_color")}
+    shared["sampling"] = sampling
+    shared["story"] = settings["parts"].get("story", "")
+    shared["loras"] = {key: value for key, value in settings.get("loras", {}).items() if key != "seed"}
+    shared["prompt"] = {key: value for key, value in settings.get("prompt", {}).items() if key != "text"}
+    shared["format"] = {key: value for key, value in settings["format"].items() if key not in ("frames", "seconds", "requested_seconds")}
+    digest = hashlib.sha256()
+    _feed(digest, [shared, part, previous_take, end_anchor])
+    _feed(digest, {name: pipe["artifacts"].get(name) for name in MEDIA})
+    return digest.hexdigest()
+
+
+def _files(path, index, key):
+    stem = f"part_{index + 1:03}_{key[:16]}"
+    return path / f"{stem}.json", path / f"{stem}.safetensors"
+
+
+def _write_record(file, record):
+    partial = file.with_suffix(".json.tmp")
+    partial.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(partial, file)
+
+
+def save(path, index, key, record, tensors):
+    record_file, tensor_file = _files(path, index, key)
+    # the record goes last: a take without one was cut off while saving and renders again
+    record_file.unlink(missing_ok=True)
+    comfy.utils.save_torch_file({name: value.detach().cpu().contiguous() for name, value in tensors.items()}, str(tensor_file))
+    _write_record(record_file, record)
+
+
+def load(path, index, key):
+    """(record, tensors) of a saved take, or None."""
+    record_file, tensor_file = _files(path, index, key)
+    if not record_file.is_file() or not tensor_file.is_file():
+        return None
+    return json.loads(record_file.read_text(encoding="utf-8")), comfy.utils.load_torch_file(str(tensor_file), safe_load=True)
+
+
+def approve(path, index, key, record):
+    _write_record(_files(path, index, key)[0], dict(record, approved=True))
+
+
+def ask(node_id, payload):
+    """Shows a part on the page and waits for the answer. Cancelling the run ends the wait."""
+    slot = {"event": threading.Event(), "reply": None,
+            "payload": dict(payload, node=str(node_id), token=uuid.uuid4().hex)}
+    _waiting[str(node_id)] = slot
+    PromptServer.instance.send_sync("promptforge.v2.review", slot["payload"], PromptServer.instance.client_id)
+    try:
+        while not slot["event"].wait(0.5):
+            comfy.model_management.throw_exception_if_processing_interrupted()
+    finally:
+        _waiting.pop(str(node_id), None)
+    return slot["reply"]
+
+
+@PromptServer.instance.routes.get("/promptforge/v2/review")
+async def _waiting_reviews(request):
+    # a reloaded page asks for what it missed
+    return web.json_response([slot["payload"] for slot in _waiting.values()])
+
+
+@PromptServer.instance.routes.post("/promptforge/v2/review")
+async def _answer_review(request):
+    body = await request.json()
+    slot = _waiting.get(str(body.get("node")))
+    if slot is None or body.get("token") != slot["payload"]["token"]:
+        return web.json_response({"error": "nothing is waiting for this review"}, status=404)
+    slot["reply"] = body
+    slot["event"].set()
+    return web.json_response({})
