@@ -364,28 +364,36 @@ def add_refine_nodes(catalogue, data):
     return added
 
 
-def settle_refine(data):
-    """A Refine node sits under its Latent Upscale; what reads the Refine moves below it."""
+def place_refine(data):
+    """A Refine node is as big as the Sample node, so the preview of its sampling has the same room, and stands to the right of
+    its Latent Upscale on the same line. Whatever lay to the right moves over, Decode and the like stay under the upscale."""
     moved = 0
+    samples = [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAMPLE" and not isinstance(node["size"], dict)]
     for refine in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"]:
-        bottom = box(refine)[3]
-        for link in data.get("links", []):
-            if link[1] != refine["id"]:
-                continue
-            node = next(node for node in data["nodes"] if node["id"] == link[3])
-            x0, y0, x1, y1 = box(node)
-            if y0 < bottom + GAP and not isinstance(node["pos"], dict) and abs(x0 - box(refine)[0]) < 400:
-                node["pos"] = [node["pos"][0], bottom + GAP + TITLE_HEIGHT]
-                moved += 1
-        # the group around the Refine holds what reads it as well
+        link = next((link for link in data.get("links", []) if link[3] == refine["id"]), None)
+        upscale = next((node for node in data["nodes"] if link and node["id"] == link[1]), None)
+        if not samples or upscale is None or isinstance(upscale["pos"], dict) or isinstance(refine["pos"], dict):
+            continue
+        width, height = min(samples, key=lambda node: abs(node["pos"][1] - upscale["pos"][1]))["size"]
+        left, top = upscale["pos"][0] + upscale["size"][0] + GAP, upscale["pos"][1]
+        if refine["pos"] == [left, top] and refine["size"] == [width, height]:
+            continue
+        old_right = upscale["pos"][0] + upscale["size"][0]
+        for other in data["nodes"]:
+            if other is not refine and not isinstance(other["pos"], dict) and other["pos"][0] >= old_right - 10:
+                other["pos"] = [other["pos"][0] + width + GAP, other["pos"][1]]
         for group in data.get("groups", []):
-            if refine in members(group, data["nodes"]):
-                reach = max(box(node)[3] for node in data["nodes"] if any(link[1] == refine["id"] and link[3] == node["id"] for link in data.get("links", []))) + GAP \
-                    if any(link[1] == refine["id"] for link in data.get("links", [])) else 0
-                left, top, width, height = group["bounding"]
-                if top + height < reach:
-                    group["bounding"] = [left, top, width, reach - top]
-                    moved += 1
+            gleft, gtop, span, tall = group["bounding"]
+            if gleft >= old_right - 10:
+                group["bounding"] = [gleft + width + GAP, gtop, span, tall]
+            elif gleft <= upscale["pos"][0] and gleft + span >= old_right - 10:
+                group["bounding"] = [gleft, gtop, span + width + GAP, max(tall, top + height + GAP - gtop)]
+        refine["pos"], refine["size"] = [left, top], [width, height]
+        for later in data.get("links", []):
+            node = next(node for node in data["nodes"] if node["id"] == later[3]) if later[1] == refine["id"] else None
+            if node and not isinstance(node["pos"], dict) and abs(node["pos"][0] - upscale["pos"][0]) < 400:
+                node["pos"] = [node["pos"][0], upscale["pos"][1] + upscale["size"][1] + GAP + TITLE_HEIGHT]
+        moved += 1
     return moved
 
 
@@ -497,7 +505,7 @@ def upgrade(catalogue, data):
     changes += add_refine_nodes(catalogue, data)
     if retitle_image_stages(data):
         changes.append("image sampling nodes retitled")
-    if settle_refine(data) | fit_heights(data):
+    if place_refine(data) | fit_heights(data):
         changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
     return changes
 

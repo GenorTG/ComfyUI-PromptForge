@@ -188,7 +188,7 @@
       "id": 3,
       "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
       "pos": [
-        2577,
+        3157,
         76
       ],
       "size": [
@@ -359,7 +359,7 @@
       "id": 6,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        2067,
+        2647,
         76
       ],
       "size": [
@@ -467,7 +467,7 @@
       "id": 7,
       "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
       "pos": [
-        2067,
+        2647,
         788
       ],
       "size": [
@@ -631,7 +631,7 @@
       "id": 9,
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        2577,
+        3157,
         422
       ],
       "size": [
@@ -882,7 +882,7 @@
       "type": "PROMPTFORGE_V2_IMAGE_DECODE",
       "pos": [
         1477,
-        1734
+        1594
       ],
       "size": [
         264,
@@ -943,7 +943,7 @@
       "id": 13,
       "type": "PROMPTFORGE_V2_IMAGE_SAVE",
       "pos": [
-        2577,
+        3157,
         1370
       ],
       "size": [
@@ -1003,7 +1003,7 @@
       "id": 14,
       "type": "PROMPTFORGE_V2_PRESETS",
       "pos": [
-        2577,
+        3157,
         1922
       ],
       "size": [
@@ -1054,7 +1054,7 @@
       "id": 15,
       "type": "PROMPTFORGE_V2_RUN_INSPECT",
       "pos": [
-        3057,
+        3637,
         1370
       ],
       "size": [
@@ -1100,12 +1100,12 @@
       "id": 16,
       "type": "PROMPTFORGE_V2_IMAGE_REFINE",
       "pos": [
-        1477,
-        1594
+        1869,
+        1370
       ],
       "size": [
-        372,
-        90
+        560,
+        640
       ],
       "flags": {},
       "order": 14,
@@ -1434,8 +1434,8 @@
       "bounding": [
         1457,
         0,
-        560,
-        716
+        1140,
+        2030
       ],
       "color": "#27564f",
       "font_size": 24,
@@ -1444,7 +1444,7 @@
     {
       "title": "03 Prompt & Review",
       "bounding": [
-        2047,
+        2627,
         0,
         480,
         1326
@@ -1456,7 +1456,7 @@
     {
       "title": "04 Format & Sampling",
       "bounding": [
-        2557,
+        3137,
         0,
         432,
         952
@@ -1482,8 +1482,8 @@
       "bounding": [
         1457,
         1294,
-        412,
-        542
+        992,
+        736
       ],
       "color": "#5a2f6b",
       "font_size": 24,
@@ -1492,7 +1492,7 @@
     {
       "title": "09 Inspect & Save",
       "bounding": [
-        2557,
+        3137,
         1294,
         960,
         1048

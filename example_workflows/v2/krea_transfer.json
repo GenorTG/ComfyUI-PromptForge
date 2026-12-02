@@ -272,7 +272,7 @@
       "id": 4,
       "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
       "pos": [
-        3937,
+        4517,
         76
       ],
       "size": [
@@ -436,7 +436,7 @@
       "id": 6,
       "type": "PROMPTFORGE_V2_LOAD_IMAGE",
       "pos": [
-        2157,
+        2737,
         76
       ],
       "size": [
@@ -522,7 +522,7 @@
       "id": 7,
       "type": "PROMPTFORGE_V2_IMAGE_SCALE",
       "pos": [
-        2157,
+        2737,
         1072
       ],
       "size": [
@@ -581,7 +581,7 @@
       "id": 8,
       "type": "PROMPTFORGE_V2_SUBJECT_MASK",
       "pos": [
-        2157,
+        2737,
         1294
       ],
       "size": [
@@ -646,7 +646,7 @@
       "id": 9,
       "type": "PROMPTFORGE_V2_MASK_PREPARE",
       "pos": [
-        2157,
+        2737,
         1516
       ],
       "size": [
@@ -778,7 +778,7 @@
       "id": 12,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT",
       "pos": [
-        2837,
+        3417,
         76
       ],
       "size": [
@@ -870,7 +870,7 @@
       "id": 13,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        3427,
+        4007,
         76
       ],
       "size": [
@@ -978,7 +978,7 @@
       "id": 14,
       "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
       "pos": [
-        3427,
+        4007,
         788
       ],
       "size": [
@@ -1142,7 +1142,7 @@
       "id": 16,
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        3937,
+        4517,
         422
       ],
       "size": [
@@ -1393,7 +1393,7 @@
       "type": "PROMPTFORGE_V2_IMAGE_DECODE",
       "pos": [
         1477,
-        2340
+        2068
       ],
       "size": [
         264,
@@ -1560,7 +1560,7 @@
       "id": 22,
       "type": "PROMPTFORGE_V2_IMAGE_SAVE",
       "pos": [
-        3937,
+        4517,
         1844
       ],
       "size": [
@@ -1620,7 +1620,7 @@
       "id": 23,
       "type": "PROMPTFORGE_V2_PRESETS",
       "pos": [
-        3937,
+        4517,
         2396
       ],
       "size": [
@@ -1671,7 +1671,7 @@
       "id": 24,
       "type": "PROMPTFORGE_V2_RUN_INSPECT",
       "pos": [
-        4417,
+        4997,
         1844
       ],
       "size": [
@@ -1717,12 +1717,12 @@
       "id": 25,
       "type": "PROMPTFORGE_V2_IMAGE_REFINE",
       "pos": [
-        1477,
-        2068
+        1869,
+        1844
       ],
       "size": [
-        372,
-        90
+        560,
+        640
       ],
       "flags": {},
       "order": 23,
@@ -2211,8 +2211,8 @@
       "bounding": [
         1457,
         0,
-        1920,
-        1662
+        2500,
+        2554
       ],
       "color": "#27564f",
       "font_size": 24,
@@ -2221,7 +2221,7 @@
     {
       "title": "03 Prompt & Review",
       "bounding": [
-        3407,
+        3987,
         0,
         480,
         1326
@@ -2233,7 +2233,7 @@
     {
       "title": "04 Format & Sampling",
       "bounding": [
-        3917,
+        4497,
         0,
         432,
         952
@@ -2259,7 +2259,7 @@
       "bounding": [
         1457,
         1768,
-        412,
+        992,
         786
       ],
       "color": "#5a2f6b",
@@ -2269,7 +2269,7 @@
     {
       "title": "09 Inspect & Save",
       "bounding": [
-        3917,
+        4497,
         1768,
         960,
         1048

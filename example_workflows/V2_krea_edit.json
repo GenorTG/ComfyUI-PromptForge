@@ -272,7 +272,7 @@
       "id": 4,
       "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
       "pos": [
-        3666,
+        4246,
         76
       ],
       "size": [
@@ -437,7 +437,7 @@
       "id": 6,
       "type": "PROMPTFORGE_V2_SUBJECT_MASK",
       "pos": [
-        2157,
+        2737,
         76
       ],
       "size": [
@@ -502,7 +502,7 @@
       "id": 7,
       "type": "PROMPTFORGE_V2_MASK_PREPARE",
       "pos": [
-        2157,
+        2737,
         298
       ],
       "size": [
@@ -632,7 +632,7 @@
       "id": 10,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT",
       "pos": [
-        2566,
+        3146,
         76
       ],
       "size": [
@@ -724,7 +724,7 @@
       "id": 11,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        3156,
+        3736,
         76
       ],
       "size": [
@@ -832,7 +832,7 @@
       "id": 12,
       "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
       "pos": [
-        3156,
+        3736,
         788
       ],
       "size": [
@@ -996,7 +996,7 @@
       "id": 14,
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        3666,
+        4246,
         422
       ],
       "size": [
@@ -1247,7 +1247,7 @@
       "type": "PROMPTFORGE_V2_IMAGE_DECODE",
       "pos": [
         1477,
-        2060
+        1920
       ],
       "size": [
         264,
@@ -1308,7 +1308,7 @@
       "id": 18,
       "type": "PROMPTFORGE_V2_IMAGE_SAVE",
       "pos": [
-        3666,
+        4246,
         1696
       ],
       "size": [
@@ -1368,7 +1368,7 @@
       "id": 19,
       "type": "PROMPTFORGE_V2_PRESETS",
       "pos": [
-        3666,
+        4246,
         2248
       ],
       "size": [
@@ -1419,7 +1419,7 @@
       "id": 20,
       "type": "PROMPTFORGE_V2_RUN_INSPECT",
       "pos": [
-        4146,
+        4726,
         1696
       ],
       "size": [
@@ -1465,12 +1465,12 @@
       "id": 21,
       "type": "PROMPTFORGE_V2_IMAGE_REFINE",
       "pos": [
-        1477,
-        1920
+        1869,
+        1696
       ],
       "size": [
-        372,
-        90
+        560,
+        640
       ],
       "flags": {},
       "order": 19,
@@ -1879,8 +1879,8 @@
       "bounding": [
         1457,
         0,
-        1649,
-        1040
+        2229,
+        2356
       ],
       "color": "#27564f",
       "font_size": 24,
@@ -1889,7 +1889,7 @@
     {
       "title": "03 Prompt & Review",
       "bounding": [
-        3136,
+        3716,
         0,
         480,
         1326
@@ -1901,7 +1901,7 @@
     {
       "title": "04 Format & Sampling",
       "bounding": [
-        3646,
+        4226,
         0,
         432,
         952
@@ -1927,8 +1927,8 @@
       "bounding": [
         1457,
         1620,
-        412,
-        542
+        992,
+        736
       ],
       "color": "#5a2f6b",
       "font_size": 24,
@@ -1937,7 +1937,7 @@
     {
       "title": "09 Inspect & Save",
       "bounding": [
-        3646,
+        4226,
         1620,
         960,
         1048
