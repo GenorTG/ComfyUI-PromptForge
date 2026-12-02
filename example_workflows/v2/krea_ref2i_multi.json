@@ -1712,7 +1712,9 @@
       "properties": {
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFINE"
       },
-      "widgets_values": []
+      "widgets_values": [],
+      "color": "#7a3b8a",
+      "bgcolor": "#3d2248"
     }
   ],
   "links": [
@@ -2115,8 +2117,8 @@
       "bounding": [
         24,
         0,
-        1399,
-        1514
+        999,
+        1510
       ],
       "color": "#2a4a6b",
       "font_size": 24,
@@ -2128,7 +2130,7 @@
         1457,
         0,
         2500,
-        2440
+        1658
       ],
       "color": "#27564f",
       "font_size": 24,
@@ -2151,7 +2153,7 @@
       "bounding": [
         4497,
         0,
-        956,
+        432,
         952
       ],
       "color": "#6b5527",
@@ -2163,8 +2165,8 @@
       "bounding": [
         24,
         1704,
-        1399,
-        1376
+        971,
+        735
       ],
       "color": "#6b2f2f",
       "font_size": 24,
@@ -2175,7 +2177,7 @@
       "bounding": [
         1457,
         1704,
-        2496,
+        992,
         736
       ],
       "color": "#5a2f6b",
@@ -2188,7 +2190,7 @@
         4497,
         1704,
         960,
-        1048
+        1044
       ],
       "color": "#2f5a6b",
       "font_size": 24,

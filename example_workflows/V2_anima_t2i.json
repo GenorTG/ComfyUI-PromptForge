@@ -1147,7 +1147,9 @@
       "properties": {
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFINE"
       },
-      "widgets_values": []
+      "widgets_values": [],
+      "color": "#7a3b8a",
+      "bgcolor": "#3d2248"
     }
   ],
   "links": [
@@ -1422,20 +1424,20 @@
       "bounding": [
         24,
         0,
-        1399,
-        1182
+        999,
+        1178
       ],
       "color": "#2a4a6b",
       "font_size": 24,
       "flags": {}
     },
     {
-      "title": "02 Intent & References",
+      "title": "02 Intent",
       "bounding": [
         1457,
         0,
-        1140,
-        2030
+        560,
+        712
       ],
       "color": "#27564f",
       "font_size": 24,
@@ -1470,8 +1472,8 @@
       "bounding": [
         24,
         1294,
-        1357,
-        740
+        962,
+        736
       ],
       "color": "#6b2f2f",
       "font_size": 24,
@@ -1495,7 +1497,7 @@
         3137,
         1294,
         960,
-        1048
+        1044
       ],
       "color": "#2f5a6b",
       "font_size": 24,

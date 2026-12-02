@@ -397,6 +397,48 @@ def place_refine(data):
     return moved
 
 
+def colour_refine(data):
+    """Refine has the colours of the Latent Upscale it follows: both belong to the second stage."""
+    done = 0
+    for refine in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"]:
+        link = next((link for link in data.get("links", []) if link[3] == refine["id"]), None)
+        upscale = next((node for node in data["nodes"] if link and node["id"] == link[1]), None)
+        colours = (upscale or {}).get("color"), (upscale or {}).get("bgcolor")
+        if upscale is not None and colours[0] and (refine.get("color"), refine.get("bgcolor")) != colours:
+            refine["color"], refine["bgcolor"] = colours
+            done += 1
+    return done
+
+
+def fit_groups(data):
+    """Each node belongs to the smallest group around its middle and every group is cut to its own nodes, so a group reaching down over
+    the next stage shrinks back. An Intent group without reference nodes is not called a references group."""
+    groups = data.get("groups", [])
+    own = {id(group): [] for group in groups}
+    for node in data["nodes"]:
+        x0, y0, x1, y1 = box(node)
+        around = [group for group in groups if group["bounding"][0] <= (x0 + x1) / 2 <= group["bounding"][0] + group["bounding"][2]
+                  and group["bounding"][1] <= (y0 + y1) / 2 <= group["bounding"][1] + group["bounding"][3]]
+        if around:
+            own[id(min(around, key=lambda group: group["bounding"][2] * group["bounding"][3]))].append(node)
+    done = 0
+    for group in groups:
+        nodes = own[id(group)]
+        if not nodes or isinstance(group["bounding"], dict):
+            continue
+        boxes = [box(node) for node in nodes]
+        left, top = min(group["bounding"][0], min(b[0] for b in boxes) - GAP), min(group["bounding"][1], min(b[1] for b in boxes) - 2 * GAP)
+        fitted = [left, top, max(b[2] for b in boxes) + GAP - left, max(b[3] for b in boxes) + GAP - top]
+        if fitted != group["bounding"]:
+            group["bounding"] = fitted
+            done += 1
+        kinds = {node.get("type", "") for node in nodes}
+        if group.get("title") == "02 Intent & References" and not any(kind.endswith(("LOAD_IMAGE", "LOAD_VIDEO", "LOAD_AUDIO", "REFERENCES_MANAGER", "H3_REFERENCES", "SUBJECT_MASK")) for kind in kinds):
+            group["title"] = "02 Intent"
+            done += 1
+    return done
+
+
 def retitle_image_stages(data):
     """Renames the shipped titles of the image sampling nodes; a title you typed stays."""
     done = 0
@@ -507,6 +549,8 @@ def upgrade(catalogue, data):
         changes.append("image sampling nodes retitled")
     if place_refine(data) | fit_heights(data):
         changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
+    if colour_refine(data) | fit_groups(data):
+        changes.append("second stage colours and groups fitted")
     return changes
 
 
@@ -880,7 +924,7 @@ def run(args):
         if args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
-            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "panel slots", "moved into place", "switch moved", "retitled", "make room")):
+            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "panel slots", "moved into place", "switch moved", "retitled", "make room", "groups fitted")):
                 return
         else:
             if not args.out:
