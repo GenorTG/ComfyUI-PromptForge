@@ -1,4 +1,4 @@
-"""Optional image second stage: learned SesquiLSR latent upscale, or a plain bicubic resize."""
+"""Optional image second stage: the latent upscale (learned SesquiLSR or plain bicubic) and the Refine sampler after it."""
 import comfy.model_management
 import comfy.model_patcher
 import comfy.utils
@@ -102,7 +102,7 @@ def upscale_latent(pipe, latent, method, scale):
 class ImageLatentUpscale(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("IMAGE", "LATENT_UPSCALE", "Upscale and Refine",
+        return nodes_schema("IMAGE", "LATENT_UPSCALE", "Latent Upscale",
                             [Pipe.Input("pipe", optional=True), io.Latent.Input("latent", optional=True),
                              io.Combo.Input("method", options=METHODS, default="auto",
                                             tooltip="auto picks the learned SesquiLSR upscaler of the model's family (Wan 2.1 for Anima and Krea 2, Flux 2 for MOSS). bicubic always works. Without the SesquiLSR weights the method falls back to bicubic."),
@@ -116,19 +116,42 @@ class ImageLatentUpscale(io.ComfyNode):
 
     @classmethod
     def execute(cls, pipe=None, latent=None, method="auto", scale=1.41, mode=SIZE_MODES[0], percent=200.0, megapixels=2.0):
-        from .image import image_pipe, refine
+        from .image import image_pipe  # image imports this module
         pipe = take(image_pipe(ensure_pipe(pipe)), latent=latent)
         mode = mode if mode in SIZE_MODES else SIZE_MODES[0]
         source = require(pipe, "latent")
-        pipe = evolve(pipe, "upscale", {"method": method, "scale": side_scale(source, mode, percent, megapixels, scale),
-                                        "mode": mode, "percent": percent, "megapixels": megapixels}, invalidate=("images",))
         # the switch lives in Sampling Settings, with the other second stage settings
         if not pipe["settings"].get("sampling", {}).get("second_stage", False):
             return io.NodeOutput(pipe, source)
-        result = refine(pipe, source)
+        side = side_scale(source, mode, percent, megapixels, scale)
+        pipe = evolve(pipe, "upscale", {"method": method, "scale": side, "mode": mode, "percent": percent, "megapixels": megapixels}, invalidate=("images",))
+        latent = upscale_latent(pipe, source, method, side)
+        fmt = pipe["settings"].get("format")
+        if fmt:
+            ratio = latent.get("downscale_ratio_spacial") or 8
+            height, width = latent["samples"].shape[-2] * ratio, latent["samples"].shape[-1] * ratio
+            pipe = evolve(pipe, "format", dict(fmt, width=width, height=height, megapixels=round(width * height / 1_000_000, 3)))
+        pipe = evolve(pipe, artifacts={"latent": latent}, invalidate=("images",))
+        return io.NodeOutput(pipe, latent)
+
+
+class ImageRefine(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return nodes_schema("IMAGE", "REFINE", "Refine",
+                            [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True), io.Latent.Input("latent", optional=True)],
+                            [Pipe.Output("pipe"), io.Latent.Output("latent")])
+
+    @classmethod
+    def execute(cls, pipe=None, model=None, latent=None):
+        from .image import image_pipe, refine  # image imports this module
+        pipe = take(image_pipe(ensure_pipe(pipe)), model=model, latent=latent)
+        if not pipe["settings"].get("sampling", {}).get("second_stage", False):
+            return io.NodeOutput(pipe, require(pipe, "latent"))
+        result = refine(pipe, require(pipe, "latent"))
         return io.NodeOutput(result, require(result, "latent"))
 
 
-NODES = [ImageLatentUpscale]
+NODES = [ImageLatentUpscale, ImageRefine]
 NODE_CLASS_MAPPINGS = {node.define_schema().node_id: node for node in NODES}
 NODE_DISPLAY_NAME_MAPPINGS = {node.define_schema().node_id: node.define_schema().display_name for node in NODES}

@@ -329,10 +329,64 @@ def fit_slots(data):
 
 
 FRONTEND = {}
-# the image nodes hold both stages' settings and the second stage is not a separate Sample node, so the old titles misled
+# the image Sampling Settings hold both stages' settings, so the old first-pass titles misled
 IMAGE_TITLES = {"PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS": ("Sampling First", "Sampling Settings"),
                 "PROMPTFORGE_V2_IMAGE_SAMPLE": ("Sample First", "Sample"),
-                "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE": ("Latent Upscale", "Second Stage: Upscale and Refine")}
+                "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE": ("Second Stage: Upscale and Refine", "Latent Upscale")}
+
+
+def add_refine_nodes(catalogue, data):
+    """The image second stage is Latent Upscale then Refine, as in MiniMax. A Latent Upscale that still sampled itself gets a Refine
+    node below it, and whatever read the upscale's outputs reads the Refine's."""
+    added = []
+    if "PROMPTFORGE_V2_IMAGE_REFINE" not in catalogue.info:
+        return added
+    editor = Editor(catalogue, data)
+    for upscale in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE"]:
+        later = [link for link in data.get("links", []) if link[1] == upscale["id"]]
+        wired = {node["id"] for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"
+                 and any(link[3] == node["id"] and link[1] == upscale["id"] for link in data.get("links", []))}
+        if wired:
+            continue
+        x, y = list(upscale["pos"].values()) if isinstance(upscale["pos"], dict) else upscale["pos"]
+        height = upscale["size"][1] if not isinstance(upscale["size"], dict) else upscale["size"]["1"]
+        editor.add("PROMPTFORGE_V2_IMAGE_REFINE", [x, y + height + GAP + TITLE_HEIGHT], name="refine", size=(372, 90), title="Refine")
+        refine = editor.node("refine")
+        refine["outputs"][0]["links"], refine["outputs"][1]["links"] = [], []
+        for link in later:
+            link[1] = refine["id"]
+            refine["outputs"][link[2]]["links"].append(link[0])
+        for output in upscale.get("outputs", []):
+            output["links"] = []
+        editor.connect([upscale["id"], 0], [refine["id"], "pipe"])
+        editor.connect([upscale["id"], 1], [refine["id"], "latent"])
+        added.append(f"[{refine['id']}] Refine added after [{upscale['id']}] Latent Upscale")
+    return added
+
+
+def settle_refine(data):
+    """A Refine node sits under its Latent Upscale; what reads the Refine moves below it."""
+    moved = 0
+    for refine in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"]:
+        bottom = box(refine)[3]
+        for link in data.get("links", []):
+            if link[1] != refine["id"]:
+                continue
+            node = next(node for node in data["nodes"] if node["id"] == link[3])
+            x0, y0, x1, y1 = box(node)
+            if y0 < bottom + GAP and not isinstance(node["pos"], dict) and abs(x0 - box(refine)[0]) < 400:
+                node["pos"] = [node["pos"][0], bottom + GAP + TITLE_HEIGHT]
+                moved += 1
+        # the group around the Refine holds what reads it as well
+        for group in data.get("groups", []):
+            if refine in members(group, data["nodes"]):
+                reach = max(box(node)[3] for node in data["nodes"] if any(link[1] == refine["id"] and link[3] == node["id"] for link in data.get("links", []))) + GAP \
+                    if any(link[1] == refine["id"] for link in data.get("links", [])) else 0
+                left, top, width, height = group["bounding"]
+                if top + height < reach:
+                    group["bounding"] = [left, top, width, reach - top]
+                    moved += 1
+    return moved
 
 
 def retitle_image_stages(data):
@@ -440,9 +494,10 @@ def upgrade(catalogue, data):
         changes += retire_writer_model(catalogue, data)
     if fit_slots(data):
         changes.append("empty panel slots added so the page reads every value")
+    changes += add_refine_nodes(catalogue, data)
     if retitle_image_stages(data):
         changes.append("image sampling nodes retitled")
-    if fit_heights(data):
+    if settle_refine(data) | fit_heights(data):
         changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
     return changes
 
@@ -817,7 +872,7 @@ def run(args):
         if args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
-            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "panel slots", "moved into place", "switch moved", "retitled", "make room")):
+            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "panel slots", "moved into place", "switch moved", "retitled", "make room")):
                 return
         else:
             if not args.out:

@@ -376,7 +376,7 @@
     "class_type": "PROMPTFORGE_V2_IMAGE_DECODE",
     "inputs": {
       "pipe": [
-        "16",
+        "21",
         0
       ],
       "vae": [
@@ -384,7 +384,7 @@
         3
       ],
       "latent": [
-        "16",
+        "21",
         1
       ]
     },
@@ -434,6 +434,22 @@
     },
     "_meta": {
       "title": "Run Inspect"
+    }
+  },
+  "21": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_REFINE",
+    "inputs": {
+      "pipe": [
+        "16",
+        0
+      ],
+      "latent": [
+        "16",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Refine"
     }
   }
 }

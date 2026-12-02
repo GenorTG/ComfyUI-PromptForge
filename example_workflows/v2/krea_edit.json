@@ -1,6 +1,6 @@
 {
-  "last_node_id": 20,
-  "last_link_id": 42,
+  "last_node_id": 21,
+  "last_link_id": 44,
   "nodes": [
     {
       "id": 1,
@@ -1206,7 +1206,7 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            36
+            43
           ],
           "slot_index": 0
         },
@@ -1214,12 +1214,12 @@
           "name": "latent",
           "type": "LATENT",
           "links": [
-            38
+            44
           ],
           "slot_index": 1
         }
       ],
-      "title": "Second Stage: Upscale and Refine",
+      "title": "Latent Upscale",
       "properties": {
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
         "promptforge_role": "latent_upscale",
@@ -1247,7 +1247,7 @@
       "type": "PROMPTFORGE_V2_IMAGE_DECODE",
       "pos": [
         1477,
-        1920
+        2060
       ],
       "size": [
         264,
@@ -1460,6 +1460,59 @@
       "widgets_values": [],
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
+    },
+    {
+      "id": 21,
+      "type": "PROMPTFORGE_V2_IMAGE_REFINE",
+      "pos": [
+        1477,
+        1920
+      ],
+      "size": [
+        372,
+        90
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 43
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 44
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            36
+          ]
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            38
+          ]
+        }
+      ],
+      "title": "Refine",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFINE"
+      },
+      "widgets_values": []
     }
   ],
   "links": [
@@ -1737,7 +1790,7 @@
     ],
     [
       36,
-      16,
+      21,
       0,
       17,
       0,
@@ -1753,7 +1806,7 @@
     ],
     [
       38,
-      16,
+      21,
       1,
       17,
       2,
@@ -1790,6 +1843,22 @@
       20,
       0,
       "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      43,
+      16,
+      0,
+      21,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      44,
+      16,
+      1,
+      21,
+      2,
+      "LATENT"
     ]
   ],
   "groups": [
@@ -1859,7 +1928,7 @@
         1457,
         1620,
         412,
-        402
+        542
       ],
       "color": "#5a2f6b",
       "font_size": 24,

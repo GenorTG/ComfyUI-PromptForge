@@ -223,9 +223,9 @@ class ImageSamplingSettings(io.ComfyNode):
             io.Combo.Input("scheduler", options=comfy.samplers.KSampler.SCHEDULERS, default="simple"),
             io.Float.Input("denoise", default=1.0, min=0.0, max=1.0),
             io.Float.Input("refine_denoise", default=0.25, min=0.0, max=1.0,
-                           tooltip="Denoise of the second pass after Upscale and Refine. 0.20 to 0.25 keeps the first pass; around 0.5 recovers a plain bicubic."),
+                           tooltip="Denoise of the Refine node's pass after Latent Upscale. 0.20 to 0.25 keeps the first pass; around 0.5 recovers a plain bicubic."),
             io.Int.Input("refine_steps", default=4, min=1, max=1000,
-                         tooltip="Steps of the second stage, which runs when the second stage switch below is on and a Upscale and Refine follows."),
+                         tooltip="Steps of the second stage, which runs when the second stage switch below is on."),
             io.Boolean.Input("use_nag", default=False, tooltip="For models run at cfg 1, which ignore a negative: normalized attention guidance keeps it out anyway. A model with a real cfg above 1 uses the encoded negative directly, so leave this off."),
             io.Float.Input("nag_phi", default=4.0, min=0.0, max=20.0),
             io.Float.Input("nag_tau", default=2.5, min=0.01, max=20.0),
@@ -235,7 +235,7 @@ class ImageSamplingSettings(io.ComfyNode):
             io.Float.Input("easycache_threshold", default=0.2, min=0.0, max=3.0, step=0.01, optional=True,
                            tooltip="How much change EasyCache lets a skipped step hide. Higher skips more and drifts further from the normal picture."),
             io.Boolean.Input("second_stage", default=False, optional=True, label_on="second stage on", label_off="first pass only",
-                             tooltip="The second stage: Upscale and Refine enlarges the first pass (200% of the area by default) and samples it again with the refine settings above, "
+                             tooltip="The second stage: Latent Upscale enlarges the first pass (200% of the area by default) and Refine samples it again with the refine settings here, "
                                      "which makes a larger picture faster than sampling it large from the start. Off keeps the first pass."),
             io.Combo.Input("refine_sampler", options=[SAME, *comfy.samplers.KSampler.SAMPLERS], default=SAME, optional=True,
                            tooltip="Sampler of the second stage. The same as the first pass unless you pick one."),
@@ -270,26 +270,18 @@ def pick(sampling, name, first, fallback):
 
 
 def refine(pipe, latent):
-    """Second pass: upscale the sampled latent, then denoise it at the refine strength."""
-    settings = pipe["settings"].get("upscale", {})
+    """Second pass: denoise the enlarged latent at the refine strength with the refine sampler settings."""
     sampling = pipe["settings"].get("sampling")
     if not sampling:
-        raise ValueError("The second pass needs the Sampling Settings stage before Upscale and Refine.")
+        raise ValueError("The second pass needs the Sampling Settings stage before Refine.")
     model, positive, negative = require(pipe, "model", "positive", "negative")
-    latent = upscale_latent(pipe, latent, settings.get("method", "bicubic"), settings.get("scale", 1.41))
     if pipe["family"] == "krea2" and (pipe["artifacts"].get("krea_source_latents") or sampling.get("use_nag")):
         model = patch_model(model, pipe["artifacts"]["negative"], pipe["artifacts"].get("krea_source_latents", []),
                             {**pipe["settings"].get("krea_edit", {}), "masks": pipe["artifacts"].get("krea_masks")}, sampling)
-    upscaled = latent
     latent = retry_unloaded("refining", lambda: nodes.common_ksampler(model, (sampling.get("seed", 0) + 1) % 2**64, sampling.get("refine_steps", 4),
                                    sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
-                                   pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, upscaled,
+                                   pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, latent,
                                    denoise=sampling.get("refine_denoise", 0.25))[0])
-    fmt = pipe["settings"].get("format")
-    if fmt:
-        ratio = latent.get("downscale_ratio_spacial") or 8
-        height, width = latent["samples"].shape[-2] * ratio, latent["samples"].shape[-1] * ratio
-        pipe = evolve(pipe, "format", dict(fmt, width=width, height=height, megapixels=round(width * height / 1_000_000, 3)))
     return evolve(pipe, artifacts={"latent": latent}, invalidate=("images",))
 
 
