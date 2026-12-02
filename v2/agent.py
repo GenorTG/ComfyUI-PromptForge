@@ -1,177 +1,268 @@
-"""Agentic writing (beta): the prompt is written as three turns, each reasoned freely and answered in JSON held to a schema.
+"""Agentic writing: the finished draft is checked against the request and only the parts found wrong are written again.
 
-Understand reads whatever was typed (loose words, ideas, instructions, asks to the writer) into facts to keep, asks to
-act on and rules for this mode. Write turns that into the prompt: one paragraph, the H3 sections or a tag list. Edit
-judges the draft sentence by sentence, and the cuts and replacements are applied to the draft itself, so what was good
-stays word for word. A reply that does not fit its schema is written again under a llama.cpp grammar, which cannot leave the format.
+The draft is the one the writer gives without agentic. Code looks for quoted text that is not there word for word and for parts of the
+request the draft shows no trace of. The writer model is then asked once, without reasoning, what the draft changed, left out or added
+uninvited, and a finding counts only when its quotes bear it out. A draft without findings stays as it is. Otherwise a short second turn
+rewrites the named sentences (tags for Anima), and each edit is kept only when it settles its finding and loses nothing else.
 """
+import itertools
 import json
 import re
+from collections import Counter
 
-TEXT = {"type": "string"}
-# short fields are cut off by the grammar, so none of them can run on
-SHORT = {"type": "string", "maxLength": 200}
-NOTE = {"type": "string", "maxLength": 600}
-# the Distill writer's recommended sampling, and the room each turn has to reason in
-SAMPLING = {"temperature": .6, "top_p": .95, "top_k": 20, "repetition_penalty": 1.0}
-THINK_TOKENS = 1024
-# a floor above this is filled with tags that fight each other
-MIN_TAGS, MAX_TAGS = 25, 55
-# one tag per item: without commas and a length limit a model packs the whole line into one string and repeats it
-TAG = {"type": "string", "pattern": "^[^,\\n]{2,48}$"}
-HOW = ("# How this conversation works\nYou work in turns. Each message asks for one turn; think it through briefly, then answer with only the JSON it asks for. "
-       "The prompt text goes inside the JSON fields and follows the rules above.")
-SENTENCE_END = re.compile(r'(?<=[.!?])\s+(?=[A-Z0-9\["\'<])')
+SYSTEM = ("You check an image or video prompt against the user's request. A fault is: something the request states that the prompt changes (another colour, number, side, size, "
+          "person, action or spoken words, or a detail given to the wrong person), something requested that is nowhere in the prompt, or a person, animal or main object the user "
+          "never asked for. More detail of looks, clothing, light, place and camera is not a fault.")
+_TEXT = {"type": "string"}
+_NUMBER = {"type": "integer"}
 
 
 def _object(properties):
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
 
-def _list(item, least=0, most=40):
-    return {"type": "array", "items": item, "minItems": least, "maxItems": most}
+def _list(item):
+    return {"type": "array", "items": item, "maxItems": 8}
 
 
-def shape(schema):
-    """An example of the reply the schema asks for, for a writer answering without the grammar."""
-    if schema["type"] == "object":
-        return {name: shape(part) for name, part in schema["properties"].items()}
-    if schema["type"] == "array":
-        return [shape(schema["items"])]
-    return 1 if schema["type"] == "integer" else "|".join(schema.get("enum", ["..."]))
+FAULTS = _object({"faults": _list(_object({"request": _TEXT, "prompt": _TEXT, "kind": {"type": "string", "enum": ["changed", "missing", "invented"]}}))})
+EDITS = _object({"edits": _list(_object({"n": _NUMBER, "text": _TEXT})), "add": _list(_object({"after": _NUMBER, "text": _TEXT}))})
+
+_STOP = set("""a an the of to in on at and or with her his hers she he is are be as it its their them they there this that these those by for from but one each also very into over under while which who
+then other keep keeps unchanged change put make makes give gives seen picture image photo video scene shot view hold holds holding wear wears wearing""".split())
+_CLAUSE = re.compile(r"\s*\n\s*|(?<=[.!?])\s+|(?<=[.!?][\"”])\s+|[,;:]\s+(?![^\"]*\"[^\"]*(?:\"[^\"]*\"[^\"]*)*$)|\s+and\s+(?=(?:a|an|the|she|he|her|his|one|two|three|four|five|six)\b)")
+# the headings, list marks and line labels of a structured request organise it and state nothing
+_LAYOUT = re.compile(r"(?m)^\s*(?:(?:-|\d+\.)\s+)?(?:[A-Z][A-Za-z ]{0,30}:(?:\s+|$))?")
+# a request names its spoken lines and written text in double quotes
+_QUOTED = re.compile(r"[\"“]([^\"“”\n]+)[\"”]")
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\[\"'<])|(?<=</d>)\s+")
+# a clause that rules something out is no fact the prompt has to state
+_RULED_OUT = re.compile(r"(?i)\b(?:no|not|never|nobody|nothing|without|avoid|don't)\b")
+# the words a draft most easily swaps: each may stand only where the request does not say another of its kind
+_VALUES = [dict.fromkeys(group.split()) for group in
+           ("red orange yellow green blue navy purple pink black white grey gray brown silver gold golden ginger blonde", "two three four five six seven eight nine ten", "left right")]
+# shot labels, dialogue tags and reference labels an edit may not lose
+_MARKS = re.compile(r"\[Shot \d+\]|</?d>|<(?:Picture|Video|Audio|Subject) \d+>")
 
 
-def form(family, preset, sections):
-    """(schema, instruction, assemble) of the prompt itself."""
-    if sections:
-        return (_object({name: TEXT for name in sections}),
-                "Each field is one section of the prompt, without its heading. Shot labels such as [Shot 1] go inside the description.",
-                lambda data: "\n\n".join(f"{name}:\n{data[name].strip()}" for name in sections))
-    if family == "anima" or preset == "Anima Tags":
-        return (_object({"tags": _list(TAG, MIN_TAGS, MAX_TAGS)}),
-                "One short tag per item, every item different, in the template's order. Tag every fact first, then the visible details of one outfit, one pose and one view.",
-                lambda data: ", ".join(dict.fromkeys(tag.strip().strip(",") for tag in data["tags"] if tag.strip())))
-    return (_object({"prompt": TEXT}),
-            "prompt: one flowing paragraph in the template's order, each sentence about something the sentences before it have not covered.",
-            lambda data: " ".join(data["prompt"].split()))
+def _content(text):
+    """The words that carry a fact, cut to a rough stem: "pushes slowly" and "slow push" are the same two."""
+    return {re.sub(r"(?<=...)(?:ing|ly|es|ed|s)$", "", word)[:5] for word in re.findall(r"[a-z0-9]+", text.lower()) if word not in _STOP}
 
 
-def unwritten(facts, text):
-    """Facts of which fewer than half the content words reach the text: a check that does not rely on the writer's own word."""
-    have = {word[:5] for word in re.findall(r"[a-z0-9]+", text.lower())}
-    missing = []
-    for fact in facts:
-        words = [word[:5] for word in re.findall(r"[a-z0-9]+", fact.lower()) if len(word) > 3 or word.isdigit()]
-        if words and sum(word in have for word in words) < len(words) / 2:
-            missing.append(fact)
-    return missing
+def _words(text):
+    return " " + " ".join(re.findall(r"\w+", text.lower())) + " "
 
 
-def sentences(text):
-    """The text's sentences in order; a section heading stays a piece of its own."""
-    return [piece for block in text.split("\n") for piece in ([block] if re.fullmatch(r"[a-z_]+:|", block) else SENTENCE_END.split(block))]
+def _parts(request):
+    """The request cut into the clauses that each state something."""
+    pieces = (piece.strip(" .") for piece in _CLAUSE.split(_LAYOUT.sub("", request)))
+    return [piece for piece in pieces if _content(piece) and not _RULED_OUT.search(piece)]
 
 
-def apply(pieces, numbered, edits, additions):
-    """The draft with the editor's cuts and replacements made and its additions put after the sentences they follow."""
-    changes = {edit["n"]: edit for edit in edits if 1 <= edit["n"] <= len(numbered)}
-    place = {index: number for number, index in enumerate(numbered, 1)}
-    lines, line = [], []
-    for index, piece in enumerate(pieces):
-        number = place.get(index)
-        if number is None:
-            if line:
-                lines.append(" ".join(line))
-                line = []
-            lines.append(piece)
-            continue
-        edit = changes.get(number)
-        if not edit or edit["action"] == "keep":
-            line.append(piece)
-        elif edit["action"] == "replace" and edit["text"].strip():
-            line.append(edit["text"].strip())
-        line.extend(added["text"].strip() for added in additions if min(max(added["after"], 1), len(numbered)) == number and added["text"].strip())
-    if line:
-        lines.append(" ".join(line))
-    return "\n".join(lines).strip()
+def _pieces(text, tagged):
+    """The sentences of a prompt, section headings left out; the tags of a tag line."""
+    if tagged:
+        return [tag.strip() for tag in text.split(",") if tag.strip()]
+    return [piece for line in text.split("\n") if not re.fullmatch(r"[a-z_]+:|", line.strip()) for piece in _SENTENCE.split(line.strip())]
 
 
-UNDERSTANDING = _object({"asking": NOTE, "facts": _list(SHORT), "asks": _list(SHORT, most=10), "rules": _list(SHORT, 1, 8), "plan": NOTE})
+def _covered(part, pieces, tagged):
+    """The share of a clause's words that one place of the prompt holds; a tag line spreads a clause over many tags."""
+    want = _content(part)
+    return max((len(want & _content(piece)) / len(want) for piece in ([" ".join(pieces)] if tagged else pieces)), default=0)
 
 
-def converse(turn, system, request, mode, family, preset, sections, revisions, seed, temperature):
-    """Runs the turns over `turn(messages, schema, temperature, seed, think)`; returns the prompt text and a record of each turn."""
-    schema, instruction, assemble = form(family, preset, sections)
-    tagged = "tags" in schema["properties"]
-    kind = "tag line" if tagged else "prompt"
-    messages = [{"role": "system", "content": system + "\n\n" + HOW}]
-    steps = []
+def _unquoted(request, text):
+    written = _words(text)
+    return [line for line in _QUOTED.findall(request) if _words(line) not in written]
 
-    def ask(name, message, reply_schema):
-        messages.append({"role": "user", "content": f"{message}\n\nAnswer with only JSON shaped like: {json.dumps(shape(reply_schema))}"})
-        reply = turn(messages, reply_schema, SAMPLING["temperature"], seed + len(steps), THINK_TOKENS)
-        messages.append({"role": "assistant", "content": reply})
-        data = json.loads(reply)
-        steps.append({"step": name, "reply": data})
-        return data
 
-    understood = ask("understand", f"Mode: {mode}\n\nWhat the user typed, exactly (it may be loose words, an idea, instructions or a request addressed to you):\n"
-                     f"<<<\n{request}\n>>>\n\nTurn 1, prepare; do not write the {kind} yet.\n"
-                     "asking: what the user wants from this, in one or two sentences.\n"
-                     "facts: every concrete thing that has to be in the finished " + kind + ", one short item each, in the user's own words, none dropped "
-                     "(people and how many, looks, clothing, pose, action, props, place, light, style, camera, spoken lines, exact text). With pictures attached, "
-                     "add what they visibly show that the result needs, and only that.\n"
-                     "asks: wishes addressed to you about the result, such as a mood or style to aim for, inventing something, length, or what to leave out. "
-                     "Things the user does not want go here, never in facts. The mode line above, its clip length and frame shape included, is neither a fact nor an ask.\n"
-                     "rules: the few rules this particular " + kind + " must follow, from the mode and the template.\n"
-                     "plan: the one scene you will build: what you add to make it vivid, what each hand and body does, one main light and one viewpoint.",
-                     UNDERSTANDING)
-    # a thin request leaves room to invent; without a size the writer fills it with the same things said again
-    length = " Aim for 150 to 220 words." if not (tagged or sections) and len(request.split()) < 50 else ""
-    data = ask("write", f"Turn 2: write the {kind} from your preparation and the template. Every fact goes in unchanged; every ask is carried out, never "
-               "quoted; every rule holds. Build on the facts as you planned with fitting detail that serves the scene, adding no new main subject or action "
-               "unless the user asked you to invent one. Each person, object, light and action is described once. The text only describes the result: no "
-               f"sentence about the rules, the request, the length or what is left out.{length} {instruction}", schema)
-    text = assemble(data)
-    understood["facts"] = list(dict.fromkeys(understood["facts"]))
-    for _ in range(revisions):
-        try:
-            if tagged:
-                tags = text.split(", ")
-                missing = unwritten(understood["facts"], text)
-                checked = ask("edit", "Turn 3: you are now a strict editor of the tag line. remove: every tag that contradicts another tag or the request (a second outfit, "
-                              "a second hairstyle, two viewpoints or poses, a prop or rating nobody asked for) or only repeats another in other words; copy it exactly. "
-                              "add: tags for facts and asks of turn 1 that no tag states; empty when nothing is missing."
-                              + (" A word check finds no tag for: " + "; ".join(missing) + "." if missing else ""),
-                              _object({"remove": _list(SHORT, most=25), "add": _list(TAG, most=15)}))
-                dropped = {tag.strip().lower() for tag in checked["remove"]}
-                edited = ", ".join(dict.fromkeys([tag for tag in tags if tag.lower() not in dropped] + checked["add"]))
-                if edited == text or len(unwritten(understood["facts"], edited)) > len(missing):
-                    break
-                text = edited
+def _traceless(request, text):
+    """Clauses of the request of which fewer than half the words appear anywhere in the prompt."""
+    have = _content(text)
+    return [part for part in _parts(request) if len(_content(part) & have) < len(_content(part)) / 2]
+
+
+def leaves_out_most(request, text):
+    """A draft that went somewhere else: editing sentences cannot repair it, it has to be written again."""
+    parts = _parts(request)
+    return len(parts) > 2 and len(_traceless(request, text)) > len(parts) / 2
+
+
+def _verified(faults, request, pieces, text, tagged, pictures):
+    """The reported faults their quotes bear out, each with the number of the sentence it is in."""
+    asked, have = _content(request), _content(text)
+    found = []
+    for fault in faults:
+        kind, wanted = fault["kind"], fault["request"].strip().strip("\"'")
+        quote = re.sub(r"^\d+\.\s*", "", fault["prompt"].strip().strip("\"'"))
+        want, said = _content(wanted), _content(quote)
+        number = next((n for n, piece in enumerate(pieces, 1) if len(quote) > 2 and _words(quote) in _words(piece)), None)
+        if kind == "invented":
+            # the writer saw the reference pictures and this check does not: what they show is not invented
+            if pictures or not number or not said - asked:
                 continue
-            pieces = sentences(text)
-            numbered = [index for index, piece in enumerate(pieces) if piece and not re.fullmatch(r"[a-z_]+:", piece)]
-            listing = "\n".join(f"{number}. {pieces[index]}" for number, index in enumerate(numbered, 1))
-            unmet = unwritten(understood["facts"], text)
-            # naming what a sentence adds first is what makes a small writer see that one adds nothing
-            edit = _object({"n": {"type": "integer"}, "new": SHORT, "issue": SHORT, "action": {"type": "string", "enum": ["keep", "cut", "replace"]}, "text": NOTE})
-            checked = ask("edit", f"Turn 3: you are now a strict editor of this draft, one sentence at a time.\n{listing}\n\n"
-                          "sentences: one entry for every number. new: the visible things this sentence is the first to say, in a few words, or \"\" when "
-                          "earlier sentences already said all of it (the same light, fur, glow or object again with other adjectives is nothing new): cut that one. "
-                          "issue: what is wrong with it, or \"\". A sentence is wrong when it says again what an earlier one says, contradicts an earlier one or the request (one hand in two places, two viewpoints, two light stories), changes a fact, talks about "
-                          "the rules, the request or what is absent, crowds the scene with things that add nothing, or is vague filler. action: keep (text \"\"), cut, "
-                          "or replace (text: the corrected sentence, with only what is new in it). add: for each fact or ask of turn 1 that no sentence carries, a "
-                          "sentence that does and the number it follows; empty when nothing is missing."
-                          + (" A word check finds no trace of: " + "; ".join(unmet) + "." if unmet else ""),
-                          # a number the editor skips is kept, so a count that is a little off costs nothing
-                          _object({"sentences": _list(edit, 1, len(numbered) + 4), "add": _list(_object({"after": {"type": "integer"}, "text": NOTE}), most=8)}))
-            edited = apply(pieces, numbered, checked["sentences"], checked["add"])
-            # an edit that loses more of the listed facts than it started with is dropped
-            if edited == text or len(unwritten(understood["facts"], edited)) > len(unmet):
+        elif not want or len(want - asked) > len(want) / 3:
+            continue
+        elif kind == "missing":
+            if _covered(wanted, pieces, tagged) == 1 or len(want & have) >= len(want) * .75:
+                continue
+            number = None
+        # a changed fact is about the same thing, says something the request does not and drops something it does
+        elif not number or not want & said or not said - want or not want - said:
+            continue
+        if not any(other["number"] == number and other["request"] == wanted for other in found):
+            found.append({"kind": kind, "request": wanted, "prompt": quote if number else "", "number": number})
+    return found
+
+
+def _swapped(request, pieces):
+    """Colours, numbers and sides the prompt gives a thing for which the request names another: "a red umbrella" for "a yellow umbrella"."""
+    asked, found = request.lower(), []
+    written = " . ".join(pieces).lower()
+    for group in _VALUES:
+        values = "|".join(group)
+        for match in re.finditer(rf"\b({values})\b((?: (?!(?:{values})\b)[a-z]+){{1,2}})", asked):
+            value, named = match.group(1), list(itertools.takewhile(lambda word: word not in _STOP, match.group(2).split()))
+            things = [word.rstrip("s") for word in named if len(word) > 2]
+            if not things:
+                continue
+            near = rf"\b({values})\b(?:[ -][a-z]+){{0,2}}[ -](?:{'|'.join(things)})"
+            said = {hit.group(1) for hit in re.finditer(near, written)}
+            wrong = said - {hit.group(1) for hit in re.finditer(near, asked)}
+            if not wrong or value in said:
+                continue
+            wrongly = near.replace(f"({values})", f"({'|'.join(wrong)})")
+            number, hit = next(((n, re.search(wrongly, piece.lower())) for n, piece in enumerate(pieces, 1) if re.search(wrongly, piece.lower())), (0, None))
+            if hit:
+                found.append({"kind": "changed", "request": " ".join([value, *named]), "prompt": hit.group(0), "number": number})
+    return found
+
+
+def _code_findings(request, text, pieces, found):
+    """Faults that need no model: swapped colours, numbers and sides, quoted text that is not word for word in the prompt, and clauses with no trace in it."""
+    found = found + [swap for swap in _swapped(request, pieces) if not any(other["number"] == swap["number"] for other in found)]
+    named = _content(" ".join(fault["request"] for fault in found))
+    lines = [{"kind": "missing", "request": f"\"{line}\", word for word", "prompt": "", "number": None, "line": line} for line in _unquoted(request, text)]
+    return found + lines + [{"kind": "missing", "request": part, "prompt": "", "number": None} for part in _traceless(request, text)
+                            if not _content(part) <= named and not any(line["line"] in part for line in lines)]
+
+
+def _lost(request, old, new, tagged, problems):
+    """Whether an edit costs something: a clause less completely stated, a quoted line, a label, or a new failed check."""
+    before, after = _pieces(old, tagged), _pieces(new, tagged)
+    return (any(_covered(part, after, tagged) < _covered(part, before, tagged) for part in _parts(request))
+            or not set(_unquoted(request, new)) <= set(_unquoted(request, old))
+            or bool(Counter(_MARKS.findall(old)) - Counter(_MARKS.findall(new)))
+            or len(problems(new)) > len(problems(old)))
+
+
+def _revised(text, tagged, piece, written, after=False):
+    """The prompt with one sentence or tag replaced, removed (written is empty) or followed by another."""
+    if after:
+        written = f"{piece}{', ' if tagged else ' '}{written}"
+    if tagged:
+        return ", ".join(tag for tag in (written if tag == piece else tag for tag in _pieces(text, True)) if tag)
+    return re.sub(r"[ \t]+$", "", re.sub(r"[ \t]{2,}", " ", text.replace(piece, written, 1)), flags=re.M)
+
+
+def _apply(text, reply, findings, request, tagged, problems):
+    """The text with each edit that settles a finding and loses nothing."""
+    pieces = _pieces(text, tagged)
+    missing = [fault for fault in findings if fault["kind"] == "missing"]
+    kept = []
+
+    def written_text(value):
+        # a writer copies the sentence number or the section heading it was shown in front of its text
+        return re.sub(r"^(?:\d+\. |[a-z]+(?:_[a-z]+)+:\s*)", "", " ".join(value.split())).strip(", " if tagged else " ")
+
+    def settles(written):
+        current = _pieces(text, tagged)
+        return [fault for fault in missing if (_words(fault["line"]) in _words(written) if "line" in fault else
+                                               _covered(fault["request"], [written], tagged) > _covered(fault["request"], current, tagged))]
+
+    for edit in reply["edits"]:
+        if not 0 < edit["n"] <= len(pieces) or pieces[edit["n"] - 1] not in text:
+            continue
+        piece, written = pieces[edit["n"] - 1], written_text(edit["text"])
+        named = [fault for fault in findings if fault["number"] == edit["n"]]
+        label = re.match(r"\[Shot \d+\] *", piece)
+        if label and written and label.group().strip() not in written:
+            written = label.group() + written
+        candidates = []
+        # an uninvited thing goes; only when its sentence also holds something asked for is the rewrite taken
+        if any(fault["kind"] == "invented" for fault in named):
+            candidates.append("")
+        # a correction swaps a few words; a rewrite that drops the sentence's detail is worse than what it repairs
+        if written and written != piece and (tagged or len(_content(piece) - _content(written)) <= 3):
+            candidates.append(written)
+        for candidate in candidates:
+            settled = settles(candidate)
+            if not settled and not (named and all(_words(fault["prompt"]) not in _words(candidate) for fault in named)):
+                continue
+            new = _revised(text, tagged, piece, candidate)
+            if not _lost(request, text, new, tagged, problems):
+                text = new
+                missing = [fault for fault in missing if fault not in settled]
+                kept.append({"n": edit["n"], "text": candidate})
                 break
-            text = edited
-        except ValueError as exc:
-            steps.append({"step": "edit failed", "reply": str(exc)})
+    for added in reply["add"]:
+        written, current = written_text(added["text"]), _pieces(text, tagged)
+        settled = settles(written)
+        if not written or not settled:
+            continue
+        # the number is the draft's; an edit made above may have rewritten that sentence
+        anchor = pieces[min(max(added["after"], 1), len(pieces)) - 1]
+        new = _revised(text, tagged, anchor if anchor in current else current[-1], written, after=True)
+        if not _lost(request, text, new, tagged, problems):
+            text = new
+            missing = [fault for fault in missing if fault not in settled]
+            kept.append(added)
+    return text, kept
+
+
+def review(turn, request, text, tagged, pictures, problems, rounds, seed):
+    """Checks and repairs the draft over `turn(messages, schema, temperature, seed)`; returns the text and a record of each turn.
+
+    `problems(text)` lists the failed format checks of a prompt, so an edit cannot break one.
+    """
+    steps = []
+    kind = "tag" if tagged else "sentence"
+    # the video templates mark speech, and a line added in plain quotes would not be spoken
+    spoken = "A spoken line is written <d>[Language] the words</d>. " if "_description:" in text else ""
+    for index in range(rounds):
+        pieces = _pieces(text, tagged)
+        if not pieces:
             break
+        numbered = "\n".join(f"{n}. {piece}" for n, piece in enumerate(pieces, 1))
+        shared = f"REQUEST:\n{request}\n\nPROMPT:\n{numbered}\n\n"
+        ask = (f"{shared}Compare them fact by fact: every colour, number, left and right, size, spoken line, and which person or object has which detail. Then look for people, "
+               "animals or main objects the request never mentions. Answer with only JSON: {\"faults\": [{\"request\": \"the request's words\", \"prompt\": \"the prompt's words, copied "
+               "exactly\", \"kind\": \"changed|missing|invented\"}]} and an empty list when there are none.")
+        try:
+            reply = json.loads(turn([{"role": "system", "content": SYSTEM}, {"role": "user", "content": ask}], FAULTS, 0, seed + index))
+            found = _verified(reply["faults"], request, pieces, text, tagged, pictures)
+            found = _code_findings(request, text, pieces, found)
+            steps.append({"step": "check", "reply": reply, "findings": found})
+            if not found:
+                break
+            listed = "\n".join(
+                f"- {kind} {fault['number']} says \"{fault['prompt']}\", the request says \"{fault['request']}\"" if fault["kind"] == "changed" else
+                f"- {kind} {fault['number']} adds \"{fault['prompt']}\", which the request never asks for" if fault["kind"] == "invented" else
+                f"- nowhere in the prompt: {fault['request']}" for fault in found)
+            repair = (f"{shared}A check reported:\n{listed}\n\nRepair only these. edits: for each reported {kind} that really is wrong, its number n and the whole corrected {kind}, "
+                      f"keeping everything else it says; text \"\" removes a {kind} that only holds an uninvited thing. add: for each thing that really is nowhere, one new {kind} "
+                      f"stating it in plain words and the number it follows. {spoken}Leave out any report that is mistaken. Never mention the request or what is absent. Answer with only JSON: "
+                      "{\"edits\": [{\"n\": 1, \"text\": \"...\"}], \"add\": [{\"after\": 1, \"text\": \"...\"}]}")
+            reply = json.loads(turn([{"role": "system", "content": SYSTEM}, {"role": "user", "content": repair}], EDITS, 0, seed + index))
+        except ValueError as exc:
+            # the draft already passed the checks; a turn that fails costs only the review
+            steps.append({"step": "failed", "reply": str(exc)})
+            break
+        revised, kept = _apply(text, reply, found, request, tagged, problems)
+        steps.append({"step": "fix", "reply": reply, "kept": kept})
+        if revised == text:
+            break
+        text = revised
     return text, steps

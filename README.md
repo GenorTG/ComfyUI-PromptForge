@@ -415,13 +415,16 @@ top. GGUF and model-folder writers are made to answer when the thinking budget i
 be interrupted; if any writer still returns nothing or only a stub, the prompt is written again without thinking.
 
 #### Agentic writing (beta)
-Turn `agentic` on in either Prompt Writer to write in three turns instead of one reply. The writer reasons freely before
-each answer in a JSON format (llama.cpp enforces the format on a retry when an answer does not fit it). **Understand** reads whatever you typed (loose words, ideas,
-instructions or asks to the writer) into facts to keep, asks to carry out and rules for the mode. **Write** turns that
-into one paragraph, the H3 sections or a tag line. **Edit** judges the draft sentence by sentence (tag by tag for Anima)
-and its cuts, replacements and additions are applied to the draft, so the rest stays word for word (`revisions` rounds).
-It needs a GGUF writer model and uses the sampling the Qwen 3.8 9B Distill maker recommends (temperature 0.6, top_p 0.95,
-top_k 20) in place of the node's sliders. The turns are kept in the writer's attempt record.
+Turn `agentic` on in either Prompt Writer to have the written prompt checked against your request. The prompt is first
+written exactly as with agentic off, with your sampling and thinking settings. **Check**: code looks for quoted lines and
+sign text that are not there word for word, swapped colours, numbers and sides, and parts of the request with no trace;
+the writer model is then asked once, without thinking, what the prompt changed, left out or added uninvited (an uninvited
+person or object counts only when no reference pictures are attached). With nothing found, the prompt stays as it is.
+**Fix**: otherwise one short turn rewrites only the named sentences (tags for Anima) and adds what is missing, and an edit
+is kept only when it settles a finding and loses no other fact, quoted line, shot label or format check. A draft that
+leaves out most of an idea is written again within `retries`. `revisions` is the most check-and-fix rounds. It needs a
+GGUF writer model and no second model; each check or fix loads the writer text-only for a few seconds. The turns are kept
+in the writer's attempt record, with the unchecked draft.
 
 #### Aspect closest to the input
 Both Format nodes offer **closest to input** in their aspect list. It picks the listed ratio and orientation nearest to

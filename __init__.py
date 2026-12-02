@@ -1252,7 +1252,7 @@ def _gguf_metadata(path):
                 needed = {f"{value}.{k}" for k in (
                     "block_count", "attention.head_count", "attention.head_count_kv",
                     "embedding_length", "attention.key_length", "attention.value_length",
-                    "attention.sliding_window",
+                    "attention.sliding_window", "nextn_predict_layers",
                 )}
                 needed.add("tokenizer.chat_template")
             if needed is not None and needed <= meta.keys():
@@ -2454,15 +2454,23 @@ class PROMPTFORGE_PromptEnhancer:
             "use_mmap": True,
             "verbose": False,
         }
-        supports_flash = "flash_attn_type" in inspect.signature(Llama.__init__).parameters
+        llama_parameters = inspect.signature(Llama.__init__).parameters
+        supports_flash = "flash_attn_type" in llama_parameters
         if supports_flash:
             llama_kwargs["flash_attn_type"] = flash_type
+        metadata = _gguf_metadata(gguf_path)
+        architecture = str(metadata.get("general.architecture", ""))
+        if architecture == "qwen35" and metadata.get("qwen35.nextn_predict_layers") and "speculative" in llama_parameters:
+            # llama.cpp drafts with the file's multi-token-prediction head and checks every drafted token: the same sampling, written faster
+            from llama_cpp.llama_speculative import SpecConfig, SpeculativeType
+            llama_kwargs["speculative"] = SpecConfig(spec_type=SpeculativeType.DRAFT_MTP, draft_n_max=2)
         if images:
             from llama_cpp import llama_chat_format
             model_name_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
             handler_name = _gguf_vision_handler(model_name_lower)
-            # newer Qwen releases keep the 3.5 architecture under other names; only its handler can open a reasoning block
-            if not disable_thinking and str(_gguf_metadata(gguf_path).get("general.architecture", "")).startswith("qwen35"):
+            # newer Qwen releases keep the 3.5 architecture under other names; only its handler opens a reasoning block, or closes it
+            # up front with thinking off. Any other leaves the choice to the model, which can then reason for a thousand tokens.
+            if architecture.startswith("qwen35"):
                 handler_name = "Qwen35ChatHandler"
             handler_cls = getattr(llama_chat_format, handler_name, None)
             if handler_cls is None:
@@ -2470,7 +2478,6 @@ class PROMPTFORGE_PromptEnhancer:
             switch = {"enable_thinking": not disable_thinking} if handler_name in ("Qwen35ChatHandler", "Gemma4ChatHandler") else {}
             llama_kwargs["chat_handler"] = handler_cls(clip_model_path=str(mmproj), verbose=False, **switch)
         else:
-            metadata = _gguf_metadata(gguf_path)
             if "tokenizer.chat_template" not in metadata:
                 chat_format = _gguf_chat_format(f"{gguf_path.name} {(entry or {}).get('name', '')}")
                 if chat_format:
@@ -2501,6 +2508,8 @@ class PROMPTFORGE_PromptEnhancer:
             fallbacks.append(("flash_attn", {"flash_attn_type": flash_types["auto"]}))
         if bool(swa_full):
             fallbacks.append(("swa_full", {"swa_full": False}))
+        if "speculative" in llama_kwargs:
+            fallbacks.append(("multi-token drafting", {"speculative": None}))
 
         llm = None
         last_error = None
@@ -2556,9 +2565,8 @@ class PROMPTFORGE_PromptEnhancer:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": content})
         if converse is not None:
-            pictures = content[1:] if images else []
             try:
-                return converse(self._json_turn(llm, chat_template, pictures, max_tokens, top_p, top_k, repetition_penalty))
+                return converse(self._json_turn(llm, chat_template, max_tokens, top_p, top_k, repetition_penalty))
             finally:
                 self._release(llm=llm)
         completion_kwargs = {
@@ -2645,12 +2653,8 @@ class PROMPTFORGE_PromptEnhancer:
             self._release(llm=llm)
         return enhanced
 
-    def _json_turn(self, llm, chat_template, pictures, max_tokens, top_p, top_k, repetition_penalty):
-        """turn(messages, schema, temperature, seed, think) on a loaded model: the next reply, as JSON that fits the schema.
-
-        With `think` tokens the model reasons freely first. A text model does it in its own reasoning block; the vision chat
-        handler cannot be resumed after one, so with pictures it is a short plain-text pass ahead of the reply.
-        """
+    def _json_turn(self, llm, chat_template, max_tokens, top_p, top_k, repetition_penalty):
+        """turn(messages, schema, temperature, seed) on a loaded model: the next reply, without reasoning, as JSON that fits the schema."""
         from llama_cpp import LlamaGrammar
         import comfy.utils as comfy_utils
         stops = ["<|im_end|>", "<turn|>", "<end_of_turn>", "<|eot_id|>", "<|end|>"]
@@ -2659,9 +2663,6 @@ class PROMPTFORGE_PromptEnhancer:
 
         def generate(call, budget, **kwargs):
             # streamed so the progress bar moves and cancelling the queue stops the writer
-            if pictures:
-                # rolling a picture conversation's cache back to the shared prefix breaks the positions of this hybrid model: read it afresh
-                llm.reset()
             progress = comfy_utils.ProgressBar(budget)
             parts, finish, started = [], None, time.time()
             for count, chunk in enumerate(call(max_tokens=budget, stream=True, **kwargs), 1):
@@ -2675,28 +2676,13 @@ class PROMPTFORGE_PromptEnhancer:
             print(f"[PromptForge] writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.", flush=True)
             return "".join(parts), finish
 
-        def turn(messages, schema, temperature, seed, think=0):
+        def turn(messages, schema, temperature, seed):
             kwargs = {"temperature": temperature, "top_p": top_p, "top_k": top_k, "repeat_penalty": repetition_penalty, "seed": seed}
             if chat_template:
-                reasons = bool(think) and "<think>" in chat_template
                 prompt = render_jinja_template([messages], chat_template=chat_template, add_generation_prompt=True, bos_token="", eos_token="",
-                                               enable_thinking=reasons)[0][0]
-                if reasons:
-                    thought = generate(llm.create_completion, think, prompt=prompt, stop=["</think>", *stops], **kwargs)[0]
-                    prompt += thought.rstrip() + "\n</think>\n\n"
+                                               enable_thinking=False)[0][0]
                 call, request = llm.create_completion, {"prompt": prompt, "stop": stops}
             else:
-                if pictures:
-                    # the pictures travel with the first request of the conversation
-                    first = {"role": "user", "content": [{"type": "text", "text": messages[1]["content"]}, *pictures]}
-                    messages = [messages[0], first, *messages[2:]]
-                if think:
-                    ask = "\n\nFirst think this turn through in a few short sentences of plain text. No JSON yet."
-                    last = messages[-1]["content"]
-                    last = last + ask if isinstance(last, str) else [*last, {"type": "text", "text": ask}]
-                    thought = generate(llm.create_chat_completion, min(think, 768), messages=[*messages[:-1], {"role": "user", "content": last}], **kwargs)[0]
-                    again = f"Now answer the turn above, not the whole task: only its JSON object, with exactly these keys: {', '.join(schema['properties'])}."
-                    messages = [*messages, {"role": "assistant", "content": thought}, {"role": "user", "content": again}]
                 call, request = llm.create_chat_completion, {"messages": messages}
             # grammar sampling writes about a third as fast, so the first try is free text; one that does not fit is written
             # again under the grammar. A reply that repeats itself is dropped, each retry pushed harder off the repeat.
@@ -2708,7 +2694,7 @@ class PROMPTFORGE_PromptEnhancer:
                 if data is not None:
                     return json.dumps(data, ensure_ascii=False)
                 print(f"[PromptForge] writer reply {'looped' if finish in ('length', 'loop') else 'did not fit the format'} (try {attempt + 1} of 3).", flush=True)
-            raise ValueError("[PromptForge] the writer failed one turn three times; change the seed or turn agentic off for this request.")
+            raise ValueError("[PromptForge] the writer failed one turn three times.")
 
         return turn
 
