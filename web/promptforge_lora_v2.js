@@ -86,8 +86,11 @@ const numeric = (value, fallback) => value == null || value === "" || !Number.is
 const STRENGTH = [-10, 10];
 const bounded = (value) => Math.max(STRENGTH[0], Math.min(STRENGTH[1], value));
 
-function numberInput(value, onChange, placeholder, clamp) {
-  const input = el("input", { type: "number", step: 0.05, value: value ?? "", placeholder: placeholder || "", title: placeholder || "" }, {});
+// the list scrolls on the wheel too: for a moment after the wheel changed a number it must not, or a fast spin carries on into the list
+let lastNumberWheel = 0;
+
+function numberInput(value, onChange, placeholder, clamp, title) {
+  const input = el("input", { type: "number", step: 0.05, value: value ?? "", placeholder: placeholder || "", title: title || placeholder || "" }, {});
   input.className = "pflora-num";
   const commit = (raw) => {
     let next = raw === "" || raw == null ? null : Number(raw);
@@ -100,6 +103,7 @@ function numberInput(value, onChange, placeholder, clamp) {
   input.addEventListener("wheel", (event) => {
     event.preventDefault();
     event.stopPropagation();
+    lastNumberWheel = performance.now();
     commit(Math.round(((Number(input.value) || 0) + (event.deltaY < 0 ? 0.05 : -0.05)) * 100) / 100);
   }, { passive: false });
   return input;
@@ -526,15 +530,22 @@ function buildUI(node) {
     mode.callback?.(mode.value);
     render();
   });
+  // the clip strength is the odd one out: hidden until asked for, or until a row already has its own
+  const showClip = () => node.properties?.pfShowClip ?? readState(node).some((item) => item.clip_strength != null);
+  const clipToggle = button("CLIP", () => {
+    node.properties = { ...node.properties, pfShowClip: !showClip() };
+    render();
+  }, "Show a separate strength for the text encoder (CLIP). Off: it follows the strength.");
   const add = button("Add LoRA…", () => openPicker(node, add, () => entries, reload), "Open the LoRA picker");
   const refresh = button("Refresh", () => reload(true), "Rescan the loras folders");
-  bar.append(modeSelect, add, refresh);
+  bar.append(modeSelect, add, refresh, clipToggle);
   const search = el("input", { type: "search", placeholder: "Search the stack…" }, {});
   search.className = "pflora-searchbox";
   let query = "";
   search.addEventListener("input", () => { query = search.value; render(); });
   const list = el("div", {}, {});
   list.className = "pflora-list";
+  list.addEventListener("wheel", (event) => { if (performance.now() - lastNumberWheel < 500) event.preventDefault(); }, { passive: false, capture: true });
   const status = el("div", {}, {});
   status.className = "pflora-status";
   panel.append(family, bar, search, list, status);
@@ -690,9 +701,13 @@ function buildUI(node) {
       line.append(low, high, range);
     } else {
       line.append(
-        numberInput(item.model_strength, (value) => edit(node, (items) => { items[index].model_strength = value ?? 1; }), "model", STRENGTH),
-        numberInput(item.clip_strength, (value) => edit(node, (items) => { items[index].clip_strength = value; }), "= model", STRENGTH),
+        // no redraw of the list for a strength: the input under the mouse has to stay the same element while the wheel spins
+        numberInput(item.model_strength, (value) => edit(node, (items) => { items[index].model_strength = value ?? 1; }, false), "str", STRENGTH, "Strength of this LoRA"),
       );
+      if (showClip()) {
+        line.append(numberInput(item.clip_strength, (value) => edit(node, (items) => { items[index].clip_strength = value; }, false), "clip", STRENGTH,
+          "Separate strength for the text encoder (CLIP). Empty: it follows the strength."));
+      }
     }
     const layers = el("select", { title: "Layers of this LoRA to use. Feed-forward only is the soft patch for a LoRA trained on another base model: it keeps the motion and concept and leaves the attention alone." }, {});
     layers.className = "pflora-part";
@@ -735,6 +750,8 @@ function buildUI(node) {
     }
     for (const [item, index] of rows) list.append(row(item, index));
     list.scrollTop = scroll;
+    clipToggle.style.outline = showClip() ? "1px solid #6aa8d8" : "";
+    clipToggle.setAttribute("aria-pressed", String(showClip()));
     const on = all.filter((item) => item.enabled !== false).length;
     status.textContent = `${on} enabled · ${all.length} in stack${query ? ` · ${rows.length} shown` : ""} · layer: ${resolvedMode()}`;
     refreshFamily();
