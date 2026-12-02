@@ -164,9 +164,9 @@ class PromptTests(unittest.TestCase):
 
     def test_a_written_prompt_that_talks_about_panels_is_rejected_unless_the_idea_asked_for_them(self):
         pattern = self.prompts._PANELS
-        for text in ("A collage of two photos", "a split-screen view", "a comic panel", "an inset showing her face", "two panels side by side"):
+        for text in ("A collage of two photos", "a split-screen view", "a comic page", "an inset image of her face", "two panels of the scene"):
             self.assertTrue(pattern.search(text), text)
-        for text in ("A woman standing on a beach", "a panel of wood on the wall behind her" if False else "her panelled hallway"):
+        for text in ("A woman standing on a beach", "they lie side by side on a wall panel bed", "her panelled hallway"):
             self.assertFalse(pattern.search(text), text)
 
     def test_an_act_told_in_plain_words_counts_as_explicit_and_gets_the_named_arrangement(self):
@@ -179,6 +179,13 @@ class PromptTests(unittest.TestCase):
         with patch.object(prompts._store, "labels", return_value=list(entries)), patch.object(prompts._store, "get", side_effect=lambda family, label: entries[label]):
             self.assertEqual(prompts._named_act(plain, "image"), "Sex - doggy style")
             self.assertIsNone(prompts._named_act("A woman on all fours in a garden, a man behind her planting seeds", "image"))
+
+    def test_garments_the_request_never_named_are_cut_from_an_explicit_prompt(self):
+        cut = self.prompts._drop_unrequested_garments
+        text = "She lies on the bed. She wears a black lace bra and panties pulled aside. His hands rest on her hips. She is not wearing underwear."
+        self.assertEqual(cut(text, "two adults on a bed"), "She lies on the bed. His hands rest on her hips. She is not wearing underwear.")
+        self.assertEqual(cut(text, "two adults on a bed, she wears a lace bra"), text)
+        self.assertEqual(cut("Lace curtains hang.", "x"), "Lace curtains hang.")
 
     def test_exhausted_repairs_block_output(self):
         pipe = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("moss_image"), source="idea", text="portrait").args[0]
