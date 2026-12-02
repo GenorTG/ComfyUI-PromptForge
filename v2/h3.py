@@ -850,10 +850,13 @@ class H3FirstPassPreview(io.ComfyNode):
         return schema("FIRST_PASS_PREVIEW", "First Pass Preview", [Pipe.Input("pipe", optional=True),
             io.Boolean.Input("enabled", default=True), io.Boolean.Input("save", default=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
             io.String.Input("filename_prefix", default="video/PromptForge_H3_first_pass"),
-            io.Combo.Input("decode_with", options=DECODE_CHOICES, default=DECODE_VAE, optional=True, tooltip=DECODE_TOOLTIP)], output=True)
+            io.Combo.Input("decode_with", options=DECODE_CHOICES, default=DECODE_VAE, optional=True, tooltip=DECODE_TOOLTIP),
+            io.Boolean.Input("show_preview", default=True, optional=True), io.Boolean.Input("loop_preview", default=True, optional=True),
+            io.Boolean.Input("autoplay_preview", default=True, optional=True)], output=True)
 
     @classmethod
-    def execute(cls, pipe=None, enabled=False, save=True, filename_prefix="video/PromptForge_H3_first_pass", decode_with=DECODE_VAE):
+    def execute(cls, pipe=None, enabled=False, save=True, filename_prefix="video/PromptForge_H3_first_pass", decode_with=DECODE_VAE,
+                show_preview=True, loop_preview=True, autoplay_preview=True):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         if not enabled:
             return io.NodeOutput(pipe)
@@ -867,7 +870,8 @@ class H3FirstPassPreview(io.ComfyNode):
                              keep_models=pipe["settings"].get("speedup", {}).get("keep_models_for_first_pass", False))
         # a look at the first pass, so it encodes fast: about 40x less encoder time than the final's x265 slow, and 8-bit h264 plays in every browser
         saved = H3PreviewSave.execute(preview, save=save, filename_prefix=filename_prefix, codec="h264 (cpu x264)", speed="fast",
-                                      quality=18, bit_depth="8", audio_bitrate_kbps=192)
+                                      quality=18, bit_depth="8", audio_bitrate_kbps=192, show_preview=show_preview, loop_preview=loop_preview,
+                                      autoplay_preview=autoplay_preview)
         return io.NodeOutput(pipe, ui=saved.ui)
 
 

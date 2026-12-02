@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 
 // Save Video: ComfyUI shows the saved video itself; here are its facts (size, frames, codec) under it and the show / loop / autoplay switches
 const NODES = ["PROMPTFORGE_SaveVideo"];
-const ENCODERS = ["PROMPTFORGE_SaveVideo", "PROMPTFORGE_V2_H3_PREVIEW_SAVE"];
+const ENCODERS = ["PROMPTFORGE_SaveVideo", "PROMPTFORGE_V2_H3_PREVIEW_SAVE", "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW"];
 
 // h264 nvenc has no 10-bit: while it is picked, the bit depth list offers 8 only
 app.registerExtension({

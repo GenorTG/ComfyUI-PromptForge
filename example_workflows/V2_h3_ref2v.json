@@ -1210,7 +1210,10 @@
           "enabled": true,
           "save": true,
           "filename_prefix": "video/PromptForge/h3_ref2v_first_pass",
-          "decode_with": "decode vae"
+          "decode_with": "decode vae",
+          "show_preview": true,
+          "loop_preview": true,
+          "autoplay_preview": true
         }
       },
       "widgets_values": [
@@ -1218,6 +1221,9 @@
         true,
         "video/PromptForge/h3_ref2v_first_pass",
         "decode vae",
+        true,
+        true,
+        true,
         ""
       ],
       "color": "#7a3b8a",
