@@ -410,6 +410,33 @@ def colour_refine(data):
     return done
 
 
+def add_compare_node(catalogue, data):
+    """An image workflow gets the optional Image Compare below its Save Image, on the pipe the Save reads, with the Save's colours.
+    The group around the Save grows to hold it."""
+    kinds = [node.get("type", "") for node in data["nodes"]]
+    saves = [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAVE" and not isinstance(node["pos"], dict)]
+    if "PROMPTFORGE_V2_IMAGE_COMPARE" not in catalogue.info or "PROMPTFORGE_V2_IMAGE_COMPARE" in kinds or len(saves) != 1 or any("_H3_" in kind for kind in kinds):
+        return []
+    save = saves[0]
+    link = next((link for link in data.get("links", []) if link[3] == save["id"] and link[5] == "PROMPTFORGE_V2_PIPE"), None)
+    if link is None:
+        return []
+    editor = Editor(catalogue, data)
+    top = save["pos"][1] + save["size"][1] + GAP + TITLE_HEIGHT
+    editor.add("PROMPTFORGE_V2_IMAGE_COMPARE", [save["pos"][0], top], name="compare", size=(560, 560), title="Compare")
+    compare = editor.node("compare")
+    editor.connect([link[1], link[2]], [compare["id"], "pipe"])
+    for key in ("color", "bgcolor"):
+        if save.get(key):
+            compare[key] = save[key]
+    x0, y0, x1, y1 = box(save)
+    for group in data.get("groups", []):
+        left, above, span, tall = group["bounding"]
+        if not isinstance(group["bounding"], dict) and left <= (x0 + x1) / 2 <= left + span and above <= (y0 + y1) / 2 <= above + tall:
+            group["bounding"] = [left, above, max(span, save["pos"][0] + 560 + GAP - left), max(tall, top + 560 + GAP - above)]
+    return [f"[{compare['id']}] Compare added below [{save['id']}] Save Image"]
+
+
 def fit_groups(data):
     """Each node belongs to the smallest group around its middle and every group is cut to its own nodes, so a group reaching down over
     the next stage shrinks back. An Intent group without reference nodes is not called a references group."""
@@ -545,9 +572,11 @@ def upgrade(catalogue, data):
     if fit_slots(data):
         changes.append("empty panel slots added so the page reads every value")
     changes += add_refine_nodes(catalogue, data)
+    compared = add_compare_node(catalogue, data)
+    changes += compared
     if retitle_image_stages(data):
         changes.append("image sampling nodes retitled")
-    if place_refine(data) | fit_heights(data):
+    if place_refine(data) | fit_heights(data) | bool(compared):
         changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
     if colour_refine(data) | fit_groups(data):
         changes.append("second stage colours and groups fitted")
@@ -924,7 +953,7 @@ def run(args):
         if args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
-            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "panel slots", "moved into place", "switch moved", "retitled", "make room", "groups fitted")):
+            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "Compare added", "panel slots", "moved into place", "switch moved", "retitled", "make room", "groups fitted")):
                 return
         else:
             if not args.out:

@@ -131,7 +131,7 @@ class ImageLatentUpscale(io.ComfyNode):
             ratio = latent.get("downscale_ratio_spacial") or 8
             height, width = latent["samples"].shape[-2] * ratio, latent["samples"].shape[-1] * ratio
             pipe = evolve(pipe, "format", dict(fmt, width=width, height=height, megapixels=round(width * height / 1_000_000, 3)))
-        pipe = evolve(pipe, artifacts={"latent": latent}, invalidate=("images",))
+        pipe = evolve(pipe, artifacts={"latent": latent, "first_pass_latent": source}, invalidate=("images",))
         return io.NodeOutput(pipe, latent)
 
 

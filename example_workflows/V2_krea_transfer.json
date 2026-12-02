@@ -1,6 +1,6 @@
 {
-  "last_node_id": 25,
-  "last_link_id": 54,
+  "last_node_id": 26,
+  "last_link_id": 55,
   "nodes": [
     {
       "id": 1,
@@ -1533,7 +1533,8 @@
           "name": "PROMPTFORGE_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            49
+            49,
+            55
           ],
           "slot_index": 0
         },
@@ -1621,7 +1622,7 @@
       "type": "PROMPTFORGE_V2_PRESETS",
       "pos": [
         4517,
-        2396
+        3022
       ],
       "size": [
         420,
@@ -1767,6 +1768,42 @@
       "widgets_values": [],
       "color": "#7a3b8a",
       "bgcolor": "#3d2248"
+    },
+    {
+      "id": 26,
+      "type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+      "pos": [
+        4517,
+        2412
+      ],
+      "size": [
+        560,
+        560
+      ],
+      "flags": {},
+      "order": 24,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 55
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": []
+        }
+      ],
+      "title": "Compare",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_COMPARE"
+      },
+      "widgets_values": [],
+      "color": "#3b7a8a",
+      "bgcolor": "#223d48"
     }
   ],
   "links": [
@@ -2193,6 +2230,14 @@
       25,
       2,
       "LATENT"
+    ],
+    [
+      55,
+      21,
+      0,
+      26,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ]
   ],
   "groups": [
@@ -2274,7 +2319,7 @@
         4497,
         1768,
         960,
-        1044
+        1670
       ],
       "color": "#2f5a6b",
       "font_size": 24,

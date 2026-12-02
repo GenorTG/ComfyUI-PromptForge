@@ -338,5 +338,17 @@
     "_meta": {
       "title": "Refine"
     }
+  },
+  "17": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+    "inputs": {
+      "pipe": [
+        "12",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Compare"
+    }
   }
 }

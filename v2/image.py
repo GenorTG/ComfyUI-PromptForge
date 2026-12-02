@@ -6,6 +6,7 @@ import torch
 
 import comfy.model_management
 import comfy.samplers
+import comfy.utils
 import nodes
 from comfy_api.latest import io
 from comfy import supported_models
@@ -278,11 +279,12 @@ def refine(pipe, latent):
     if pipe["family"] == "krea2" and (pipe["artifacts"].get("krea_source_latents") or sampling.get("use_nag")):
         model = patch_model(model, pipe["artifacts"]["negative"], pipe["artifacts"].get("krea_source_latents", []),
                             {**pipe["settings"].get("krea_edit", {}), "masks": pipe["artifacts"].get("krea_masks")}, sampling)
+    first_pass = pipe["artifacts"].get("first_pass_latent", latent)
     latent = retry_unloaded("refining", lambda: nodes.common_ksampler(model, (sampling.get("seed", 0) + 1) % 2**64, sampling.get("refine_steps", 4),
                                    sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
                                    pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, latent,
                                    denoise=sampling.get("refine_denoise", 0.25))[0])
-    return evolve(pipe, artifacts={"latent": latent}, invalidate=("images",))
+    return evolve(pipe, artifacts={"latent": latent, "first_pass_latent": first_pass}, invalidate=("images",))
 
 
 class ImageEncode(io.ComfyNode):
@@ -382,7 +384,7 @@ class ImageSample(io.ComfyNode):
                                 {**pipe["settings"].get("krea_edit", {}), "masks": a.get("krea_masks")}, s)
         latent = retry_unloaded("sampling", lambda: nodes.common_ksampler(model, s["seed"], s["steps"], s["cfg"], s["sampler_name"],
                                       s["scheduler"], a["positive"], a["negative"], a["latent"], denoise=s["denoise"])[0])
-        return io.NodeOutput(evolve(pipe, artifacts={"latent": latent}, invalidate=("images",)), latent)
+        return io.NodeOutput(evolve(pipe, artifacts={"latent": latent}, invalidate=("images", "first_pass_latent")), latent)
 
 
 class ImageDecode(io.ComfyNode):
@@ -421,8 +423,34 @@ class ImageSave(io.ComfyNode):
         return io.NodeOutput(pipe, pipe["artifacts"]["images"], ui=saved["ui"])
 
 
+class ImageCompare(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return schema("COMPARE", "Compare", [Pipe.Input("pipe", optional=True)], outputs=[Pipe.Output("pipe")], output=True)
+
+    @classmethod
+    def execute(cls, pipe=None):
+        """Preview the first pass against the refined image; the first pass is decoded here, only when the second stage ran."""
+        pipe = image_pipe(ensure_pipe(pipe))
+        a = pipe["artifacts"]
+        vae = a.get("vae")
+        refined = a.get("images")
+        if refined is None and vae is not None and a.get("latent") is not None:
+            refined = nodes.VAEDecode().decode(vae, a["latent"])[0]
+        if refined is None:
+            return io.NodeOutput(pipe)
+        refined = refined[:1]
+        ui = {"refined": nodes.PreviewImage().save_images(refined, "PromptForgeCompare")["ui"]["images"]}
+        if pipe["settings"].get("sampling", {}).get("second_stage", False) and vae is not None and a.get("first_pass_latent") is not None:
+            first = nodes.VAEDecode().decode(vae, a["first_pass_latent"])[0][:1]
+            if first.shape[1:3] != refined.shape[1:3]:
+                first = comfy.utils.common_upscale(first.movedim(-1, 1), refined.shape[2], refined.shape[1], "bicubic", "disabled").movedim(1, -1)
+            ui["first_pass"] = nodes.PreviewImage().save_images(first, "PromptForgeCompare")["ui"]["images"]
+        return io.NodeOutput(pipe, ui=ui)
+
+
 NODE_CLASS_MAPPINGS = {"PROMPTFORGE_V2_IMAGE_" + key: node for key, node in (
     ("MODEL", ImageModel), ("FORMAT", ImageFormat), ("SAMPLING_SETTINGS", ImageSamplingSettings),
-    ("ENCODE", ImageEncode), ("SAMPLE", ImageSample), ("DECODE", ImageDecode), ("SAVE", ImageSave))}
+    ("ENCODE", ImageEncode), ("SAMPLE", ImageSample), ("DECODE", ImageDecode), ("SAVE", ImageSave), ("COMPARE", ImageCompare))}
 NODE_DISPLAY_NAME_MAPPINGS = {key: "PromptForge V2 · Image · " + key.removeprefix("PROMPTFORGE_V2_IMAGE_").replace("_", " ").title()
                               for key in NODE_CLASS_MAPPINGS}

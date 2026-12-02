@@ -13,6 +13,7 @@
     "ComfyUI-PromptForge"
   ],
   "node_types": [
+    "PROMPTFORGE_V2_IMAGE_COMPARE",
     "PROMPTFORGE_V2_IMAGE_COMPOSITE",
     "PROMPTFORGE_V2_IMAGE_DECODE",
     "PROMPTFORGE_V2_IMAGE_ENCODE",
@@ -61,7 +62,8 @@
     "composite_result": "21",
     "save_image": "22",
     "presets": "23",
-    "run_inspect": "24"
+    "run_inspect": "24",
+    "compare": "26"
   },
   "placeholders": [
     {
@@ -154,6 +156,7 @@
     "Krea 2 turbo baseline: euler/simple, 10 steps, CFG 1, NAG off; verify against the selected checkpoint."
   ],
   "schema_sha256": {
+    "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",
     "PROMPTFORGE_V2_IMAGE_COMPOSITE": "f5db04cf2760a00766425b5f445fee933a5a148a7482a190a5ee7f3972af1b41",
     "PROMPTFORGE_V2_IMAGE_DECODE": "2b89eb46ea957c783386b4a03d8a5f3621a6c8a1c84ffd6f3536c8b551e99202",
     "PROMPTFORGE_V2_IMAGE_ENCODE": "24016358a66701c7256dcd6cce6e3858eb102d123186e9b08480f96a2c773e5a",
