@@ -10,7 +10,7 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py show ID                     nodes, safe settings and wiring
     python tools/workflows.py upgrade ID                  give older PromptForge nodes their new settings
     python tools/workflows.py apply ID plan.json          edit: set, mode, move, size, title, add, connect, disconnect, remove
-    python tools/workflows.py tidy ID                     push overlapping nodes apart and grow groups around them
+    python tools/workflows.py tidy ID                     grow nodes to the height their settings need, push overlapping nodes apart and grow groups around them
     python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
     python tools/workflows.py widen ID [--type T --width N]  make a node type wider and move what lies to its right over
     python tools/workflows.py template ID out.json        a blank template with your layout and technical settings
@@ -329,6 +329,22 @@ def fit_slots(data):
 
 
 FRONTEND = {}
+
+
+def fit_heights(data):
+    """The page grows a node to the height its widgets need when it loads, over whatever lies below it. A node saved shorter
+    than that (widgets were added since) gets the height, and tidy then moves what it now covers."""
+    fit_slots({"nodes": []})
+    needed, grown = FRONTEND["layout"].get("heights", {}), 0
+    for node in data["nodes"]:
+        size, height = node.get("size"), needed.get(node.get("type"))
+        if not height or isinstance(size, dict) or node.get("flags", {}).get("collapsed") or size[1] >= height:
+            continue
+        size[1] = height
+        grown += 1
+    return grown
+
+
 NEGATIVE_TARGETS = ("writer and encoder", "encoder only", "writer only")
 
 
@@ -409,6 +425,8 @@ def upgrade(catalogue, data):
         changes += retire_writer_model(catalogue, data)
     if fit_slots(data):
         changes.append("empty panel slots added so the page reads every value")
+    if fit_heights(data):
+        changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
     return changes
 
 
@@ -754,6 +772,7 @@ def run(args):
             raise Refused("layout needs --like ID.")
         print(f"Placed {copy_layout(data, checked(read(locate(args, args.like))))} of {len(data['nodes'])} nodes.")
     elif args.command == "tidy":
+        print(f"Grew {fit_heights(data)} nodes to the height their settings need.")
         print(f"Moved {tidy(data)} nodes.")
     elif args.command == "slots":
         fixed = fit_slots(data)

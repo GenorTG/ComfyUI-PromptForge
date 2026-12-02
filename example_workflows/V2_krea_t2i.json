@@ -193,7 +193,7 @@
       ],
       "size": [
         318,
-        262
+        296
       ],
       "flags": {},
       "order": 2,
@@ -364,7 +364,7 @@
       ],
       "size": [
         420,
-        514
+        662
       ],
       "flags": {},
       "order": 5,
@@ -468,7 +468,7 @@
       "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
       "pos": [
         2067,
-        646
+        788
       ],
       "size": [
         440,
@@ -632,11 +632,11 @@
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
         2577,
-        394
+        422
       ],
       "size": [
         392,
-        382
+        510
       ],
       "flags": {},
       "order": 8,
@@ -817,7 +817,7 @@
       ],
       "size": [
         372,
-        142
+        174
       ],
       "flags": {},
       "order": 10,
@@ -882,7 +882,7 @@
       "type": "PROMPTFORGE_V2_IMAGE_DECODE",
       "pos": [
         1477,
-        1568
+        1594
       ],
       "size": [
         264,
@@ -1351,9 +1351,9 @@
     {
       "title": "01 Models & LoRAs",
       "bounding": [
-        28,
+        24,
         0,
-        1395,
+        1399,
         1182
       ],
       "color": "#2a4a6b",
@@ -1363,9 +1363,9 @@
     {
       "title": "02 Intent & References",
       "bounding": [
-        1461,
+        1457,
         0,
-        552,
+        560,
         716
       ],
       "color": "#27564f",
@@ -1375,10 +1375,10 @@
     {
       "title": "03 Prompt & Review",
       "bounding": [
-        2051,
+        2047,
         0,
-        472,
-        1188
+        480,
+        1326
       ],
       "color": "#3a5a2a",
       "font_size": 24,
@@ -1387,10 +1387,10 @@
     {
       "title": "04 Format & Sampling",
       "bounding": [
-        2561,
+        2557,
         0,
-        424,
-        800
+        432,
+        952
       ],
       "color": "#6b5527",
       "font_size": 24,
@@ -1399,9 +1399,9 @@
     {
       "title": "06 Encode & Sample",
       "bounding": [
-        28,
+        24,
         1294,
-        1353,
+        1357,
         740
       ],
       "color": "#6b2f2f",
@@ -1411,10 +1411,10 @@
     {
       "title": "07 Refine & Decode",
       "bounding": [
-        1461,
+        1457,
         1294,
-        404,
-        380
+        412,
+        402
       ],
       "color": "#5a2f6b",
       "font_size": 24,
@@ -1423,9 +1423,9 @@
     {
       "title": "09 Inspect & Save",
       "bounding": [
-        2561,
+        2557,
         1294,
-        952,
+        960,
         1048
       ],
       "color": "#2f5a6b",

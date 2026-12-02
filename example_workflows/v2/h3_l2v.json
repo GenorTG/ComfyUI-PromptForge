@@ -11,7 +11,7 @@
       ],
       "size": [
         352,
-        362
+        382
       ],
       "flags": {},
       "order": 0,
@@ -412,7 +412,7 @@
       ],
       "size": [
         425,
-        262
+        282
       ],
       "flags": {},
       "order": 5,
@@ -562,7 +562,7 @@
       ],
       "size": [
         280,
-        162
+        186
       ],
       "flags": {},
       "order": 7,
@@ -728,7 +728,7 @@
       ],
       "size": [
         420,
-        514
+        662
       ],
       "flags": {},
       "order": 10,
@@ -832,7 +832,7 @@
       "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
       "pos": [
         2343,
-        646
+        788
       ],
       "size": [
         440,
@@ -1473,7 +1473,7 @@
       ],
       "size": [
         395,
-        234
+        242
       ],
       "flags": {},
       "order": 20,
@@ -2122,9 +2122,9 @@
     {
       "title": "01 Models & LoRAs",
       "bounding": [
-        28,
+        24,
         0,
-        991,
+        999,
         1400
       ],
       "color": "#2a4a6b",
@@ -2134,9 +2134,9 @@
     {
       "title": "02 Intent & References",
       "bounding": [
-        1057,
+        1053,
         0,
-        1232,
+        1240,
         1040
       ],
       "color": "#27564f",
@@ -2146,10 +2146,10 @@
     {
       "title": "03 Prompt & Review",
       "bounding": [
-        2327,
+        2323,
         0,
-        472,
-        1188
+        480,
+        1326
       ],
       "color": "#3a5a2a",
       "font_size": 24,
@@ -2158,9 +2158,9 @@
     {
       "title": "04 Format & Sampling",
       "bounding": [
-        2837,
+        2833,
         0,
-        462,
+        470,
         1006
       ],
       "color": "#6b5527",
@@ -2170,9 +2170,9 @@
     {
       "title": "06 Encode & Sample",
       "bounding": [
-        28,
+        24,
         1506,
-        431,
+        439,
         651
       ],
       "color": "#6b2f2f",
@@ -2182,9 +2182,9 @@
     {
       "title": "07 Refine & Decode",
       "bounding": [
-        1057,
+        1053,
         1506,
-        1101,
+        1109,
         718
       ],
       "color": "#5a2f6b",
@@ -2194,9 +2194,9 @@
     {
       "title": "08 Optional RIFE",
       "bounding": [
-        2327,
+        2323,
         1506,
-        427,
+        435,
         580
       ],
       "color": "#4a4a4a",
@@ -2206,9 +2206,9 @@
     {
       "title": "09 Inspect & Save",
       "bounding": [
-        2837,
+        2833,
         1506,
-        1371,
+        1379,
         1128
       ],
       "color": "#2f5a6b",
@@ -2218,9 +2218,9 @@
     {
       "title": "05 Performance & Preview",
       "bounding": [
-        3337,
+        3333,
         0,
-        452,
+        460,
         1212
       ],
       "color": "#4a4a6b",
