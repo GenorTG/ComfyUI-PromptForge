@@ -670,6 +670,16 @@ def _h3_repair_sections(text, pipe, mode):
     return "\n\n".join(rebuilt)
 
 
+def _sound_echoes(audio_text, prompt):
+    """The sound section only repeats what the Sound field said: the writer was asked to write it, not to copy it."""
+    match = re.search(r"(?ms)^overall_soundscape:\s*(.*?)(?=^\w+:|\Z)", audio_text)
+    given = " ".join(str(prompt.get("soundscape") or "").lower().split())
+    if not match or len(given) < 8:
+        return False
+    written = " ".join(match.group(1).lower().split())
+    return given in written and len(written) < len(given) * 1.4
+
+
 def _h3_repair_audio(text, pipe, mode):
     """Append the sound sections when the writer spends its budget on the description."""
     sections = _h3_section_names(mode)
@@ -1159,11 +1169,15 @@ class ImagePromptWriter(io.ComfyNode):
                     if prompt.get("source") == "action":
                         text = _grounded_h3(text, user_text)
                     if sound_sections:
-                        sound_user = ("Name the sound for this clip." + (" The sound and music directions in the brief are binding." if directions else "")
+                        sound_user = ("Name the sound for this clip." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
                                       + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text)
-                        audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
-                                               images, video, (attempt_seed + 7919) % (2**32 - 1), 1024 if length_words else 4096, temperature)
-                        audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
+                        for retry in range(2):
+                            audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
+                                                   images, video, (attempt_seed + 7919 + retry) % (2**32 - 1), 1024 if length_words else 4096, temperature)
+                            audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
+                            if "overall_soundscape" in audio_text and not _sound_echoes(audio_text, prompt):
+                                break
+                            sound_user += "\n\nWrite overall_soundscape as your own description of what is heard in this clip: room tone, voices, foley, effects. Use the direction as a guide and never repeat it word for word."
                         if "overall_soundscape" in audio_text:
                             # the dedicated sound call wins over the audio sections the picture call wrote on the side
                             text = re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0].rstrip() + "\n\n" + audio_text.strip()
