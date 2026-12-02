@@ -12,6 +12,7 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py apply ID plan.json          edit: set, mode, move, size, title, add, connect, disconnect, remove
     python tools/workflows.py tidy ID                     push overlapping nodes apart and grow groups around them
     python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
+    python tools/workflows.py widen ID [--type T --width N]  make a node type wider and move what lies to its right over
     python tools/workflows.py template ID out.json        a blank template with your layout and technical settings
     python tools/workflows.py restore ID                  put the last backup back
 
@@ -264,9 +265,99 @@ def show(catalogue, data):
         print(f"  {subgraphs} subgraphs (their insides are not shown or edited)")
 
 
+WRITER_PICKER = {"model": "writer_llm", "quantization": "llm_quantization", "context_size": "llm_context_size",
+                 "local_model_path": "llm_local_path", "mmproj_path": "llm_mmproj_path"}
+
+
+def retire_writer_model(catalogue, data):
+    """The writer model is picked on the Prompt Writer now: move each Writer Model node's choice there and remove the node."""
+    changes, editor = [], Editor(catalogue, data)
+    for node in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_WRITER_MODEL"]:
+        links = [link for link in data.get("links", []) if link[1] == node["id"]]
+        targets = [next(other for other in data["nodes"] if other["id"] == link[3]) for link in links]
+        writers = [target for target in targets if str(target.get("type")).endswith("PROMPT_WRITER")]
+        mapped = catalogue.mapped(node)
+        if mapped is None or not writers or any(target not in writers and not str(target.get("type")).endswith("H3_SEQUENCE") for target in targets):
+            changes.append(f"[{node['id']}] Writer Model: kept, it feeds something other than Prompt Writers")
+            continue
+        saved = copy.deepcopy(data)
+        try:
+            for writer in writers:
+                for name, _, _, value in mapped:
+                    if name in WRITER_PICKER:
+                        # a model list differs from machine to machine, so the value is carried as it is
+                        editor.set(writer["id"], WRITER_PICKER[name], value, replace=True, offered=False)
+            clip = next((entry.get("link") for entry in node.get("inputs", []) if entry.get("name") == "clip"), None)
+            source = next((link for link in data.get("links", []) if link[0] == clip), None) if clip is not None else None
+            for writer in writers:
+                if source is not None:
+                    editor.connect([source[1], source[2]], [writer["id"], "clip"])
+            for link in links:
+                target = next(other for other in data["nodes"] if other["id"] == link[3])
+                editor.disconnect(target["id"], target["inputs"][link[4]]["name"])
+            editor.remove(node["id"])
+        except Refused as error:
+            data.clear()
+            data.update(saved)
+            changes.append(f"[{node['id']}] Writer Model: kept ({error})")
+            continue
+        changes.append(f"[{node['id']}] Writer Model: retired into {len(writers)} Prompt Writer node(s)")
+    return changes
+
+
+def fit_slots(data):
+    """The page saves one value for every widget of a node that it saves at all, the text panels it draws included. A node whose
+    values are one short of that is read with a value dropped, so it gets the empty slot of its panel. A node with one widget the
+    page does not save keeps no spare slot."""
+    if "layout" not in FRONTEND:
+        file = PACK / "tools" / "frontend_widgets.json"
+        FRONTEND["layout"] = json.loads(file.read_text()) if file.is_file() else {"widgets": {}, "one_unsaved": []}
+    layout = FRONTEND["layout"]
+    fixed = 0
+    for node in data["nodes"]:
+        names, values = layout["widgets"].get(node.get("type")), node.get("widgets_values")
+        if not names or not isinstance(values, list):
+            continue
+        if len(values) == len(names) - 1:
+            values.append("")
+            fixed += 1
+        elif node["type"] in layout["one_unsaved"] and len(values) == len(names) + 1 and values[-1] == "":
+            values.pop()
+            fixed += 1
+    return fixed
+
+
+FRONTEND = {}
+NEGATIVE_TARGETS = ("writer and encoder", "encoder only", "writer only")
+
+
+def place_negative_setting(data):
+    """negative_goes_to sits among the Prompt nodes' required widgets, before idea_advanced. Older files hold it after, or not at all."""
+    fit_slots({"nodes": []})
+    names = FRONTEND["layout"]["widgets"]
+    fixed = 0
+    for node in data["nodes"]:
+        layout, values = names.get(node.get("type")), node.get("widgets_values")
+        if not layout or "negative_goes_to" not in layout or not isinstance(values, list):
+            continue
+        at = layout.index("negative_goes_to")
+        if len(values) > at and values[at] in NEGATIVE_TARGETS:
+            continue
+        if len(values) > at + 1 and values[at + 1] in NEGATIVE_TARGETS:
+            values[at], values[at + 1] = values[at + 1], values[at]
+        elif len(values) >= at:
+            values.insert(at, NEGATIVE_TARGETS[0])
+        else:
+            continue
+        fixed += 1
+    return fixed
+
+
 def upgrade(catalogue, data):
     """Appends the defaults of settings added to PromptForge nodes since the workflow was saved."""
     changes = []
+    if place_negative_setting(data):
+        changes.append("negative_goes_to moved into place")
     for node in data["nodes"]:
         kind = node.get("type", "")
         if not kind.startswith("PROMPTFORGE"):
@@ -291,6 +382,10 @@ def upgrade(catalogue, data):
         if isinstance(named, dict):
             named.update({name: catalogue.default(wkind, options) for name, wkind, options in added})
         changes.append(f"[{node['id']}] {kind}: added {', '.join(name for name, _, _ in added)}")
+    if "writer_llm" in {name for name, _, _ in catalogue.widgets("PROMPTFORGE_V2_IMAGE_PROMPT_WRITER")}:
+        changes += retire_writer_model(catalogue, data)
+    if fit_slots(data):
+        changes.append("empty panel slots added so the page reads every value")
     return changes
 
 
@@ -321,13 +416,13 @@ class Editor:
             values.append(self.catalogue.default(*widgets[len(values)][1:]))
         return index, widgets[index]
 
-    def set(self, node, widget, value, replace=False):
+    def set(self, node, widget, value, replace=False, offered=True):
         node = self.node(node)
         index, (name, kind, options) = self.widget(node, widget)
         old = node["widgets_values"][index]
         if kind == "STRING" and old not in ("", options.get("default")) and not replace:
             raise Refused(f"Node {node['id']} {name} holds text of yours. Add \"replace\": true to overwrite it.")
-        if kind == "COMBO" and options.get("options") and value not in options["options"]:
+        if offered and kind == "COMBO" and options.get("options") and value not in options["options"]:
             raise Refused(f"Node {node['id']} {name} does not offer that value.")
         number = isinstance(value, (int, float)) and not isinstance(value, bool)
         if kind in ("INT", "FLOAT") and not number or kind == "BOOLEAN" and not isinstance(value, bool) or kind == "STRING" and not isinstance(value, str):
@@ -478,6 +573,31 @@ def tidy(data):
     return moved
 
 
+def widen(data, kind, width):
+    """Makes every node of a type at least `width` wide; whatever lies to its right, groups included, moves over by the same amount."""
+    done = 0
+    for node in [node for node in data["nodes"] if node.get("type") == kind]:
+        size = node["size"]
+        wide = size[0] if not isinstance(size, dict) else size["0"]
+        if wide >= width:
+            continue
+        pos = node["pos"] if not isinstance(node["pos"], dict) else list(node["pos"].values())
+        old_right, delta = pos[0] + wide, width - wide
+        node["size"] = [width, size[1]] if not isinstance(size, dict) else {"0": width, "1": size["1"]}
+        for other in data["nodes"]:
+            where = other["pos"]
+            if other is not node and not isinstance(where, dict) and where[0] >= old_right - 10:
+                other["pos"] = [where[0] + delta, where[1]]
+        for group in data.get("groups", []):
+            left, top, span, height = group["bounding"]
+            if left >= old_right - 10:
+                group["bounding"] = [left + delta, top, span, height]
+            elif left <= pos[0] and left + span >= old_right - 10:
+                group["bounding"] = [left, top, span + delta, height]
+        done += 1
+    return done
+
+
 def keyed(data):
     """Nodes by what they are for: the PromptForge role when saved, else the type and its place among that type."""
     seen, result = Counter(), {}
@@ -612,6 +732,16 @@ def run(args):
         print(f"Placed {copy_layout(data, checked(read(locate(args, args.like))))} of {len(data['nodes'])} nodes.")
     elif args.command == "tidy":
         print(f"Moved {tidy(data)} nodes.")
+    elif args.command == "slots":
+        fixed = fit_slots(data)
+        print(f"Fixed {fixed} nodes.")
+        if not fixed:
+            return
+    elif args.command == "widen":
+        changed = widen(data, args.type, args.width)
+        print(f"Widened {changed} nodes.")
+        if not changed:
+            return
     else:
         catalogue = load_catalogue(args)
         if args.command == "show":
@@ -628,7 +758,7 @@ def run(args):
         if args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
-            if not any(": added " in change for change in changes):
+            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "panel slots", "moved into place")):
                 return
         else:
             if not args.out:
@@ -641,10 +771,12 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore"])
+    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore", "widen", "slots"])
     parser.add_argument("ref", nargs="?")
     parser.add_argument("out", nargs="?", help="plan file for apply, output file for template")
     parser.add_argument("--like")
+    parser.add_argument("--type", default="PROMPTFORGE_V2_LORA_STACK", help="widen: the node type")
+    parser.add_argument("--width", type=int, default=959, help="widen: the width every node of that type gets at least")
     parser.add_argument("--dir", type=Path, default=PACK.parents[1] / "user" / "default" / "workflows")
     parser.add_argument("--server", default=os.environ.get("COMFYUI_URL", "http://127.0.0.1:8188"))
     parser.add_argument("--object-info")

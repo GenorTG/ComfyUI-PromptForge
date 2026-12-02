@@ -37,9 +37,15 @@ function render(node, raw) {
   if (data.family) top.append(badge(String(data.family), "#3f789e"));
   if (data.prompt?.source) top.append(badge(`source: ${data.prompt.source}`, "#54502a"));
   if (data.writer?.status) top.append(badge(`writer: ${data.writer.status}`, data.writer.status === "valid" ? "#2c5237" : "#6b3030"));
+  if (data.writer?.model) top.append(badge(`writer model: ${data.writer.model}`, "#4a3f7a"));
   const issues = data.validation || [];
   top.append(badge(issues.length ? `${issues.length} issue(s)` : "clean", issues.length ? "#7a2735" : "#245a52"));
-  for (const [name, count] of Object.entries(data.token_counts || {})) top.append(badge(`${name}: ${count}`, "#444"));
+  // counted with the generation model's own text encoder, not the writer's tokenizer
+  for (const [name, count] of Object.entries(data.token_counts || {})) {
+    const tag = badge(`${data.family === "minimax_h3" ? "video" : "image"} encoder ${name}: ${count} tokens`, "#444");
+    tag.title = "Tokens of this prompt in the text encoder of the image or video model (it can add tokens for pictures). The writer model is the purple tag.";
+    top.append(tag);
+  }
   view.append(top);
 
   if (issues.length) view.append(block("validation", issues.join("\n"), true));

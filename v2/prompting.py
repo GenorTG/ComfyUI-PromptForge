@@ -301,12 +301,35 @@ def _action_text(action, subjects, notes, camera):
     return "\n".join(lines)
 
 
+def _writer_choice(model, quantization, context_size, local_path, mmproj_path):
+    """The writer model picked on a Prompt Writer node; empty means the default, found when the model is needed."""
+    return {"model": model or "", "quantization": quantization or "auto", "context_size": int(context_size or 0),
+            "local_model_path": local_path or "", "mmproj_path": mmproj_path or ""}
+
+
+def _model_label(config):
+    """What to call the writer model in a report: the picked entry without its status tags, or the connected encoder."""
+    name = config.get("local_model_path") or config.get("gguf_model" if config.get("source") == "GGUF" else "safetensors_model") or ""
+    name = re.sub(r"^(?:\[[^\]]*\]\s*)+", "", str(name)).strip()
+    return name or ("the connected text encoder" if config.get("clip") is not None else "unknown")
+
+
+def writer_from_pipe(pipe, clip=None):
+    """The writer model of the Prompt Writer node upstream, for a node that writes later (Sequence), or None."""
+    choice = pipe["settings"].get("writer_llm")
+    if not choice:
+        return None
+    config, _ = _services().PROMPTFORGE_Model().build(choice["model"] or _services()._DEFAULT_MODEL, choice["quantization"], choice["context_size"], choice["local_model_path"], choice["mmproj_path"],
+                                                      clip=clip if clip is not None else pipe["artifacts"].get("writer_clip"))
+    return config
+
+
 class WriterModel(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         service = _services()
         return nodes_schema(
-            "WRITER_MODEL", "", "Writer Model",
+            "WRITER_MODEL", "", "Writer Model (now in the Prompt Writer)", is_deprecated=True,
             inputs=[io.Combo.Input("model", options=service.MODEL_OPTIONS, default=service._DEFAULT_MODEL),
                     io.Combo.Input("quantization", options=service.QUANT_OPTIONS, default="auto"),
                     io.Int.Input("context_size", default=0, min=0, max=262144),
@@ -342,11 +365,12 @@ class ImagePrompt(io.ComfyNode):
                     io.String.Input("music", default="N/A", tooltip="Minimax generation only, raw mode: non_diegetic_music. N/A when there is no score."),
                     # last, so workflows saved before it existed keep their value positions; "" is the old empty slot
                     io.Combo.Input("generation", options=["image", "minimax", ""], default=cls.GENERATION),
-                    io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu."),
-                    io.Combo.Input("negative_goes_to", options=NEGATIVE_TARGETS, default=NEGATIVE_TARGETS[0], optional=True,
+                    # a required widget on purpose: the page loads an optional one in the wrong slot
+                    io.Combo.Input("negative_goes_to", options=NEGATIVE_TARGETS, default=NEGATIVE_TARGETS[0],
                                    tooltip="Where the negative goes. Encoder only: it is encoded exactly as written into the negative embedding, which a sampler with cfg above 1 uses, "
                                            "and the writer never sees it. Writer only: the writer keeps it out of the scene and nothing is encoded. Both: the writer gets it and so does the encoder. "
-                                           "At cfg 1 the encoded negative has no effect unless NAG is on.")],
+                                           "At cfg 1 the encoded negative has no effect unless NAG is on."),
+                    io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
 
     @classmethod
@@ -998,8 +1022,20 @@ class ImagePromptWriter(io.ComfyNode):
                                  tooltip="With thinking on: the most the writer may think, on top of the room for its answer. A GGUF or model-folder writer is made to answer when it is spent."),
                     io.Boolean.Input("agentic", default=False, optional=True,
                                      tooltip="Beta. The prompt is written as usual, then checked against your request: only sentences that contradict it, miss something or add something uninvited are rewritten. Adds a few seconds. Needs a GGUF writer model."),
-                    io.Int.Input("revisions", default=1, min=0, max=3, optional=True, tooltip="With agentic on: the most check-and-fix rounds. A round that finds nothing ends them. 0 keeps the draft.")],
+                    io.Int.Input("revisions", default=1, min=0, max=3, optional=True, tooltip="With agentic on: the most check-and-fix rounds. A round that finds nothing ends them. 0 keeps the draft."),
+                    io.Combo.Input("writer_llm", options=_services().MODEL_OPTIONS, default=_services()._DEFAULT_MODEL, optional=True, display_name="writer model",
+                                   tooltip="The language model that writes idea and action prompts. Local models are listed first; one that is not on disk is downloaded the first time it is used. Raw prompts never load it."),
+                    io.Combo.Input("llm_quantization", options=_services().QUANT_OPTIONS, default="auto", optional=True, display_name="writer quantization"),
+                    io.Int.Input("llm_context_size", default=0, min=0, max=262144, optional=True, display_name="writer context size", tooltip="0 picks the largest that fits."),
+                    io.String.Input("llm_local_path", default="", optional=True, display_name="writer model path", tooltip="A model file or folder outside the list."),
+                    io.String.Input("llm_mmproj_path", default="", optional=True, display_name="writer vision file", tooltip="The mmproj file for a vision GGUF outside the list."),
+                    io.Clip.Input("clip", optional=True, tooltip="Write with this connected text encoder instead of the picked model.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
+
+    @classmethod
+    def validate_inputs(cls, **kwargs):
+        # workflows saved before the picker existed can hold an empty value in its place
+        return True
 
     @classmethod
     def check_lazy_status(cls, pipe, writer_model=None, **kwargs):
@@ -1007,8 +1043,12 @@ class ImagePromptWriter(io.ComfyNode):
 
     @classmethod
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.55, top_p=.9, top_k=40, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks="strict", thinking="off",
-                style_prefix="", text=None, length_words=0, thinking_tokens=2048, agentic=False, revisions=1):
+                style_prefix="", text=None, length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
+                writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
+        choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path)
+        # kept for nodes further on that write too (Sequence); the model itself loads only when an idea or action is written
+        pipe = evolve(pipe, section="writer_llm", settings=choice, artifacts={"writer_clip": clip} if clip is not None else None)
         if text and not _prompt(pipe).get("text"):
             pipe = _store_prompt(pipe, "raw", text, "")
         prompt = _prompt(pipe)
@@ -1021,7 +1061,7 @@ class ImagePromptWriter(io.ComfyNode):
         if prompt.get("source") not in ("idea", "action"):
             raise ValueError("Connect a Prompt node and select raw, idea or action before writing.")
         if writer_model is None:
-            raise ValueError("Connect Writer Model to write an idea or action, or select raw.")
+            writer_model = writer_from_pipe(pipe)
         if cls.H3 and pipe["family"] != "minimax_h3":
             raise ValueError("H3 Prompt Writer requires a minimax_h3 pipe.")
         if agentic and writer_model.get("source") != "GGUF":
@@ -1171,7 +1211,7 @@ class ImagePromptWriter(io.ComfyNode):
                             records[-1].update(draft=records[-1]["text"], text=text, validation=issues)
                             if records[-1].get("dropped_facts"):
                                 records[-1]["dropped_facts"] = _dropped_facts(prompt.get("facts") or prompt.get("text", ""), text)
-                    writer = {"status": "valid", "validation": issues, "attempts": records, "max_tokens": reply_tokens, "length_words": length_words,
+                    writer = {"status": "valid", "model": _model_label(writer_model), "validation": issues, "attempts": records, "max_tokens": reply_tokens, "length_words": length_words,
                               "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
                     _WRITTEN[request_key] = {"text": text, "writer": writer}
                     while len(_WRITTEN) > KEPT_PROMPTS:

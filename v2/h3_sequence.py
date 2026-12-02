@@ -6,7 +6,7 @@ import re
 import uuid
 
 from . import h3_runs
-from .prompting import H3PromptWriter, _h3_sections
+from .prompting import H3PromptWriter, _h3_sections, writer_from_pipe
 
 import torch
 
@@ -300,6 +300,10 @@ class H3Sequence(io.ComfyNode):
         continuity = pipe["settings"].get("continuity", {})
         fmt = pipe["settings"]["format"]
         node_id = cls.hidden.unique_id if cls.hidden else None
+        if writer_model is None and any(part.get("source", "raw") != "raw" for part in plan):
+            writer_model = writer_from_pipe(pipe)
+            if writer_model is None:
+                raise ValueError("Writing ideas or actions needs a writer model: put a Prompt Writer node before Parts and pick the model there.")
         if review and (node_id is None or PromptServer.instance.client_id is None):
             print("[PromptForge] review needs the ComfyUI page; running through.", flush=True)
             review = False

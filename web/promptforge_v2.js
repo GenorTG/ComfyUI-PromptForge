@@ -485,7 +485,7 @@ function livePreviewUI(node) {
 }
 
 const SIZES = {
-  PROMPTFORGE_V2_LORA_STACK: [560, 620],
+  PROMPTFORGE_V2_LORA_STACK: [959, 636],
   PROMPTFORGE_V2_SINGLE_LORA: [400, 260],
   PROMPTFORGE_V2_PRESETS: [420, 380],
   PROMPTFORGE_V2_PROMPT_LIBRARY: [400, 320],
@@ -532,6 +532,14 @@ app.registerExtension({
         output.append(text);
         node.promptforgeV2Output = text;
       }
+    };
+    // the page saves one value per widget, the panels it draws included; a node saved one value short (a widget was added since) would
+    // otherwise be read with one of its values dropped
+    const configureValues = nodeType.prototype.configure;
+    nodeType.prototype.configure = function (info) {
+      const saved = (this.widgets || []).filter((item) => item.serialize !== false).length;
+      if (Array.isArray(info?.widgets_values) && info.widgets_values.length === saved - 1) info = { ...info, widgets_values: [...info.widgets_values, ""] };
+      return configureValues.call(this, info);
     };
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
