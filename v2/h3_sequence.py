@@ -1,13 +1,22 @@
 """Inspected multipart plans; execution delegates to the explicit H3 stages."""
 import json
 import math
+import random
+import re
+import uuid
 
-from .prompting import H3PromptWriter
+from . import h3_runs
+from .prompting import H3PromptWriter, _h3_sections
+
+import torch
 
 import comfy.model_management
+import comfy.nested_tensor
 from comfy_api.latest import io
+from server import PromptServer
 from comfy_extras import nodes_minimax_h3 as core
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
+from .. import video_save
 
 Pipe = io.Custom(PIPE)
 Writer = io.Custom("PROMPTFORGE_V2_WRITER_MODEL")
@@ -22,11 +31,13 @@ class H3Parts(io.ComfyNode):
     def define_schema(cls):
         return schema("PARTS", "Parts", [Pipe.Input("pipe", optional=True),
             io.String.Input("parts_json", default='[{"text":"", "seconds":5}]', multiline=True),
-            io.Combo.Input("seed_policy", options=["increment", "fixed", "explicit"], default="increment")],
+            io.Combo.Input("seed_policy", options=["increment", "fixed", "explicit"], default="increment"),
+            io.String.Input("story", default="", multiline=True, optional=True,
+                            tooltip="What holds for every part: who is who, the look, the place. Raw parts start with it; the writer is told it for every part.")],
             [Pipe.Output("pipe"), io.String.Output("plan")])
 
     @classmethod
-    def execute(cls, pipe=None, parts_json='[{"text":"", "seconds":5}]', seed_policy="increment"):
+    def execute(cls, pipe=None, parts_json='[{"text":"", "seconds":5}]', seed_policy="increment", story=""):
         pipe = ensure_pipe(pipe, family="minimax_h3")
         from .h3 import checked
         checked(pipe)
@@ -55,7 +66,7 @@ class H3Parts(io.ComfyNode):
             if seed_policy == "explicit" and "seed" not in item:
                 raise ValueError(f"Part {index + 1} needs an explicit seed.")
             plan.append(item)
-        result = evolve(pipe, section="parts", settings={"plan": plan, "seed_policy": seed_policy},
+        result = evolve(pipe, section="parts", settings={"plan": plan, "seed_policy": seed_policy, "story": story.strip()},
                         invalidate=("sequence_parts", "sequence_next", "sequence_report"))
         return io.NodeOutput(result, json.dumps(plan, ensure_ascii=False, indent=2))
 
@@ -68,36 +79,216 @@ class H3Continuity(io.ComfyNode):
             io.Int.Input("carried_frames", default=22, min=1, max=3600),
             io.Combo.Input("transition", options=["cut", "crossfade"], default="crossfade"),
             io.Int.Input("overlap_frames", default=0, min=0, max=3600),
-            io.Boolean.Input("match_levels", default=True, tooltip="Match each part's brightness, colour and contrast to the end of the previous part.")])
+            io.Boolean.Input("match_levels", default=True, tooltip="Match each part's brightness, colour and contrast to the end of the previous part."),
+            io.Boolean.Input("anchor_color", default=False, optional=True,
+                             tooltip="Against drift over many parts: each later part moves half way back to the first part's average colour, at most 6 levels of 255.")])
 
     @classmethod
-    def execute(cls, pipe=None, mode="continue", carried_frames=22, transition="crossfade", overlap_frames=0, match_levels=True):
+    def execute(cls, pipe=None, mode="continue", carried_frames=22, transition="crossfade", overlap_frames=0, match_levels=True, anchor_color=False):
         pipe = ensure_pipe(pipe, family="minimax_h3")
         from .h3 import checked
         checked(pipe)
         return io.NodeOutput(evolve(pipe, section="continuity", settings={"mode": mode,
-            "carried_frames": carried_frames, "transition": transition, "overlap_frames": overlap_frames, "match_levels": match_levels}))
+            "carried_frames": carried_frames, "transition": transition, "overlap_frames": overlap_frames, "match_levels": match_levels,
+            "anchor_color": anchor_color}))
+
+
+def story_note(prompt):
+    """(what happens, last shot) of a finished H3 prompt."""
+    body = re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", prompt)[0]
+    summary = re.search(r"(?ms)^summary:\s*(.*?)(?=^[a-z_]+:|\Z)", body)
+    shots = re.findall(r"(?s)\[Shot \d+\].*?(?=\[Shot \d+\]|\Z)", body)
+    return (summary.group(1) if summary else body).strip()[:400], (shots[-1] if shots else body).strip()[-700:]
+
+
+def writer_brief(pipe, index, clips, overlap):
+    """What the writer is told about the whole video before it writes one part."""
+    parts = pipe["settings"]["parts"]
+    total = len(parts["plan"])
+    lines = [f"This is part {index + 1} of {total} of one long video that is generated one part at a time. Write only what this part's request above shows."]
+    if parts.get("story"):
+        lines.append("Holds for every part: " + parts["story"])
+    descriptions = [str(item.get("description", "")) for item in pipe["settings"].get("media", {}).values() if isinstance(item, dict) and item.get("description")]
+    descriptions += [item["description"] for item in pipe["settings"].get("references", {}).get("descriptions", []) if item.get("description")]
+    if descriptions:
+        lines.append("Reference descriptions:\n" + "\n".join(descriptions))
+    if clips:
+        earlier = list(enumerate(clips, 1))[-4:]
+        lines.append("Already made, never show these events again:\n" + "\n".join(
+            f"- Part {number}: {story_note(clip['artifacts']['text'])[0]}" for number, clip in earlier))
+        lines.append("The video so far ended with: " + story_note(clips[-1]["artifacts"]["text"])[1])
+    if overlap > 1:
+        lines.append(f"The first {overlap / 24:.2f} seconds of this clip are already filmed and show that ending. Open on exactly that moment, same place, "
+                     f"subjects, clothes, light and camera, and put the new action after {overlap / 24:.2f} seconds. "
+                     "Describe it as one continuous scene: never mention parts, replays or earlier footage.")
+    lines.append("This is the final part: bring the video to a close." if index + 1 == total else
+                 "More parts follow: end with the action still under way.")
+    return "\n".join(lines)
+
+
+def anchor_color(images, anchor, overlap):
+    """Moves a part half way back to the first part's average colour, at most 6 levels, easing in after the replayed frames."""
+    shift = ((anchor - images[::4].float().mean((0, 1, 2))) * 0.5).clamp(-6 / 255, 6 / 255)
+    weight = ((torch.arange(images.shape[0], device=images.device) - overlap) / 72).clamp(0, 1)
+    for start in range(0, images.shape[0], 16):
+        part = images[start:start + 16]
+        part.add_((weight[start:start + 16, None, None, None] * shift).to(part.dtype)).clamp_(0, 1)
+    return images
+
+
+def part_pipe(pipe, index, previous):
+    """(pipe, frames replayed from the previous part) set up to render one part: its length, references and continuity."""
+    from . import h3
+    plan = pipe["settings"]["parts"]["plan"]
+    continuity = pipe["settings"].get("continuity", {})
+    how = continuity.get("mode", "continue")
+    base = pipe["settings"].get("references", {}).get("mode", "t2v")
+    refs = dict(pipe["settings"].get("references", {}))
+    artifacts = {"text": plan[index]["text"]}
+    linked = how != "independent" and len(plan) > 1
+    # a last frame ends the video, not its first part
+    if linked and base in ("l2v", "fl2v"):
+        if index == 0:
+            refs["mode"] = "i2v" if base == "fl2v" else "t2v"
+        if index == len(plan) - 1:
+            artifacts["end_frame"] = require(pipe, "last_frame")
+    if previous is not None and how != "independent":
+        if base == "ref2v":
+            # the references keep applying; the previous ending is anchored on top of them
+            images = require(previous, "images")
+            if how == "last_frame":
+                artifacts["carried_video"] = images[-1:].clone()
+            else:
+                artifacts.update(carried_video=images, carried_audio=require(previous, "audio"))
+        elif how == "last_frame":
+            refs["mode"] = "i2v"
+            artifacts["first_frame"] = require(previous, "images")[-1:].clone()
+        else:
+            refs["mode"] = "continue"
+            artifacts.update(reference_video=require(previous, "images"), reference_audio=require(previous, "audio"),
+                             reference_video_fps=24, continue_fps=24)
+    source = artifacts.get("carried_video")
+    if source is None and refs.get("mode") == "continue":
+        source = artifacts.get("reference_video")
+        if source is None:
+            source = h3.video_at_24(require(pipe, "reference_video"), pipe["artifacts"].get("reference_video_fps", pipe["artifacts"].get("continue_fps", 24)))
+    overlap = h3.carried_count(pipe, source.shape[0]) if source is not None and source.shape[0] > 1 else 0
+    # the replayed frames come on top, so a part delivers the seconds it asks for
+    frames = core.align_frame_count(max(5, math.ceil(plan[index]["seconds"] * 24)) + overlap)
+    working = evolve(pipe, section="format", settings=dict(pipe["settings"]["format"], frames=frames, seconds=frames / 24),
+                     artifacts=artifacts, invalidate=h3.DIRTY)
+    return evolve(working, section="references", settings=refs), overlap
+
+
+def written(working, part, brief, writer_model, seed):
+    """The part's pipe with its prompt: raw text in the H3 sections, or the writer's."""
+    prompt = dict(working["settings"].get("prompt", {}))
+    if part["text"] != prompt.get("text"):
+        # an Idea Advanced prompt's spoken lines belong to its own text, not to every part
+        for name in ("origin", "speech"):
+            prompt.pop(name, None)
+    prompt.update(text=part["text"], source=part.get("source", "raw"))
+    if prompt["source"] == "raw":
+        working = evolve(working, section="prompt", settings=prompt, invalidate=("writer",))
+        text = part["text"]
+        # a finished prompt, section headings included, is used as written
+        if not re.search(r"(?m)^overall_soundscape:", text):
+            story = working["settings"]["parts"].get("story", "")
+            if story:
+                text = (text if "[Shot 1]" in text else "[Shot 1] " + text).replace("[Shot 1]", f"[Shot 1] {story}\n", 1)
+            text = _h3_sections(working, text, prompt.get("soundscape", ""), prompt.get("music", "N/A"))
+        return evolve(working, artifacts={"text": text, "writer": {"status": "raw", "attempts": [], "validation": []}})
+    writer_pipe = working
+    if working["settings"]["references"].get("mode") == "continue":
+        # Writer vision uses the last frame; the full AV tail remains on the generation pipe.
+        writer_pipe = evolve(writer_pipe, section="references",
+            settings=dict(working["settings"]["references"], mode="i2v"),
+            artifacts={"first_frame": require(working, "reference_video")[-1:].clone(), "reference_images": []},
+            invalidate=("last_frame", "reference_video", "reference_audio"))
+    writer_pipe = evolve(writer_pipe, section="prompt", settings=dict(prompt, facts=part["text"], text=part["text"] + "\n\n" + brief),
+                         invalidate=("writer",))
+    writer_pipe = H3PromptWriter.execute(writer_pipe, writer_model=writer_model, seed=seed % 2**32).args[0]
+    comfy.model_management.unload_all_models()
+    comfy.model_management.soft_empty_cache()
+    return evolve(working, section="prompt", settings=prompt, artifacts={"text": require(writer_pipe, "text"),
+                  "writer": writer_pipe["artifacts"]["writer"]})
+
+
+def render(pipe, working, seed, keep_first_pass):
+    """Encodes and samples one part: its latents by name."""
+    from . import h3
+    sampling = pipe["settings"]["sampling"]
+    working = h3.retry_unloaded("encoding", lambda: h3.encode(working))
+    # the text encoder is the biggest resident model; drop it before sampling/decode
+    working = evolve(working, invalidate=("clip",))
+    comfy.model_management.unload_all_models()
+    comfy.model_management.soft_empty_cache(force=True)
+    working = h3.sample(working, **dict(sampling["first"], seed=seed))
+    tensors = {}
+    if pipe["settings"].get("upscale", {}).get("enabled", False):
+        if keep_first_pass:
+            tensors["first_video"], tensors["first_audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
+        working = h3.H3LatentUpscale.execute(working).args[0]
+        working = h3.sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
+    tensors["video"], tensors["audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
+    return working, tensors
+
+
+def restore(working, record, tensors, name="video"):
+    """The part's pipe holding one of a take's latents, ready to decode."""
+    prefix = "first_" if name == "first_video" else ""
+    latent = {"samples": comfy.nested_tensor.NestedTensor((tensors[prefix + "video"], tensors[prefix + "audio"]))}
+    artifacts = {"latent": latent, "text": record["text"], "writer": record["writer"]}
+    if not prefix and "first_audio" in tensors:
+        artifacts["first_pass_audio"] = tensors["first_audio"]
+    return evolve(working, section="format", settings=dict(working["settings"]["format"], width=record["width"], height=record["height"]),
+                  artifacts=artifacts)
+
+
+def preview_file(previous, current, overlap, continuity):
+    """A temporary video of the join and the new part, for the review panel."""
+    from . import h3
+    if previous is not None:
+        count = min(previous["artifacts"]["images"].shape[0], max(48, overlap + 24))
+        audio = previous["artifacts"]["audio"]
+        tail = evolve(previous, artifacts={"images": previous["artifacts"]["images"][-count:],
+                      "audio": dict(audio, waveform=audio["waveform"][..., -round(count / 24 * audio["sample_rate"]):])})
+        current = h3.join(tail, current, overlap, continuity.get("transition", "crossfade"), continuity.get("match_levels", True))
+    saved = video_save.PROMPTFORGE_SaveVideo().save(current["artifacts"]["images"], 24, "PromptForge_review", "h264 (cpu x264)", "fast",
+        "quality", 20, 40, "8", False, False, False, audio=current["artifacts"]["audio"], audio_bitrate_kbps=192)
+    return saved["ui"]["images"][0]
 
 
 class H3Sequence(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("SEQUENCE", "Sequence", [Pipe.Input("pipe", optional=True),
-            io.Int.Input("max_parts", default=0, min=0, max=10000, tooltip="0 runs all remaining parts; a limit produces a resumable pipe."),
+        return nodes_schema("H3", "SEQUENCE", "Sequence", [Pipe.Input("pipe", optional=True),
+            io.Int.Input("max_parts", default=0, min=0, max=10000, tooltip="0 runs all remaining parts; a limit renders that many new parts and stops, and the next run goes on."),
             io.Boolean.Input("save_first_pass", default=True, tooltip="Keep each part's decoded first pass, joined like the result, for First Pass Preview. Only kept when a second pass runs."),
-            Pipe.Input("resume", optional=True), Writer.Input("writer_model", optional=True, lazy=True)], [Pipe.Output("pipe"), io.Image.Output("images"),
-            io.Audio.Output("audio"), io.String.Output("report")])
+            Pipe.Input("resume", optional=True), Writer.Input("writer_model", optional=True, lazy=True),
+            io.String.Input("run_name", default="", optional=True,
+                            tooltip="Name it to save every part under output/promptforge_runs. Queue again after a stop, crash or edit: unchanged parts are loaded, "
+                                    "the first changed part and those after it render. A new name starts over. A new Sampling Settings seed alone does not redo saved parts."),
+            io.Boolean.Input("review", default=False, optional=True, label_on="ask after each part", label_off="run through",
+                             tooltip="Wait after each part: approve it, change its prompt or seed and render it again, have it rewritten, or stop there. Needs the ComfyUI page.")],
+            [Pipe.Output("pipe"), io.Image.Output("images"), io.Audio.Output("audio"), io.String.Output("report")],
+            hidden=[io.Hidden.unique_id])
+
+    @classmethod
+    def fingerprint_inputs(cls, run_name="", **kwargs):
+        return h3_runs.unfinished.get((run_name or "").strip(), "")
 
     @classmethod
     def check_lazy_status(cls, pipe, writer_model=None, resume=None, **kwargs):
         start = len(resume["artifacts"].get("sequence_parts", [])) if resume is not None else 0
         parts = pipe["settings"]["parts"]["plan"][start:]
-        if kwargs.get("max_parts", 0):
+        # with a run_name the limit counts new parts only, so any later part may be the one written
+        if kwargs.get("max_parts", 0) and not (kwargs.get("run_name") or "").strip():
             parts = parts[:kwargs["max_parts"]]
         return ["writer_model"] if writer_model is None and any(p.get("source", "raw") != "raw" for p in parts) else []
 
     @classmethod
-    def execute(cls, pipe=None, max_parts=0, save_first_pass=True, resume=None, writer_model=None):
+    def execute(cls, pipe=None, max_parts=0, save_first_pass=True, resume=None, writer_model=None, run_name="", review=False):
         pipe = ensure_pipe(pipe, family="minimax_h3")
         if not pipe["settings"].get("parts"):
             raise ValueError("Connect Parts before Sequence.")
@@ -108,6 +299,10 @@ class H3Sequence(io.ComfyNode):
         sampling = pipe["settings"]["sampling"]
         continuity = pipe["settings"].get("continuity", {})
         fmt = pipe["settings"]["format"]
+        node_id = cls.hidden.unique_id if cls.hidden else None
+        if review and (node_id is None or PromptServer.instance.client_id is None):
+            print("[PromptForge] review needs the ComfyUI page; running through.", flush=True)
+            review = False
         if resume is not None:
             h3.checked(resume)
             if resume["artifacts"].get("sequence_format") != fmt:
@@ -118,85 +313,120 @@ class H3Sequence(io.ComfyNode):
         assembled = resume if clips else None
         first_pass = resume["artifacts"].get("sequence_first_pass") if clips else None
         report = list(resume["artifacts"].get("sequence_report", [])) if clips else []
-        start = len(clips)
-        end = min(len(plan), start + max_parts) if max_parts else len(plan)
-        for index in range(start, end):
+        second_pass = pipe["settings"].get("upscale", {}).get("enabled", False)
+        keep_first = second_pass and save_first_pass
+        runs = h3_runs.folder(run_name)
+        rendered = 0
+
+        def status(message):
+            print(f"[PromptForge] {message}", flush=True)
+            if node_id is not None:
+                PromptServer.instance.send_progress_text(message, node_id)
+
+        for index in range(len(clips), len(plan)):
             comfy.model_management.throw_exception_if_processing_interrupted()
             part = plan[index]
-            frames = core.align_frame_count(max(5, math.ceil(part["seconds"] * 24)))
-            working = evolve(pipe, section="format", settings=dict(fmt, frames=frames, seconds=frames / 24),
-                             artifacts={"text": part["text"]}, invalidate=h3.DIRTY)
             previous = clips[-1] if clips else None
-            if previous is not None and continuity.get("mode", "continue") != "independent":
-                refs = dict(working["settings"].get("references", {}))
-                if continuity.get("mode", "continue") == "last_frame":
-                    refs["mode"] = "i2v"
-                    artifacts = {"first_frame": require(previous, "images")[-1:].clone()}
-                else:
-                    refs["mode"] = "continue"
-                    artifacts = {"reference_video": require(previous, "images"), "reference_audio": require(previous, "audio"), "reference_video_fps": 24, "continue_fps": 24}
-                working = evolve(working, section="references", settings=refs, artifacts=artifacts)
+            working, overlap = part_pipe(pipe, index, previous)
             seed = part.get("seed", (sampling["first"]["seed"] + (index if policy == "increment" else 0)) % 2**64)
-            prompt = dict(pipe["settings"].get("prompt", {}), text=part["text"], source=part.get("source", "raw"))
-            working = evolve(working, section="prompt", settings=prompt, invalidate=("writer",))
-            if prompt["source"] == "raw":
-                from .prompting import _h3_sections
-                working = evolve(working, artifacts={"text": _h3_sections(
-                    working, part["text"], prompt.get("soundscape", ""), prompt.get("music", "N/A")),
-                    "writer": {"status": "raw", "attempts": [], "validation": []}})
-            else:
-                # Writer vision uses the last frame; the full AV tail remains on the generation pipe.
-                writer_pipe = working
-                if working["settings"].get("references", {}).get("mode") == "continue":
-                    source = require(working, "reference_video")
-                    writer_pipe = evolve(working, section="references",
-                        settings=dict(working["settings"]["references"], mode="i2v"),
-                        artifacts={"first_frame": source[-1:].clone(), "reference_images": []},
-                        invalidate=("last_frame", "reference_video", "reference_audio"))
-                descriptions = [str(item.get("description", "")) for item in working["settings"].get("media", {}).values() if isinstance(item, dict) and item.get("description")]
-                descriptions += [item["description"] for item in working["settings"].get("references", {}).get("descriptions", []) if item.get("description")]
-                context = "\nReference descriptions:\n" + "\n".join(descriptions) if descriptions else ""
-                if previous is not None:
-                    context += "\nPrevious part, for story continuity:\n" + require(previous, "text")
-                writer_pipe = evolve(writer_pipe, section="prompt", settings=dict(prompt, text=prompt["text"] + context))
-                writer_pipe = H3PromptWriter.execute(writer_pipe, writer_model=writer_model, seed=seed % 2**32).args[0]
-                working = evolve(working, artifacts={"text": require(writer_pipe, "text"),
-                    "writer": writer_pipe["artifacts"]["writer"]})
+            linked = previous is not None and continuity.get("mode", "continue") != "independent"
+            key = None
+            if runs:
+                key = h3_runs.fingerprint(pipe, part, previous["artifacts"].get("take") if linked else None,
+                                          working["artifacts"].get("end_frame") is not None)
+            saved = h3_runs.load(runs, index, key) if runs else None
+            if saved is None and max_parts and rendered >= max_parts:
+                break
+            edited, writer_seed, stop = None, seed, False
+            while True:
+                if saved is None:
+                    status(f"Part {index + 1}/{len(plan)}: rendering")
+                    if edited is None:
+                        prompted = written(working, part, writer_brief(pipe, index, clips, overlap), writer_model, writer_seed)
+                    else:
+                        prompted = evolve(working, section="prompt", settings=dict(working["settings"].get("prompt", {}), source="raw"),
+                                          artifacts={"text": edited[0], "writer": edited[1]})
+                    sampled, tensors = render(pipe, prompted, seed, keep_first)
+                    record = {"take": uuid.uuid4().hex, "seed": seed, "text": prompted["artifacts"]["text"],
+                              "writer": prompted["artifacts"]["writer"], "approved": not review,
+                              "width": sampled["settings"]["format"]["width"], "height": sampled["settings"]["format"]["height"]}
+                    if runs:
+                        h3_runs.save(runs, index, key, record, tensors)
+                    del sampled
+                    fresh = True
+                else:
+                    status(f"Part {index + 1}/{len(plan)}: loading the saved take")
+                    record, tensors = saved
+                    seed, fresh = record["seed"], False
+                decoded = h3.decode(restore(working, record, tensors), **pipe["settings"].get("decode", {}))
+                # Only decoded clips are retained for resume and continuity: a retained model patcher's refcount would pin
+                # staged weights in VRAM, and two decoded clips on the card OOM a 16 GB GPU
+                decoded = evolve(decoded, artifacts={"images": decoded["artifacts"]["images"].to("cpu"), "take": record["take"]},
+                                 invalidate=("model", "clip", "vae", "audio_vae", "decode_vae", "latent", "positive", "negative", "first_pass_audio"))
                 comfy.model_management.unload_all_models()
                 comfy.model_management.soft_empty_cache()
-            report.append(f"Part {index + 1}: writer {prompt['source']}")
-            working = h3.retry_unloaded("encoding", lambda: h3.encode(working))
-            # the text encoder is the biggest resident model; drop it before sampling/decode
-            working = evolve(working, invalidate=("clip",))
-            comfy.model_management.unload_all_models()
-            comfy.model_management.soft_empty_cache(force=True)
-            working = h3.sample(working, **dict(sampling["first"], seed=seed))
-            second_pass = pipe["settings"].get("upscale", {}).get("enabled", False)
-            if second_pass and save_first_pass:
-                first = h3.decode(working, **pipe["settings"].get("decode", {}))
+                join_overlap = overlap or continuity.get("overlap_frames", 0)
+                if continuity.get("anchor_color", False) and clips:
+                    anchor_color(decoded["artifacts"]["images"], clips[0]["artifacts"]["images"][::4].float().mean((0, 1, 2)), overlap)
+                if not review or (not fresh and record["approved"]):
+                    break
+                notice = ""
+                while True:
+                    status(f"Part {index + 1}/{len(plan)}: waiting for your review")
+                    reply = h3_runs.ask(node_id, {"index": index, "total": len(plan), "text": record["text"], "seed": str(record["seed"]),
+                        "video": preview_file(previous, decoded, join_overlap, continuity), "notice": notice,
+                        "can_rewrite": part.get("source", "raw") != "raw" and writer_model is not None})
+                    if reply["action"] != "render":
+                        break
+                    try:
+                        new_seed = int(reply["seed"]) % 2**64
+                        mode = working["settings"]["references"].get("mode", "t2v")
+                        h3.check_syntax(h3.repaired(reply["text"], working, mode), mode)
+                        break
+                    except ValueError as error:
+                        notice = str(error)
+                if reply["action"] in ("render", "rewrite"):
+                    saved = None
+                    if reply["action"] == "render":
+                        seed = new_seed
+                        edited = (reply["text"], dict(record["writer"], status="raw"))
+                    else:
+                        edited, writer_seed = None, random.getrandbits(32)
+                    continue
+                if reply["action"] not in ("approve", "approve_all", "stop"):
+                    raise ValueError(f"Unknown review answer: {reply['action']}")
+                if runs:
+                    h3_runs.approve(runs, index, key, record)
+                review = reply["action"] != "approve_all"
+                stop = reply["action"] == "stop"
+                break
+            rendered += fresh
+            if keep_first and "first_video" in tensors and (index == 0 or first_pass is not None):
+                first = h3.decode(restore(working, record, tensors, "first_video"), **pipe["settings"].get("decode", {}))
                 first = {**first, "artifacts": {"images": first["artifacts"]["images"].to("cpu"), "audio": first["artifacts"]["audio"]}}
-                first_overlap = working["artifacts"].get("continuation_overlap", continuity.get("overlap_frames", 0))
-                first_pass = h3.join(first_pass, first, first_overlap, continuity.get("transition", "crossfade"), continuity.get("match_levels", True)) if first_pass is not None else first
+                first_pass = h3.join(first_pass, first, join_overlap, continuity.get("transition", "crossfade"), continuity.get("match_levels", True)) if first_pass is not None else first
                 del first
-            if second_pass:
-                working = h3.H3LatentUpscale.execute(working).args[0]
-                working = h3.sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
-            working = h3.decode(working, **pipe["settings"].get("decode", {}))
-            overlap = working["artifacts"].get("continuation_overlap", continuity.get("overlap_frames", 0))
-            assembled = h3.join(assembled, working, overlap, continuity.get("transition", "crossfade"), continuity.get("match_levels", True)) if assembled is not None else working
-            # Only decoded clips are retained for resume and continuity, not per-part model/latent copies.
-            # a retained clip keeps no model patchers: their refcount would pin staged weights in VRAM
-            working = evolve(working, invalidate=("model", "clip", "vae", "audio_vae", "decode_vae",
-                                                  "latent", "positive", "negative"))
-            # decoded clips live on the CPU: two of them on the card OOM a 16 GB GPU
-            clips.append({**working, "artifacts": {
-                "images": working["artifacts"]["images"].to("cpu"), "audio": working["artifacts"]["audio"],
-                "text": working["artifacts"]["text"], "writer": working["artifacts"]["writer"]}})
+            else:
+                first_pass = None
+            assembled = h3.join(assembled, decoded, join_overlap, continuity.get("transition", "crossfade"), continuity.get("match_levels", True)) if assembled is not None else decoded
+            clips.append({**decoded, "artifacts": {name: decoded["artifacts"][name] for name in ("images", "audio", "text", "writer", "take")}})
             comfy.model_management.unload_all_models()
             comfy.model_management.soft_empty_cache()
-            report.append(f"Part {index + 1}/{len(plan)}: seed {seed}, {frames} frames, decoded")
+            source = "rendered" if fresh else "saved take"
+            report.append(f"Part {index + 1}/{len(plan)}: {source}, {part.get('source', 'raw')}, seed {record['seed']}, "
+                          f"{decoded['artifacts']['images'].shape[0] - overlap} new frames")
+            if stop:
+                break
         if assembled is None:
             raise ValueError("Sequence has no completed parts.")
+        if runs:
+            report.append(f"Takes: {runs}")
+        if len(clips) < len(plan):
+            h3_runs.unfinished[run_name.strip()] = uuid.uuid4().hex
+            report.append(f"Stopped after part {len(clips)} of {len(plan)}; queue again to go on.")
+        elif runs and not rendered:
+            report.append(f"Every part came from the saved takes of run '{run_name.strip()}'. For new ones change a part's seed or the run_name.")
+        status(report[-1])
         assembled = evolve(assembled, section="sampling", settings=sampling)
         result = evolve(assembled, artifacts={"sequence_parts": clips, "sequence_next": len(clips), "sequence_report": report, "sequence_format": dict(fmt),
                                               **({"sequence_first_pass": first_pass} if first_pass is not None else {})})

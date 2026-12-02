@@ -233,6 +233,40 @@ def check_syntax(text, mode):
         raise ValueError("H3 prompt needs [Shot 1] first, then consecutive [Shot N] labels.")
 
 
+def repaired(text, pipe, mode):
+    """The prompt with the sections and sound lines H3 needs filled in."""
+    from .prompting import _h3_repair_audio, _h3_repair_sections
+    return _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
+
+
+def carried_count(pipe, available):
+    """How many frames of an ending are carried forward: Continuity's number on H3's 17k + 5 grid, or one."""
+    count = max(1, min(pipe["settings"].get("continuity", {}).get("carried_frames", 22), available))
+    return 1 if count < 5 else count - ((count - 5) % 17)
+
+
+def add_guides(pipe, positive, latent, mode):
+    """Anchors the ending a part continues from and the video's last frame: (positive, carried frames or 0)."""
+    a = pipe["artifacts"]
+    source, audio = a.get("carried_video"), a.get("carried_audio")
+    if source is None and mode == "continue":
+        source = video_at_24(require(pipe, "reference_video"), a.get("reference_video_fps", a.get("continue_fps", 24)))
+        audio = a.get("reference_audio") or a.get("reference_video_audio")
+    count = 0
+    if source is not None:
+        count = carried_count(pipe, min(source.shape[0], pipe["settings"]["format"]["frames"]))
+        if audio is not None:
+            audio = dict(audio, waveform=audio["waveform"][..., -round(count / 24 * audio["sample_rate"]):].clone())
+        positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=require(pipe, "vae"),
+            audio_vae=a.get("audio_vae"), image=source[-count:], audio=audio).args[0]
+        # a single carried still replays nothing, so the join keeps it
+        if mode != "continue" and source.shape[0] == 1:
+            count = 0
+    if a.get("end_frame") is not None:
+        positive = core.MiniMaxH3AddGuide.execute(positive, latent, -1, vae=require(pipe, "vae"), image=a["end_frame"][:1]).args[0]
+    return positive, count
+
+
 def encode(pipe):
     checked(pipe)
     prompt = pipe["settings"].get("prompt", {})
@@ -243,8 +277,7 @@ def encode(pipe):
     fmt = pipe["settings"]["format"]
     refs = pipe["settings"].get("references", {})
     mode = refs.get("mode", "t2v")
-    from .prompting import _h3_repair_audio, _h3_repair_sections
-    text = _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
+    text = repaired(text, pipe, mode)
     check_syntax(text, mode)
     a = pipe["artifacts"]
     args = {"clip": clip, "vae": vae, "prompt": text, "width": fmt["width"], "height": fmt["height"], "length": fmt["frames"]}
@@ -265,18 +298,9 @@ def encode(pipe):
         if mode in ("l2v", "fl2v"):
             args["last_frame"] = fit_frame(require(pipe, "last_frame"), fmt["width"], fmt["height"])
         positive, latent = core.MiniMaxH3ImageToVideo.execute(**args).args
-        if mode == "continue":
-            source = video_at_24(require(pipe, "reference_video"), a.get("reference_video_fps", a.get("continue_fps", 24)))
-            count = min(pipe["settings"].get("continuity", {}).get("carried_frames", 22), source.shape[0], fmt["frames"])
-            count = max(1, count)
-            count = 1 if count < 5 else count - ((count - 5) % 17)
-            guide_audio = a.get("reference_audio") or a.get("reference_video_audio")
-            if guide_audio is not None:
-                rate = guide_audio["sample_rate"]
-                guide_audio = dict(guide_audio, waveform=guide_audio["waveform"][..., -round(count / 24 * rate):].clone())
-            positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=vae, audio_vae=a.get("audio_vae"),
-                image=source[-count:], audio=guide_audio).args[0]
-            pipe = evolve(pipe, artifacts={"continuation_overlap": count})
+    positive, count = add_guides(pipe, positive, latent, mode)
+    if count:
+        pipe = evolve(pipe, artifacts={"continuation_overlap": count})
     negative_text = pipe["settings"].get("prompt", {}).get("negative", "")
     negative = clip.encode_from_tokens_scheduled(clip.tokenize(negative_text))
     return evolve(pipe, artifacts={"positive": positive, "negative": negative, "latent": latent}, invalidate=OUTPUTS)
@@ -317,7 +341,6 @@ def sampling_inputs():
 def refresh_keyframes(pipe, positive, latent):
     if not positive or not positive[0][1].get("minimax_keyframes"):
         return positive
-    a = pipe["artifacts"]
     refs = pipe["settings"].get("references", {})
     mode = refs.get("mode", "t2v")
     positive = node_helpers.conditioning_set_values(positive, {"minimax_keyframes": []})
@@ -330,15 +353,7 @@ def refresh_keyframes(pipe, positive, latent):
         if name == "first_frame":
             image = core._resize(image, width, height, "disabled")
         positive = core.MiniMaxH3AddGuide.execute(positive, latent, index, vae=require(pipe, "vae"), image=image).args[0]
-    if mode == "continue":
-        source = video_at_24(require(pipe, "reference_video"), a.get("reference_video_fps", a.get("continue_fps", 24)))
-        count = a["continuation_overlap"]
-        audio = a.get("reference_audio") or a.get("reference_video_audio")
-        if audio is not None:
-            audio = dict(audio, waveform=audio["waveform"][..., -round(count / 24 * audio["sample_rate"]):].clone())
-        positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=require(pipe, "vae"),
-            audio_vae=a.get("audio_vae"), image=source[-count:], audio=audio).args[0]
-    return positive
+    return add_guides(pipe, positive, latent, mode)[0]
 
 
 def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="simple", shift_video=12.0, shift_audio=3.0, start_sigma=None):
@@ -614,7 +629,8 @@ def repair_stalls(images, count):
     repaired = images.clone()
     for index in (step < .5 * local).nonzero().flatten().tolist():
         held = index + 1
-        if 0 < held < count - 1:
+        # a blend of frames far apart shows every moving edge twice, which looks worse than one held frame
+        if 0 < held < count - 1 and ((gray[held + 1] - gray[index]).abs() > .1).float().mean() <= .035:
             repaired[held] = (repaired[index] + repaired[held + 1]) / 2
     return repaired
 
