@@ -329,6 +329,21 @@ def fit_slots(data):
 
 
 FRONTEND = {}
+# the image nodes hold both stages' settings and the second stage is not a separate Sample node, so the old titles misled
+IMAGE_TITLES = {"PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS": ("Sampling First", "Sampling Settings"),
+                "PROMPTFORGE_V2_IMAGE_SAMPLE": ("Sample First", "Sample"),
+                "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE": ("Latent Upscale", "Second Stage: Upscale and Refine")}
+
+
+def retitle_image_stages(data):
+    """Renames the shipped titles of the image sampling nodes; a title you typed stays."""
+    done = 0
+    for node in data["nodes"]:
+        old, new = IMAGE_TITLES.get(node.get("type"), (None, None))
+        if old and node.get("title") == old:
+            node["title"] = new
+            done += 1
+    return done
 
 
 def fit_heights(data):
@@ -425,6 +440,8 @@ def upgrade(catalogue, data):
         changes += retire_writer_model(catalogue, data)
     if fit_slots(data):
         changes.append("empty panel slots added so the page reads every value")
+    if retitle_image_stages(data):
+        changes.append("image sampling nodes retitled")
     if fit_heights(data):
         changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
     return changes
@@ -800,7 +817,7 @@ def run(args):
         if args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
-            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "panel slots", "moved into place", "switch moved")):
+            if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "panel slots", "moved into place", "switch moved", "retitled", "make room")):
                 return
         else:
             if not args.out:

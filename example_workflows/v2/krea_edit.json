@@ -1030,7 +1030,7 @@
           "slot_index": 0
         }
       ],
-      "title": "Sampling First",
+      "title": "Sampling Settings",
       "properties": {
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
         "promptforge_role": "sampling_first",
@@ -1049,7 +1049,7 @@
           "nag_alpha": 0.25,
           "easycache": false,
           "easycache_threshold": 0.2,
-          "second_stage": false,
+          "second_stage": true,
           "refine_sampler": "same as first pass",
           "refine_scheduler": "same as first pass",
           "refine_cfg": 0.0
@@ -1071,7 +1071,7 @@
         0.25,
         false,
         0.2,
-        false,
+        true,
         "same as first pass",
         "same as first pass",
         0.0
@@ -1149,7 +1149,7 @@
           "slot_index": 1
         }
       ],
-      "title": "Sample First",
+      "title": "Sample",
       "properties": {
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLE",
         "promptforge_role": "sample_first",
@@ -1219,7 +1219,7 @@
           "slot_index": 1
         }
       ],
-      "title": "Latent Upscale",
+      "title": "Second Stage: Upscale and Refine",
       "properties": {
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
         "promptforge_role": "latent_upscale",

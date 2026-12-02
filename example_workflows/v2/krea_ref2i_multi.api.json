@@ -382,7 +382,7 @@
       ],
       "easycache": false,
       "easycache_threshold": 0.2,
-      "second_stage": false
+      "second_stage": true
     },
     "_meta": {
       "title": "Sampling First"

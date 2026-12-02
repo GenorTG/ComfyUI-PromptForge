@@ -102,7 +102,7 @@ def upscale_latent(pipe, latent, method, scale):
 class ImageLatentUpscale(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("IMAGE", "LATENT_UPSCALE", "Latent Upscale",
+        return nodes_schema("IMAGE", "LATENT_UPSCALE", "Upscale and Refine",
                             [Pipe.Input("pipe", optional=True), io.Latent.Input("latent", optional=True),
                              io.Combo.Input("method", options=METHODS, default="auto",
                                             tooltip="auto picks the learned SesquiLSR upscaler of the model's family (Wan 2.1 for Anima and Krea 2, Flux 2 for MOSS). bicubic always works. Without the SesquiLSR weights the method falls back to bicubic."),
