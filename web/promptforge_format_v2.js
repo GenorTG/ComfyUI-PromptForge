@@ -161,6 +161,14 @@ function randomSeed(node, active, refresh) {
   return () => { hide(seed, !active()); hide(control, !active()); };
 }
 
+// plain facts about what each family is good at, so the size is picked with the picture in mind
+const HINTS = {
+  krea2: "Krea 2 works around 1 MP (1024x1024, 1152x864, 1344x768); the second stage doubles it. A tall frame suits one standing figure; a seated, lying or wide pose fills a tall frame and gets cropped, so use 1:1, 4:3 or landscape for it. A standing figure in a wide frame can come out doubled, as two pictures side by side.",
+  anima: "Anima works around 1 MP (1024x1024, 864x1152, 832x1248, 1344x768); the second stage doubles it. A tall frame suits one standing character; wide poses need a square or landscape frame. A standing figure in a wide frame can come out doubled.",
+  moss_image: "MOSS Image works around 1 MP (1024x1024, 1024x1536, 1536x1024, 1344x768); the second stage doubles it. A tall frame suits one standing figure; wide poses need a square or landscape frame. A standing figure in a wide frame can come out doubled.",
+};
+const H3_HINT = "MiniMax H3: 960x544 to 1344x768 for the first pass (multiples of 32); the second pass is 200% of the area. Long clips with a large second pass need a lot of VRAM: split them into parts.";
+
 function imageSize(node, mode) {
   if (linked(node, ["sizing", "preset", "aspect", "megapixels", "orientation", "width", "height"])) return "Size comes from a connected input";
   const entry = (mode === "generic" ? GENERIC : PRESETS)[value(node, "preset")];
@@ -208,6 +216,7 @@ function h3Size(node) {
   if (references && ["i2v", "l2v", "fl2v"].includes(value(references, "mode")) && value(references, "frame_fit") === "match first frame") {
     lines.push("The input frame replaces this aspect (frame_fit)");
   }
+  lines.push(H3_HINT);
   return lines.join("\n");
 }
 
@@ -319,7 +328,7 @@ function formatUI(node) {
   };
 
   const root = panel(node, "format_controls", 54);
-  const size = sizeLine(node, () => imageSize(node, mode()));
+  const size = sizeLine(node, () => `${imageSize(node, mode())}\n${HINTS[family()] || ""}`.trim());
   const modes = modeRow(MODES, mode, (value) => {
     if (!sizing) return;
     // always write: a hidden combo can hold a stale or invalid value

@@ -111,12 +111,55 @@ def _strip_context_echo(text):
 
 
 SHOTS = ["auto", "close up", "upper body", "cowboy shot", "full body", "wide shot"]
-# what each shot setting asks of the writer: the picture models crop a "full body" to the edges unless the prompt leaves room around the figure
-SHOT_NOTES = {"close up": "close-up on the face",
-              "upper body": "upper body shot from the waist up",
-              "cowboy shot": "cowboy shot from mid-thigh up",
-              "full body": "full body shot with the whole figure from head to feet in frame, open space above the head and below the feet, nothing cropped at the edges",
-              "wide shot": "wide shot with the whole figure small in a wide frame, the camera far back, plenty of open space around the figure, nothing cropped at the edges"}
+# what each shot setting asks of the writer. The picture models weigh the start of a prompt most and crop a "full body" to the edges when the
+# framing comes last, after pages of face and skin detail: the first sentence is a concrete photo sentence, the details follow inside it
+SHOT_NOTES = {"close up": "open with a sentence like 'A close-up photograph of the face,' and keep the face large in the frame",
+              "upper body": "open with a sentence like 'A waist-up photograph,' with the head well inside the frame",
+              "cowboy shot": "open with a sentence like 'A cowboy shot photograph from mid-thigh up,' with the whole head inside the frame",
+              "full body": "open with a sentence like 'A full-length photograph of the whole person from head to feet, taken from several metres away,' and keep the whole person "
+                           "well inside the frame with empty floor or ground around them; the details the request names stay, written as parts of the whole figure and never as a close-up",
+              "wide shot": "open with a sentence like 'A wide photograph taken from far away with a wide-angle lens,' show the person small in the frame, about a third of the image "
+                           "height, with a lot of floor and background visible all around them; the details the request names stay, written as parts of the whole figure and never as a close-up"}
+# a framing the idea names in its own words counts like the dropdown, wherever in the text it stands; the first that is not negated wins
+_NAMED_SHOTS = (("wide shot", re.compile(r"(?i)(?<!not a )(?<!no )\bwide[- ](?:angle )?shot\b")),
+                ("full body", re.compile(r"(?i)(?<!not a )(?<!no )\b(?:full[- ]body|full[- ]length|whole[- ]body|head to (?:toe|feet))\b")),
+                ("cowboy shot", re.compile(r"(?i)(?<!not a )(?<!no )\bcowboy shot\b")),
+                ("upper body", re.compile(r"(?i)(?<!not a )(?<!no )\b(?:upper[- ]body|waist[- ]up|half[- ]body)\b")),
+                ("close up", re.compile(r"(?i)(?<!not a )(?<!no )(?<!not )\bclose[- ]?up\b")))
+
+
+# a position or act named in an idea gets the arrangement the action library holds for it, so the bodies are placed right without spelling it out
+_ACT_ALIASES = {"doggy style": ("doggy", "doggystyle"), "spooning": ("spoon position",), "69": ("sixty-nine", "sixty nine"), "prone bone": ("pronebone",)}
+
+
+# a pose told in plain words rather than by name gets the same arrangement, when the request is tagged explicit
+_PLAIN_ACTS = (("doggy style", re.compile(r"(?is)(?:on all fours|hands and knees).{0,100}behind her|behind her.{0,100}(?:on all fours|hands and knees)")),
+               ("missionary", re.compile(r"(?is)(?:lies|lying|on) (?:flat )?on her back.{0,120}(?:on top of her|between her (?:legs|thighs))|on top of her.{0,120}between her (?:legs|thighs)")),
+               ("cowgirl", re.compile(r"(?is)(?:he lies|lying|on) on his back.{0,100}(?:she (?:straddles|rides|sits on)|riding him|straddling him)|(?:straddles|riding|straddling) him.{0,100}on his back")))
+
+
+def _named_act(text, kind):
+    lowered, best = text.lower(), None
+    for tail, pattern in _PLAIN_ACTS:
+        if _EXPLICIT.search(text) and pattern.search(text):
+            label = next((label for label in _store.labels(kind) if label.split(" - ", 1)[-1].lower() == tail), None)
+            if label:
+                return label
+    for label in _store.labels(kind):
+        entry = _store.get(kind, label)
+        if len(entry.get("roles") or range(entry.get("people", 1))) < 2:
+            continue
+        tail = label.split(" - ", 1)[-1].lower()
+        for word in (tail, *_ACT_ALIASES.get(tail, ())):
+            if re.search(rf"(?<![\w-])(?<!not )(?<!no ){re.escape(word)}(?!\w)", lowered) and (best is None or len(word) > best[0]):
+                best = (len(word), label)
+    return best[1] if best else None
+
+
+def _named_shot(text):
+    return next((name for name, pattern in _NAMED_SHOTS if pattern.search(text)), "auto")
+
+
 ANGLES = ["auto", "front view", "side view", "three-quarter view", "from above", "from below", "from behind", "pov"]
 
 
@@ -414,12 +457,16 @@ class ImagePrompt(io.ComfyNode):
                 text += f"\nSound direction: {soundscape.strip()}"
             if audio and music.strip() and music.strip() != "N/A":
                 text += f"\nMusic direction: {music.strip()}"
-        elif source == "idea" and (shot != "auto" or angle != "auto"):
+        elif source == "idea" and (_named_shot(text) != "auto" or shot != "auto" or angle != "auto"):
+            shot = shot if shot != "auto" else _named_shot(text)
             # distance and viewpoint are separate choices that never contradict each other; the camera list holds both in one entry, so an idea leaves it out
             asked = [SHOT_NOTES.get(shot, ""), f"camera angle: {angle}" if angle != "auto" else ""]
-            text += "\nFraming: " + ", ".join(part for part in asked if part) + ". This framing wins over any other camera wording."
+            text += "\nFraming, the first sentence of the prompt and it outranks the order rules: " + ", ".join(part for part in asked if part) + ". This framing wins over any other camera wording."
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
+        if source == "idea" and (label := _named_act(text, "h3" if cls.H3 else "image")):
+            arrangement = _action_text(f"{'h3' if cls.H3 else 'image'}: {label}", ("", "", "") if cls.H3 else ("", ""), "", "auto")
+            text += "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it exactly; the idea's own details still apply:\n" + arrangement
         result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot,
                                **({"soundscape": soundscape, "music": music} if audio else {}))
         return io.NodeOutput(result, text)
@@ -765,7 +812,7 @@ _ALL_TAGS = ("Write the whole tag line: tags for every fact above, none merged o
 _REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
 
 
-_EXPLICIT = re.compile(r"\b(?:nsfw|nude|naked|topless|bottomless|sex|sexual|explicit|erotic|porn\w*|fuck\w*|cock|dick|penis|pussy|vagina|vulva|clit\w*|cum|cumming|blowjob|handjob|anal|nipples?|breasts?|boobs?|tits|orgasm\w*|masturbat\w*|genitals?)\b", re.I)
+_EXPLICIT = re.compile(r"\b(?:nsfw|nude|naked|topless|bottomless|sex|sexual|explicit|erotic|porn\w*|fuck\w*|cock|dick|penis|pussy|vagina|vulva|clit\w*|cum|cumming|blowjob|handjob|anal|nipples?|breasts?|boobs?|tits|orgasm\w*|masturbat\w*|genitals?|penetrat\w*|intercourse|fellatio|cunnilingus|deepthroat|creampie|ejaculat\w*|erect|thrust\w*|doggy[- ]?style|prone bone|missionary(?= position| style)|(?<=in )missionary|(?:enter|enters|entering|inside) (?:her|him))\b", re.I)
 
 
 # the template sections that only matter when the request is sexual; a small writer copies their example lists into any prompt
@@ -850,6 +897,9 @@ def _is_explicit(prompt):
 
 _SIZE_SECTION = re.compile(r"(?ms)^# Body size and scale\n.*?(?=^# |\Z)")
 _TIGHT_FRAMING = re.compile(r"(?i)(?<!not a )(?<!not )(?<!no )(?<!never )\b(?:close[- ]?up|headshot|portrait shot|upper[- ]body shot|waist[- ]up|bust shot|tight crop)\b")
+# a prompt that talks about panels or a collage gets drawn as two pictures in one
+_ONE_FRAME = "The result is one single undivided photograph: no collage, diptych, split frame, panels, inset or comic layout."
+_PANELS = re.compile(r"(?i)\b(?:collage|diptych|triptych|split[- ]screen|split frame|comic|manga page|storyboard|(?:two|three|four|multiple) (?:panels|images|photos|pictures|views)|panels?|inset|before and after|side[- ]by[- ]side)\b")
 _SIZE_WORDS = re.compile(r"(?i)\b(?:flat|small|narrow|skinny|slim|thick|curvy|petite|tiny|huge|plump|muscular|bigger|smaller|taller|shorter|larger|big (?:breasts|tits|ass)|large (?:breasts|tits))\b")
 _MALE_ANATOMY = re.compile(r"(?i)\b(?:penis|glans|foreskin|shaft|erect\w*|balls|scrotum)\b")
 _MALE_WORDS = re.compile(r"(?i)\b(?:man|men|male|boy|guy|he|his|him|husband|boyfriend|penis|cock|dick)\b")
@@ -961,7 +1011,9 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
         parts.append(f"# Output length\nAt most {length} {unit}, set by the user. Spend them on the stated facts first, and never drop, merge or soften one." if length else
                      "# Output length\nThere is no length limit: describe everything the scene needs in full, and never drop, merge or soften a fact.")
     if context.get("width") and context.get("height"):
-        parts.append(f"# Target frame\nThe picture is {context['orientation']}: compose the scene to fit it. Never write the frame size.")
+        shape = {"landscape": "wide: a standing figure is placed once with scenery either side, and the subject is never repeated or doubled to fill the width",
+                 "portrait": "tall: a wide pose (seated, lying, legs spread) is kept inside the width with space above and below, never cropped at the sides"}.get(context["orientation"], "square")
+        parts.append(f"# Target frame\nThe picture is {context['orientation']} ({shape}). Compose one scene to fit it. Never write the frame size.")
     if context["picture_count"] or context["video_count"] or context["audio"]:
         lines = [f"<{_REFERENCE_LABEL[item['kind']]} {item['index']}> {item['name']}" + (f": {item['description']}" if item["description"] else "")
                  for item in context["descriptions"]] or list(context["references"])
@@ -1131,13 +1183,20 @@ class ImagePromptWriter(io.ComfyNode):
             if not cls.H3:
                 what = "tags" if pipe["family"] == "anima" else "prompt"
                 user_text = (f"Write the {what} for this request. Every fact it states belongs in the {what}, in plain words. Build on it with fitting detail, never changing or contradicting it, and add no new main subject or action. "
+                             "Where the request names an act or a pose but leaves out what a real photograph of it needs (who faces which way, what supports each body, where the hands and legs go, how high the camera stands and where, the light), "
+                             "decide those with the natural arrangement for that act and state them as plain facts. "
                              "Where it says to keep something unchanged, keep it.\n\nRequest:\n" + user_text)
             if not explicit:
                 user_text += "\n\nName what each person wears, with colour and material." if pipe["family"] != "anima" else "\n\nTag every garment each person wears."
+            else:
+                # without this a small writer adds garments that then contradict the act
+                user_text += "\n\nA person the request gives no clothing is fully naked: add no underwear, lingerie or garment it does not name."
         if directions:
             user_text += "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions."
         if prompt.get("origin") == "advanced":
             user_text = _advanced.INSTRUCTION + (_advanced.VIDEO_INSTRUCTION if cls.H3 else "") + "\n\n" + user_text
+        if not cls.H3 and pipe["family"] != "anima":
+            user_text += "\n\n" + _ONE_FRAME
         if cls.H3:
             user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))
         elif not length_words:
@@ -1198,6 +1257,8 @@ class ImagePromptWriter(io.ComfyNode):
                     if checks == "off":
                         return []
                     found = validation_issues(value, pipe["family"])
+                    if not cls.H3 and pipe["family"] != "anima" and _PANELS.search(value) and not _PANELS.search(prompt.get("text", "")):
+                        found.append("write one single photograph: no collage, panels, split frame, inset or comic layout")
                     if prompt.get("shot") in ("full body", "wide shot") and _TIGHT_FRAMING.search(value):
                         found.append(f"a {prompt['shot']} was asked for: write no close-up or upper-body wording and keep the whole figure in frame")
                     if cls.H3:
