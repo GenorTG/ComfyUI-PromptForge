@@ -525,7 +525,8 @@ app.registerExtension({
       if (media) node.promptforgeV2Refresh = mediaUI(node, media[1].toLowerCase());
       if (nodeData.name === "PROMPTFORGE_V2_H3_PREVIEW_SAVE") encoderPresetUI(node);
       if (/_(PROMPT_INSPECT|RUN_INSPECT|PROMPT_WRITER|SAVE_METADATA)$/.test(nodeData.name)) {
-        const output = panel(node, "output_inspector");
+        // the writer shows its text only after a run: its box starts small and the node can be made as short as its settings
+        const output = panel(node, "output_inspector", /_PROMPT_WRITER$/.test(nodeData.name) ? 36 : 100);
         const text = element("pre");
         text.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;margin:0;user-select:text";
         output.append(text);

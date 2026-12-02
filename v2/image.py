@@ -226,7 +226,7 @@ class ImageSamplingSettings(io.ComfyNode):
                            tooltip="Denoise of the second pass after Latent Upscale. 0.20 to 0.25 keeps the first pass; around 0.5 recovers a plain bicubic."),
             io.Int.Input("refine_steps", default=4, min=1, max=1000,
                          tooltip="Steps of the second pass, which runs only when Latent Upscale is enabled."),
-            io.Boolean.Input("use_nag", default=False),
+            io.Boolean.Input("use_nag", default=False, tooltip="For models run at cfg 1, which ignore a negative: normalized attention guidance keeps it out anyway. A model with a real cfg above 1 uses the encoded negative directly, so leave this off."),
             io.Float.Input("nag_phi", default=4.0, min=0.0, max=20.0),
             io.Float.Input("nag_tau", default=2.5, min=0.01, max=20.0),
             io.Float.Input("nag_alpha", default=0.25, min=0.0, max=1.0),
