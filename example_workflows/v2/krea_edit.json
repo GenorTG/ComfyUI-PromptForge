@@ -1049,7 +1049,10 @@
           "nag_alpha": 0.25,
           "easycache": false,
           "easycache_threshold": 0.2,
-          "second_stage": true
+          "second_stage": false,
+          "refine_sampler": "same as first pass",
+          "refine_scheduler": "same as first pass",
+          "refine_cfg": 0.0
         }
       },
       "widgets_values": [
@@ -1068,7 +1071,10 @@
         0.25,
         false,
         0.2,
-        true
+        false,
+        "same as first pass",
+        "same as first pass",
+        0.0
       ],
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
@@ -1229,7 +1235,6 @@
       "widgets_values": [
         "SesquiLSR Wan 2.1",
         1.41,
-        false,
         "percent simplified",
         200.0,
         2.0

@@ -200,7 +200,8 @@
         0
       ],
       "easycache": false,
-      "easycache_threshold": 0.2
+      "easycache_threshold": 0.2,
+      "second_stage": false
     },
     "_meta": {
       "title": "Sampling First"
@@ -245,7 +246,6 @@
     "inputs": {
       "method": "SesquiLSR Wan 2.1",
       "scale": 1.41,
-      "enabled": false,
       "pipe": [
         "10",
         0
