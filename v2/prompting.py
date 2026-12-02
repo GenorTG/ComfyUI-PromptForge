@@ -998,7 +998,7 @@ class ImagePromptWriter(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT_WRITER", "H3 Prompt Writer" if cls.H3 else "Image Prompt Writer",
-            inputs=[Pipe.Input("pipe", optional=True), Writer.Input("writer_model", optional=True, lazy=True),
+            inputs=[Pipe.Input("pipe", optional=True), Writer.Input("writer_model", optional=True),
                     io.Combo.Input("writer_preset", options=["auto", *_services().PROMPTFORGE_PRESETS], default="auto",
                            tooltip="Template for this writer call. Auto follows the pipe family and its references; a pick is used for this call only and leaves the pipe settings alone."),
                     io.Int.Input("seed", default=1, min=0, max=2**32-1),
@@ -1036,10 +1036,6 @@ class ImagePromptWriter(io.ComfyNode):
     def validate_inputs(cls, **kwargs):
         # workflows saved before the picker existed can hold an empty value in its place
         return True
-
-    @classmethod
-    def check_lazy_status(cls, pipe, writer_model=None, **kwargs):
-        return ["writer_model"] if _prompt(pipe).get("source") != "raw" and writer_model is None else []
 
     @classmethod
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.55, top_p=.9, top_k=40, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks="strict", thinking="off",

@@ -265,7 +265,7 @@ class H3Sequence(io.ComfyNode):
         return nodes_schema("H3", "SEQUENCE", "Sequence", [Pipe.Input("pipe", optional=True),
             io.Int.Input("max_parts", default=0, min=0, max=10000, tooltip="0 runs all remaining parts; a limit renders that many new parts and stops, and the next run goes on."),
             io.Boolean.Input("save_first_pass", default=True, tooltip="Keep each part's decoded first pass, joined like the result, for First Pass Preview. Only kept when a second pass runs."),
-            Pipe.Input("resume", optional=True), Writer.Input("writer_model", optional=True, lazy=True),
+            Pipe.Input("resume", optional=True), Writer.Input("writer_model", optional=True),
             io.String.Input("run_name", default="", optional=True,
                             tooltip="Name it to save every part under output/promptforge_runs. Queue again after a stop, crash or edit: unchanged parts are loaded, "
                                     "the first changed part and those after it render. A new name starts over. A new Sampling Settings seed alone does not redo saved parts."),
@@ -277,15 +277,6 @@ class H3Sequence(io.ComfyNode):
     @classmethod
     def fingerprint_inputs(cls, run_name="", **kwargs):
         return h3_runs.unfinished.get((run_name or "").strip(), "")
-
-    @classmethod
-    def check_lazy_status(cls, pipe, writer_model=None, resume=None, **kwargs):
-        start = len(resume["artifacts"].get("sequence_parts", [])) if resume is not None else 0
-        parts = pipe["settings"]["parts"]["plan"][start:]
-        # with a run_name the limit counts new parts only, so any later part may be the one written
-        if kwargs.get("max_parts", 0) and not (kwargs.get("run_name") or "").strip():
-            parts = parts[:kwargs["max_parts"]]
-        return ["writer_model"] if writer_model is None and any(p.get("source", "raw") != "raw" for p in parts) else []
 
     @classmethod
     def execute(cls, pipe=None, max_parts=0, save_first_pass=True, resume=None, writer_model=None, run_name="", review=False):
