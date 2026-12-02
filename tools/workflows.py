@@ -59,7 +59,7 @@ def read(path):
 
 def write(path, data):
     partial = Path(f"{path}.part")
-    partial.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    partial.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(partial, path)
 
 
@@ -278,6 +278,11 @@ def upgrade(catalogue, data):
         if mapped is None:
             changes.append(f"[{node['id']}] {kind}: saved values do not match the definition, left alone")
             continue
+        # a choice saved empty where the node has no empty choice (an extra value from an older page) takes the default
+        for index, (name, wkind, options, value) in enumerate(mapped):
+            if wkind == "COMBO" and value == "" and "" not in (options.get("options") or [""]):
+                node["widgets_values"][index] = catalogue.default(wkind, options)
+                changes.append(f"[{node['id']}] {kind}: {name} was empty, set to its default")
         added = catalogue.widgets(kind)[len(mapped):]
         if not added:
             continue

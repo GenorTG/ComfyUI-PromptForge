@@ -443,7 +443,9 @@
           "seconds": 5.0,
           "aspect": "16:9",
           "megapixels": 0.5,
-          "orientation": "landscape"
+          "orientation": "landscape",
+          "seed": 0,
+          "control_after_generate": "fixed"
         }
       },
       "widgets_values": [
@@ -452,7 +454,9 @@
         5.0,
         "16:9",
         0.5,
-        "landscape"
+        "landscape",
+        0,
+        "fixed"
       ],
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
@@ -657,7 +661,8 @@
           "soundscape": "",
           "music": "N/A",
           "generation": "minimax",
-          "idea_advanced": ""
+          "idea_advanced": "",
+          "negative_goes_to": "writer and encoder"
         }
       },
       "widgets_values": [
@@ -675,7 +680,8 @@
         "",
         "N/A",
         "minimax",
-        ""
+        "",
+        "writer and encoder"
       ],
       "color": "#2a6b5f",
       "bgcolor": "#1b403a"
@@ -749,7 +755,10 @@
           "thinking": "off",
           "checks": "strict",
           "retries": "1",
-          "length_words": 0
+          "length_words": 0,
+          "thinking_tokens": 2048,
+          "agentic": false,
+          "revisions": 1
         }
       },
       "widgets_values": [
@@ -766,7 +775,10 @@
         "off",
         "strict",
         "1",
-        0
+        0,
+        2048,
+        false,
+        1
       ],
       "color": "#4a7a35",
       "bgcolor": "#2c4421"
@@ -992,12 +1004,14 @@
         "promptforge_role": "parts",
         "promptforge_v2_widget_values": {
           "parts_json": "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
-          "seed_policy": "increment"
+          "seed_policy": "increment",
+          "story": ""
         }
       },
       "widgets_values": [
         "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
-        "increment"
+        "increment",
+        ""
       ],
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
@@ -1043,7 +1057,8 @@
           "carried_frames": 22,
           "transition": "crossfade",
           "overlap_frames": 0,
-          "match_levels": true
+          "match_levels": true,
+          "anchor_color": false
         }
       },
       "widgets_values": [
@@ -1051,7 +1066,8 @@
         22,
         "crossfade",
         0,
-        true
+        true,
+        false
       ],
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
@@ -1124,12 +1140,16 @@
         "promptforge_role": "sequence",
         "promptforge_v2_widget_values": {
           "max_parts": 0,
-          "save_first_pass": true
+          "save_first_pass": true,
+          "run_name": "",
+          "review": false
         }
       },
       "widgets_values": [
         0,
-        true
+        true,
+        "",
+        false
       ],
       "color": "#8a3b3b",
       "bgcolor": "#4a2222"

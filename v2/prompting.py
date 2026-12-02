@@ -118,10 +118,14 @@ def _prompt(pipe):
     return pipe["settings"].get("prompt", {})
 
 
-def _store_prompt(pipe, source, text, negative, **extra):
+# where a negative goes: the text encoder (the negative embedding a sampler with cfg above 1 uses), the prompt writer (what the scene must keep out), or both
+NEGATIVE_TARGETS = ["writer and encoder", "encoder only", "writer only"]
+
+
+def _store_prompt(pipe, source, text, negative, avoid=None, **extra):
     if source not in ("raw", "idea", "action"):
         raise ValueError(f"Unknown prompt source: {source}")
-    settings = {"source": source, "text": text, "negative": negative, **extra}
+    settings = {"source": source, "text": text, "negative": negative, "avoid": negative if avoid is None else avoid, **extra}
     artifacts = {}
     if source == "raw":
         artifacts = {"text": text, "writer": {"status": "raw", "attempts": [], "validation": validation_issues(text, pipe["family"])}}
@@ -338,14 +342,26 @@ class ImagePrompt(io.ComfyNode):
                     io.String.Input("music", default="N/A", tooltip="Minimax generation only, raw mode: non_diegetic_music. N/A when there is no score."),
                     # last, so workflows saved before it existed keep their value positions; "" is the old empty slot
                     io.Combo.Input("generation", options=["image", "minimax", ""], default=cls.GENERATION),
-                    io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu.")],
+                    io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu."),
+                    io.Combo.Input("negative_goes_to", options=NEGATIVE_TARGETS, default=NEGATIVE_TARGETS[0], optional=True,
+                                   tooltip="Where the negative goes. Encoder only: it is encoded exactly as written into the negative embedding, which a sampler with cfg above 1 uses, "
+                                           "and the writer never sees it. Writer only: the writer keeps it out of the scene and nothing is encoded. Both: the writer gets it and so does the encoder. "
+                                           "At cfg 1 the encoded negative has no effect unless NAG is on.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
+
+    @classmethod
+    def validate_inputs(cls, negative_goes_to=None, **kwargs):
+        # workflows saved before this setting can hold an empty value in its place
+        return True
 
     @classmethod
     def execute(cls, pipe=None, source="raw", text="", negative="", action="", subject_1="", subject_2="", subject_3="",
                 camera="auto", notes="", text_in=None, soundscape="", music="N/A", generation=None,
-                shot="auto", angle="auto", idea_advanced=""):
+                shot="auto", angle="auto", idea_advanced="", negative_goes_to=NEGATIVE_TARGETS[0]):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
+        target = negative_goes_to if negative_goes_to in NEGATIVE_TARGETS else NEGATIVE_TARGETS[0]
+        # the encoder reads "negative", the writer reads "avoid"
+        encoded, avoid = ("" if target == "writer only" else negative), ("" if target == "encoder only" else negative)
         audio = (generation or cls.GENERATION) == "minimax"
         if text_in:
             text = text_in
@@ -354,7 +370,7 @@ class ImagePrompt(io.ComfyNode):
         if source == "advanced":
             # written out as a request, then handled by the writer like any idea
             request, facts, speech = _advanced.compose(idea_advanced, audio, text_in or "", soundscape, music)
-            result = _store_prompt(pipe, "idea", request, negative, origin="advanced", facts=facts, speech=speech,
+            result = _store_prompt(pipe, "idea", request, encoded, avoid, origin="advanced", facts=facts, speech=speech,
                                    **({"soundscape": soundscape, "music": music} if audio else {}))
             return io.NodeOutput(result, request)
         if source == "action":
@@ -370,7 +386,7 @@ class ImagePrompt(io.ComfyNode):
                 text += f"\nMusic direction: {music.strip()}"
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
-        result = _store_prompt(pipe, source, text, negative, action=action if source == "action" else "",
+        result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "",
                                **({"soundscape": soundscape, "music": music} if audio else {}))
         return io.NodeOutput(result, text)
 
@@ -1029,7 +1045,7 @@ class ImagePromptWriter(io.ComfyNode):
         sections = _services()._MINIMAX_SECTIONS[mode] if cls.H3 else None
         sound_sections = [name for name in sections or () if name in ("overall_soundscape", "non_diegetic_music")]
         picture_sections = [name for name in sections or () if name not in sound_sections]
-        negative = (prompt.get("negative") or "").strip()
+        negative = (prompt.get("avoid") or "").strip()
         explicit, male = _is_explicit(prompt), _male_present(prompt)
         sized = bool(_SIZE_WORDS.search(prompt.get("text", "")))
         reply_tokens = max_tokens if length_words else max(max_tokens, UNCAPPED_TOKENS)
@@ -1038,6 +1054,9 @@ class ImagePromptWriter(io.ComfyNode):
                                    request=" ".join(str(prompt.get(key, "")) for key in ("text", "camera", "shot", "angle")) if prompt.get("source") == "idea" and not cls.H3 else None)
         sound_base = _system_text(service, preset, context, "", sound_sections, negative, explicit, male, sized, length=length_words) if sound_sections else ""
         user_text = prompt["text"]
+        # an idea's own Sound and Music fields; an action brief and Idea Advanced already carry theirs in the text
+        directions = [f"{label} direction, binding: {value.strip()}" for label, value in (("Sound", prompt.get("soundscape", "")), ("Music", prompt.get("music", "")))
+                      if cls.H3 and prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and value.strip() not in ("", "N/A")]
         if prompt.get("source") == "action" and cls.H3:
             size = f"at most {length_words} words of continuous shot prose only" if length_words else "continuous shot prose only, as long as it needs"
             user_text = (user_text + f"\n\nWrite this as {size}: expand every "
@@ -1058,6 +1077,8 @@ class ImagePromptWriter(io.ComfyNode):
                              "Where it says to keep something unchanged, keep it.\n\nRequest:\n" + user_text)
             if not explicit:
                 user_text += "\n\nName what each person wears, with colour and material." if pipe["family"] != "anima" else "\n\nTag every garment each person wears."
+        if directions:
+            user_text += "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions."
         if prompt.get("origin") == "advanced":
             user_text = _advanced.INSTRUCTION + (_advanced.VIDEO_INSTRUCTION if cls.H3 else "") + "\n\n" + user_text
         if cls.H3:
@@ -1102,7 +1123,8 @@ class ImagePromptWriter(io.ComfyNode):
                     if prompt.get("source") == "action":
                         text = _grounded_h3(text, user_text)
                     if sound_sections:
-                        sound_user = ("Name the sound for this clip.\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text)
+                        sound_user = ("Name the sound for this clip." + (" The sound and music directions in the brief are binding." if directions else "")
+                                      + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text)
                         audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
                                                images, video, (attempt_seed + 7919) % (2**32 - 1), 1024 if length_words else 4096, temperature)
                         audio_text = _h3_headings(_strip_context_echo(audio_text), mode)

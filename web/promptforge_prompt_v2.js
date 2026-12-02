@@ -81,7 +81,7 @@ function promptUI(node, fallback) {
   const generationOf = () => generation?.value || fallback;
   const familyOf = () => generationOf() === "minimax" ? "minimax" : "image";
   const owned = ["source", "generation", "action", "text", "text_in", "negative", "notes",
-    "subject_1", "subject_2", "subject_3", "camera", "soundscape", "music", "idea_advanced"]
+    "subject_1", "subject_2", "subject_3", "camera", "soundscape", "music", "idea_advanced", "negative_goes_to"]
     .map((name) => widget(node, name)).filter(Boolean);
 
   let panelHeight = MIN_HEIGHT;
@@ -250,6 +250,20 @@ function promptUI(node, fallback) {
   const promptHeading = section("Prompt");
   const promptArea = field("text", 60, "Describe the scene");
   const negativeArea = field("negative", 40, "What to keep out");
+
+  // a workflow saved before this setting holds an empty value in its place
+  const target = widget(node, "negative_goes_to");
+  const targetValues = target?.options?.values || [];
+  if (target && !targetValues.includes(target.value)) target.value = targetValues[0];
+  const targetSelect = element("select", { ariaLabel: "Where the negative goes", title: target?.tooltip || "" });
+  targetSelect.style.cssText = FIELD;
+  for (const value of targetValues) targetSelect.append(new Option(`Negative goes to: ${value}`, value));
+  targetSelect.value = target?.value || "";
+  targetSelect.addEventListener("change", () => {
+    if (!target) return;
+    target.value = targetSelect.value;
+    target.callback?.(target.value);
+  });
 
   const actionBlock = element("div");
   actionBlock.append(search, tabs, rows, chosen);
@@ -445,7 +459,7 @@ function promptUI(node, fallback) {
   };
 
   root.append(generationModes.row, sourceModes.row, promptHeading, promptArea, advanced.element,
-    section("Negative"), negativeArea, savedBlock, actionBlock, subjectBlock, notesBlock, soundBlock, status);
+    section("Negative"), negativeArea, targetSelect, savedBlock, actionBlock, subjectBlock, notesBlock, soundBlock, status);
   for (const [item, callback] of [[source, refresh], [generation, refresh], [action, paint]]) {
     if (!item) continue;
     const original = item.callback;
