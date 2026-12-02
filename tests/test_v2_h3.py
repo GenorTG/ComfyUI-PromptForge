@@ -151,8 +151,158 @@ class H3Tests(unittest.TestCase):
         self.assertEqual(seen[1]["settings"]["references"]["mode"], "i2v")
         self.assertIn("first_frame", seen[1]["artifacts"])
         self.assertNotIn("reference_audio", seen[1]["artifacts"])
-        self.assertIn("Previous part", seen[1]["settings"]["prompt"]["text"])
+        self.assertIn("The video so far ended with", seen[1]["settings"]["prompt"]["text"])
         self.assertEqual(result["artifacts"]["sequence_next"], 2)
+
+    def long_pipe(self, parts, mode=None, **continuity):
+        pipe = self.h3.H3SamplingSettings.execute(self.pipe(), seed=10).args[0]
+        if mode:
+            image = self.torch.zeros(1, 32, 32, 3)
+            pipe = self.h3.H3References.execute(pipe, mode=mode, first_frame=image if mode != "ref2v" else None,
+                last_frame=image + 1 if mode in ("l2v", "fl2v") else None,
+                reference_images={"item_0": image} if mode == "ref2v" else None).args[0]
+        pipe = self.h3.H3Continuity.execute(pipe, **continuity).args[0]
+        import json
+        return self.h3.H3Parts.execute(pipe, json.dumps(parts)).args[0]
+
+    def sequence(self, pipe, **kwargs):
+        """Runs Sequence with sampling and decoding replaced: (output, seeds sampled, encoded pipes)."""
+        seeds, encoded = [], []
+        real = self.h3.encode
+        def sample(p, **settings):
+            seeds.append(settings["seed"])
+            return p
+        def encode(p):
+            result = real(p)
+            encoded.append(result)
+            return result
+        with patch.object(self.h3, "sample", side_effect=sample), patch.object(self.h3, "encode", side_effect=encode), \
+                patch.object(self.h3, "decode", side_effect=lambda p, **kw: self.decoded(p, .5)):
+            return self.h3.H3Sequence.execute(pipe, **kwargs), seeds, encoded
+
+    def test_saved_takes_resume_and_only_changed_parts_render_again(self):
+        parts = [{"text": f"part {n}", "seconds": 1} for n in range(3)]
+        pipe = self.long_pipe(parts)
+        first, seeds, _ = self.sequence(pipe, run_name="resume", max_parts=2)
+        self.assertEqual(seeds, [10, 11])
+        self.assertIn("queue again", first.args[3])
+        rest, seeds, _ = self.sequence(pipe, run_name="resume")
+        self.assertEqual(seeds, [12])
+        # a new global seed keeps every saved take
+        reseeded = self.h3.H3SamplingSettings.execute(pipe, seed=99).args[0]
+        again, seeds, _ = self.sequence(reseeded, run_name="resume")
+        self.assertEqual(seeds, [])
+        self.assertEqual(again.args[1].shape, rest.args[1].shape)
+        self.assertIn("seed 10", again.args[3])
+        # part 2 changed: it and what continues from it render; changing back finds the old takes
+        changed = self.long_pipe([parts[0], {**parts[1], "seed": "7"}, parts[2]])
+        self.assertEqual(self.sequence(changed, run_name="resume")[1], [7, 12])
+        self.assertEqual(self.sequence(pipe, run_name="resume")[1], [])
+        # appending keeps what is made
+        self.assertEqual(self.sequence(self.long_pipe(parts + [{"text": "more", "seconds": 1}]), run_name="resume")[1], [13])
+        # how parts join is not a reason to render them
+        self.assertEqual(self.sequence(self.long_pipe(parts, transition="cut"), run_name="resume")[1], [])
+
+    def test_a_failed_run_keeps_the_finished_parts(self):
+        pipe = self.long_pipe([{"text": "a", "seconds": 1}, {"text": "b", "seconds": 1}])
+        count = []
+        def sample(p, **settings):
+            count.append(1)
+            if len(count) == 2:
+                raise RuntimeError("crash")
+            return p
+        with patch.object(self.h3, "sample", side_effect=sample), patch.object(self.h3, "decode", side_effect=lambda p, **kw: self.decoded(p)):
+            with self.assertRaisesRegex(RuntimeError, "crash"):
+                self.h3.H3Sequence.execute(pipe, run_name="crash")
+        self.assertEqual(self.sequence(pipe, run_name="crash")[1], [11])
+
+    def test_run_name_stays_inside_the_output_folder(self):
+        for name in ("../x", "a/b", ".hidden"):
+            with self.assertRaises(ValueError):
+                self.sequence(self.long_pipe([{"text": "a", "seconds": .2}]), run_name=name)
+
+    def test_continued_parts_deliver_their_full_length(self):
+        out, _, _ = self.sequence(self.long_pipe([{"text": "a", "seconds": 2}, {"text": "b", "seconds": 2}]))
+        first = self.h3.core.align_frame_count(48)
+        total = self.h3.core.align_frame_count(48 + 22) - 22 + first
+        self.assertEqual(out.args[1].shape[0], total)
+        self.assertGreaterEqual(total, 96)
+
+    def test_ref2v_keeps_its_references_in_every_part(self):
+        pipe = self.long_pipe([{"text": "a", "seconds": 1}, {"text": "b", "seconds": 1}], mode="ref2v")
+        _, _, encoded = self.sequence(pipe)
+        for part in encoded:
+            self.assertEqual(part["settings"]["references"]["mode"], "ref2v")
+            self.assertEqual(len(part["artifacts"]["reference_images"]), 1)
+        self.assertNotIn("minimax_keyframes", encoded[0]["artifacts"]["positive"][0][1])
+        self.assertEqual(len(encoded[1]["artifacts"]["positive"][0][1]["minimax_keyframes"]), 1)
+        self.assertEqual(encoded[1]["artifacts"]["continuation_overlap"], 22)
+
+    def test_last_frame_ends_the_whole_video(self):
+        parts = [{"text": n, "seconds": 1} for n in "abc"]
+        for mode, opening in (("fl2v", "i2v"), ("l2v", "t2v")):
+            _, _, encoded = self.sequence(self.long_pipe(parts, mode=mode))
+            self.assertEqual([p["settings"]["references"]["mode"] for p in encoded], [opening, "continue", "continue"])
+            anchors = [[k["resolved_frame_index"] for k in p["artifacts"]["positive"][0][1].get("minimax_keyframes", [])] for p in encoded]
+            self.assertEqual([len(a) for a in anchors], [int(mode == "fl2v"), 1, 2])
+            self.assertEqual(anchors[2][-1], encoded[2]["settings"]["format"]["frames"] - 1)
+
+    def test_review_answers_steer_the_run(self):
+        from types import SimpleNamespace
+        pipe = self.long_pipe([{"text": n, "seconds": 1} for n in "abc"])
+        replies = iter([{"action": "render", "text": "broken", "seed": "5"}, None, {"action": "approve"}, {"action": "stop"}])
+        shown = []
+        def ask(node, payload):
+            shown.append(payload)
+            reply = next(replies)
+            if reply is None:
+                return {"action": "render", "text": payload["text"], "seed": "5"}
+            return reply
+        h3_sequence = self.runtime.pack.v2.h3_sequence
+        server = h3_sequence.PromptServer.instance
+        with patch.object(h3_sequence.h3_runs, "ask", side_effect=ask), patch.object(server, "client_id", "page"), \
+                patch.object(server, "send_progress_text"), patch.object(self.h3.H3Sequence, "hidden", SimpleNamespace(unique_id="4"), create=True):
+            # the broken prompt is refused, the part renders again with seed 5, is approved, and part 2 stops the run
+            replies = iter([{"action": "render", "text": "", "seed": ""}, None, {"action": "approve"}, {"action": "stop"}])
+            out, seeds, _ = self.sequence(pipe, run_name="review", review=True)
+        self.assertEqual(seeds, [10, 5, 11])
+        self.assertTrue(shown[1]["notice"])
+        self.assertIn("Stopped after part 2 of 3", out.args[3])
+        self.assertTrue(self.runtime.pack.v2.h3_sequence.h3_runs.unfinished["review"])
+        self.assertEqual(self.sequence(pipe, run_name="review")[1], [12])
+
+    def test_story_leads_raw_parts_and_finished_prompts_stay_whole(self):
+        pipe = self.long_pipe([{"text": "a walk", "seconds": .2}])
+        pipe = self.h3.H3Parts.execute(pipe, '[{"text":"a walk","seconds":0.2}]', story="A red fox.").args[0]
+        text = self.sequence(pipe)[0].args[0]["artifacts"]["text"]
+        self.assertIn("[Shot 1] A red fox.\n a walk", text)
+        whole = text
+        import json
+        pipe = self.h3.H3Parts.execute(pipe, json.dumps([{"text": whole, "seconds": .2}]), story="A red fox.").args[0]
+        self.assertEqual(self.sequence(pipe)[0].args[0]["artifacts"]["text"], whole)
+
+    def test_colour_anchor_eases_toward_the_first_part_and_stays_small(self):
+        anchor_color = self.runtime.pack.v2.h3_sequence.anchor_color
+        images = self.torch.full((120, 4, 4, 3), .6)
+        result = anchor_color(images, self.torch.full((3,), .2), 22)
+        self.assertAlmostEqual(result[22, 0, 0, 0].item(), .6, 5)
+        self.assertAlmostEqual(result[-1, 0, 0, 0].item(), .6 - 6 / 255, 5)
+
+    def test_repair_stalls_leaves_a_held_frame_when_blending_would_double_the_picture(self):
+        torch = self.torch
+        # a small step between the neighbours is blended, a large one stays held
+        small = torch.linspace(0, .2, 20).view(-1, 1, 1, 1).expand(20, 16, 16, 3).clone()
+        small[10] = small[9]
+        blended = self.h3.repair_stalls(small, 20)
+        self.assertAlmostEqual(blended[10, 0, 0, 0].item(), (small[9, 0, 0, 0].item() + small[11, 0, 0, 0].item()) / 2, places=5)
+        big = torch.zeros(20, 16, 16, 3)
+        for index in range(11, 20):
+            big[index, :, :8] = 1.0
+        for index in range(0, 10):
+            big[index, :, :int(index * 0.8)] = 1.0
+        big[10] = big[9]
+        held = self.h3.repair_stalls(big, 20)
+        self.assertTrue(torch.equal(held[10], big[10]))
 
     def test_refine_reencodes_keyframes_on_upscaled_grid(self):
         pipe = self.h3.H3References.execute(self.pipe(), mode="i2v", frame_fit="crop to workflow aspect", first_frame=self.torch.zeros(1, 32, 32, 3)).args[0]
