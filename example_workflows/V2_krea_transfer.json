@@ -1194,7 +1194,8 @@
           "nag_tau": 2.5,
           "nag_alpha": 0.25,
           "easycache": false,
-          "easycache_threshold": 0.2
+          "easycache_threshold": 0.2,
+          "second_stage": true
         }
       },
       "widgets_values": [
@@ -1212,7 +1213,8 @@
         2.5,
         0.25,
         false,
-        0.2
+        0.2,
+        true
       ],
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
@@ -1364,13 +1366,19 @@
         "promptforge_v2_widget_values": {
           "method": "SesquiLSR Wan 2.1",
           "scale": 1.41,
-          "enabled": false
+          "enabled": false,
+          "mode": "percent simplified",
+          "percent": 200.0,
+          "megapixels": 2.0
         }
       },
       "widgets_values": [
         "SesquiLSR Wan 2.1",
         1.41,
-        false
+        false,
+        "percent simplified",
+        200.0,
+        2.0
       ],
       "color": "#7a3b8a",
       "bgcolor": "#3d2248"

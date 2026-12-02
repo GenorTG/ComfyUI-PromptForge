@@ -378,6 +378,11 @@ def upgrade(catalogue, data):
         if not added:
             continue
         node["widgets_values"] = node.get("widgets_values", []) + [catalogue.default(wkind, options) for _, wkind, options in added]
+        if kind == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE" and any(name == "mode" for name, _, _ in added):
+            # a scale somebody set keeps working: the new default mode is a percentage
+            names = [name for name, _, _ in catalogue.widgets(kind)]
+            if abs(float(node["widgets_values"][names.index("scale")]) - 1.41) > 0.005:
+                node["widgets_values"][names.index("mode")] = "scale per side"
         named = node.get("properties", {}).get("promptforge_v2_widget_values")
         if isinstance(named, dict):
             named.update({name: catalogue.default(wkind, options) for name, wkind, options in added})

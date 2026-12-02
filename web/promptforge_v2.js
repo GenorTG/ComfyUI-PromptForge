@@ -538,7 +538,11 @@ app.registerExtension({
     const configureValues = nodeType.prototype.configure;
     nodeType.prototype.configure = function (info) {
       const saved = (this.widgets || []).filter((item) => item.serialize !== false).length;
-      if (Array.isArray(info?.widgets_values) && info.widgets_values.length === saved - 1) info = { ...info, widgets_values: [...info.widgets_values, ""] };
+      if (Array.isArray(info?.widgets_values) && info.widgets_values.length === saved - 1) {
+        // a node ending in a text panel is missing that panel's empty slot; any other is missing its newest widget, which keeps its default
+        const last = this.widgets[this.widgets.length - 1];
+        info = { ...info, widgets_values: [...info.widgets_values, last.options?.serialize === false ? "" : last.value] };
+      }
       return configureValues.call(this, info);
     };
     const created = nodeType.prototype.onNodeCreated;
