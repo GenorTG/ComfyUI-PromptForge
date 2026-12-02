@@ -122,6 +122,21 @@ class PromptTests(unittest.TestCase):
         self.assertNotIn("overall_soundscape:\ncrickets and a distant river\n", text)
         self.assertIn("never repeat it word for word", generate.call_args_list[2].kwargs["user_prompt"])
 
+    def test_an_idea_keeps_the_shot_angle_and_camera_settings_as_a_binding_framing_line(self):
+        pipe = self.contracts.new_pipe("krea2")
+        plain = self.prompts.ImagePrompt.execute(pipe, source="idea", text="a woman doing a tree pose").args[0]["settings"]["prompt"]
+        self.assertNotIn("Framing", plain["text"])
+        framed = self.prompts.ImagePrompt.execute(pipe, source="idea", text="a woman doing a tree pose", shot="full body", angle="front view").args[0]["settings"]["prompt"]
+        self.assertTrue(framed["text"].startswith("a woman doing a tree pose\nFraming: full body shot with the whole figure from head to feet in frame"))
+        self.assertIn("open space above the head and below the feet", framed["text"])
+        self.assertIn("front view", framed["text"])
+        self.assertEqual(framed["shot"], "full body")
+        wide = self.prompts.ImagePrompt.execute(pipe, source="idea", text="a woman doing a tree pose", shot="wide shot").args[0]["settings"]["prompt"]
+        self.assertIn("plenty of open space around the figure", wide["text"])
+        # a close-up in the written prompt is caught, and "not a close-up" is not
+        self.assertTrue(self.prompts._TIGHT_FRAMING.search("A close-up of her face"))
+        self.assertFalse(self.prompts._TIGHT_FRAMING.search("Not a close-up: the whole figure is in frame"))
+
     def test_exhausted_repairs_block_output(self):
         pipe = self.prompts.ImagePrompt.execute(self.contracts.new_pipe("moss_image"), source="idea", text="portrait").args[0]
         with patch.object(self.service.PROMPTFORGE_PromptEnhancer, "_generate", return_value="I need to write a face description, so let me think about it first.") as generate:
