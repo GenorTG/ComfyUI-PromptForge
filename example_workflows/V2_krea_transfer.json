@@ -325,7 +325,9 @@
           "orientation": "portrait",
           "width": 1024,
           "height": 1024,
-          "batch_size": 1
+          "batch_size": 1,
+          "seed": 0,
+          "control_after_generate": "fixed"
         }
       },
       "widgets_values": [
@@ -336,7 +338,9 @@
         "portrait",
         1024,
         1024,
-        1
+        1,
+        0,
+        "fixed"
       ],
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
@@ -892,7 +896,8 @@
           "soundscape": "",
           "music": "N/A",
           "generation": "image",
-          "idea_advanced": ""
+          "idea_advanced": "",
+          "negative_goes_to": "writer and encoder"
         }
       },
       "widgets_values": [
@@ -910,7 +915,8 @@
         "",
         "N/A",
         "image",
-        ""
+        "",
+        "writer and encoder"
       ],
       "color": "#2a6b5f",
       "bgcolor": "#1b403a"
@@ -984,7 +990,10 @@
           "thinking": "off",
           "checks": "strict",
           "retries": "1",
-          "length_words": 0
+          "length_words": 0,
+          "thinking_tokens": 2048,
+          "agentic": false,
+          "revisions": 1
         }
       },
       "widgets_values": [
@@ -1001,7 +1010,10 @@
         "off",
         "strict",
         "1",
-        0
+        0,
+        2048,
+        false,
+        1
       ],
       "color": "#4a7a35",
       "bgcolor": "#2c4421"
@@ -1624,11 +1636,13 @@
         "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAVE",
         "promptforge_role": "save_image",
         "promptforge_v2_widget_values": {
-          "filename_prefix": "PromptForge/krea_transfer"
+          "filename_prefix": "PromptForge/krea_transfer",
+          "save": true
         }
       },
       "widgets_values": [
-        "PromptForge/krea_transfer"
+        "PromptForge/krea_transfer",
+        true
       ],
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
