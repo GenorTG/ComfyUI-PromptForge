@@ -135,13 +135,18 @@ _ACT_ALIASES = {"doggy style": ("doggy", "doggystyle"), "spooning": ("spoon posi
 # a pose told in plain words rather than by name gets the same arrangement, when the request is tagged explicit
 _PLAIN_ACTS = (("doggy style", re.compile(r"(?is)(?:on all fours|hands and knees).{0,100}behind her|behind her.{0,100}(?:on all fours|hands and knees)")),
                ("missionary", re.compile(r"(?is)(?:lies|lying|on) (?:flat )?on her back.{0,120}(?:on top of her|between her (?:legs|thighs))|on top of her.{0,120}between her (?:legs|thighs)")),
+               ("cunnilingus", re.compile(r"(?is)\b(?:cunnilingus|(?:face|mouth|tongue|head) between her (?:thighs|legs)|(?:licks|eats|kisses) her (?:pussy|vulva|clit\w*)|eating her out)\b")),
+               ("kneeling blowjob", re.compile(r"(?is)\b(?:blow ?job|fellatio|(?:takes|sucks|licks|has) (?:his )?(?:penis|cock|dick|shaft)|penis in her mouth)\b")),
                ("cowgirl", re.compile(r"(?is)(?:he lies|lying|on) on his back.{0,100}(?:she (?:straddles|rides|sits on)|riding him|straddling him)|(?:straddles|riding|straddling) him.{0,100}on his back")))
 
 
 def _named_act(text, kind):
     lowered, best = text.lower(), None
-    for tail, pattern in _PLAIN_ACTS:
+    # an oral act is told with the same body words as a position, so it is looked for first
+    for tail, pattern in sorted(_PLAIN_ACTS, key=lambda entry: entry[0] not in ("cunnilingus", "kneeling blowjob")):
         if _EXPLICIT.search(text) and pattern.search(text):
+            if tail == "kneeling blowjob" and re.search(r"(?i)\b(?:lies|lying)\b", text):
+                tail = "lying blowjob"
             label = next((label for label in _store.labels(kind) if label.split(" - ", 1)[-1].lower() == tail), None)
             if label:
                 return label
