@@ -694,6 +694,58 @@ def repair_stalls(images, count):
     return repaired
 
 
+def fill_hole(wave, start, rate):
+    """H3 often falls almost silent for up to a second where its replayed sound ends (measured: a steady harbour dropping to a tenth).
+    A steady bed that drops out there is carried on by the second before it, played back and forth."""
+    window, span = round(.05 * rate), round(1.2 * rate)
+    if start < rate or wave.shape[-1] < start + span + rate:
+        return wave
+
+    def levels(part):
+        return part.mean((0, 1)).unfold(0, window, window).square().mean(-1).sqrt()
+
+    before, bed, hole = levels(wave[..., start - rate:start]), wave[..., start - rate:start], levels(wave[..., start:start + span])
+    target = min(float(before.median()), float(levels(wave[..., start + span:start + span + 2 * rate]).median()))
+    # speech or music with its own pauses is left alone
+    if target < 1e-4 or float(before.std() / before.median().clamp(min=1e-6)) > .35 or float(hole.min()) > .4 * target:
+        return wave
+    missing = (1 - hole / (.8 * target)).clamp(0, 1)
+    missing = torch.nn.functional.interpolate(missing[None, None], span, mode="linear")[0, 0]
+    carried = torch.cat((bed.flip(-1), bed), -1)[..., :span] * (target / before.median().clamp(min=1e-6))
+    filled = wave.clone()
+    filled[..., start:start + span] += carried * missing.sqrt()
+    return filled
+
+
+def join_audio(left, right, shared, rate):
+    """The two tracks as one: the first `shared` samples of the new one replay the end of the old one."""
+    if not shared:
+        # two different places: no overlap to blend, only keep the splice from clicking
+        edge = min(round(.08 * rate), left.shape[-1], right.shape[-1])
+        ramp = torch.linspace(0, 1, edge, device=left.device, dtype=left.dtype)
+        left, right = left.clone(), right.clone()
+        left[..., left.shape[-1] - edge:] *= ramp.flip(0)
+        right[..., :edge] *= ramp
+        return torch.cat((left, right), -1)
+    # The replay comes back some milliseconds early or late (the audio latent's grid does not fall on the video's): line it up first
+    reach = min(round(.025 * rate), shared // 4)
+    old = left[..., -shared:].mean((0, 1))
+    new = torch.nn.functional.pad(right[..., :shared].mean((0, 1)), (reach, reach))
+    match = torch.nn.functional.conv1d(new[None, None], old[None, None])[0, 0]
+    energy = torch.nn.functional.avg_pool1d(new[None, None].square(), shared, 1)[0, 0] * shared
+    match = match / (old.norm() * energy.sqrt()).clamp(min=1e-8)
+    best = int(match.argmax())
+    alike = float(match[best])
+    lag = best - reach
+    if alike > .5 and lag:
+        right = right[..., lag:] if lag > 0 else torch.nn.functional.pad(right, (-lag, 0))
+    weight = torch.linspace(0, 1, shared, device=left.device, dtype=left.dtype)
+    # copies of one sound add in amplitude, unrelated ones in power
+    fall, rise = (1 - weight, weight) if alike > .5 else ((1 - weight).sqrt(), weight.sqrt())
+    blended = torch.cat((left[..., :-shared], left[..., -shared:] * fall + right[..., :shared] * rise, right[..., shared:]), -1)
+    return fill_hole(blended, left.shape[-1], rate)
+
+
 def join(previous, current, overlap_frames=0, transition="crossfade", level=True):
     checked(previous)
     checked(current)
@@ -721,6 +773,12 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
         images[kept:left.shape[0]] = left[kept:]
     images[left.shape[0]:kept + changed] = head[n:]
     images[kept + changed:] = right[changed:]
+    seam = left.shape[0]
+    if n and level and transition == "cut" and seam < images.shape[0]:
+        # the model's own light often steps where its replayed frames end; carry the last level across and let it go
+        step = (images[seam - 1] - images[seam]).mean((0, 1)).clamp(-.02, .02)
+        count = min(48, images.shape[0] - seam)
+        images[seam:seam + count] = (images[seam:seam + count] + step * torch.linspace(1, 0, count).to(step).view(-1, 1, 1, 1)).clamp(0, 1)
     rate = la["sample_rate"]
     lw = la["waveform"]
     rw = ra["waveform"]
@@ -738,12 +796,8 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
         return torch.nn.functional.pad(wave[..., :length], (0, max(0, length - wave.shape[-1])))
     lw = fit(lw, round(left.shape[0] / fps * rate))
     rw = fit(rw, round(right.shape[0] / fps * rate))
-    ns = min(round(n / fps * rate), lw.shape[-1], rw.shape[-1])
-    if ns and transition == "crossfade":
-        weight = torch.linspace(0, 1, ns, device=lw.device, dtype=lw.dtype)
-        wave = torch.cat((lw[..., :-ns], lw[..., -ns:] * (1 - weight) + rw[..., :ns] * weight, rw[..., ns:]), -1)
-    else:
-        wave = torch.cat((lw, rw[..., ns:]), -1)
+    # the picture may cut where the sound still has to blend
+    wave = join_audio(lw, rw, min(round(n / fps * rate), lw.shape[-1], rw.shape[-1]), rate)
     wave = fit(wave, round(images.shape[0] / fps * rate))
     fmt = dict(current["settings"]["format"], frames=images.shape[0], seconds=images.shape[0] / fps,
                width=images.shape[2], height=images.shape[1])

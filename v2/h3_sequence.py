@@ -63,6 +63,9 @@ class H3Parts(io.ComfyNode):
             item = {"text": text, "seconds": seconds, "source": source}
             if "seed" in part:
                 item["seed"] = int(part["seed"]) % 2**64
+            # a cut: this part takes nothing from the one before it
+            if index and part.get("new_scene"):
+                item["new_scene"] = True
             if seed_policy == "explicit" and "seed" not in item:
                 raise ValueError(f"Part {index + 1} needs an explicit seed.")
             plan.append(item)
@@ -77,14 +80,15 @@ class H3Continuity(io.ComfyNode):
         return schema("CONTINUITY", "Continuity", [Pipe.Input("pipe", optional=True),
             io.Combo.Input("mode", options=["independent", "last_frame", "continue"], default="continue"),
             io.Int.Input("carried_frames", default=22, min=1, max=3600),
-            io.Combo.Input("transition", options=["cut", "crossfade"], default="crossfade"),
+            io.Combo.Input("transition", options=["cut", "crossfade"], default="cut",
+                           tooltip="The picture at a join. cut: the new part takes over where its replayed frames end. crossfade blends the replay, which doubles anything that moved."),
             io.Int.Input("overlap_frames", default=0, min=0, max=3600),
             io.Boolean.Input("match_levels", default=True, tooltip="Match each part's brightness, colour and contrast to the end of the previous part."),
             io.Boolean.Input("anchor_color", default=False, optional=True,
                              tooltip="Against drift over many parts: each later part moves half way back to the first part's average colour, at most 6 levels of 255.")])
 
     @classmethod
-    def execute(cls, pipe=None, mode="continue", carried_frames=22, transition="crossfade", overlap_frames=0, match_levels=True, anchor_color=False):
+    def execute(cls, pipe=None, mode="continue", carried_frames=22, transition="cut", overlap_frames=0, match_levels=True, anchor_color=False):
         pipe = ensure_pipe(pipe, family="minimax_h3")
         from .h3 import checked
         checked(pipe)
@@ -101,6 +105,16 @@ def story_note(prompt):
     return (summary.group(1) if summary else body).strip()[:400], (shots[-1] if shots else body).strip()[-700:]
 
 
+_MUSIC = re.compile(r"(?ms)^non_diegetic_music:\s*(.*)\Z")
+_SOUND = re.compile(r"(?ms)^overall_soundscape:\s*(.*?)(?=^non_diegetic_music:|\Z)")
+
+
+def same_music(text, previous):
+    """A part that carries on keeps the music of the part before: a new score at a join is heard as a cut."""
+    before, here = _MUSIC.search(previous), _MUSIC.search(text)
+    return text[:here.start(1)] + before.group(1).strip() if before and here else text
+
+
 def writer_brief(pipe, index, clips, overlap):
     """What the writer is told about the whole video before it writes one part."""
     parts = pipe["settings"]["parts"]
@@ -112,15 +126,24 @@ def writer_brief(pipe, index, clips, overlap):
     descriptions += [item["description"] for item in pipe["settings"].get("references", {}).get("descriptions", []) if item.get("description")]
     if descriptions:
         lines.append("Reference descriptions:\n" + "\n".join(descriptions))
+    new_scene = parts["plan"][index].get("new_scene", False)
     if clips:
         earlier = list(enumerate(clips, 1))[-4:]
         lines.append("Already made, never show these events again:\n" + "\n".join(
             f"- Part {number}: {story_note(clip['artifacts']['text'])[0]}" for number, clip in earlier))
-        lines.append("The video so far ended with: " + story_note(clips[-1]["artifacts"]["text"])[1])
+        if new_scene:
+            lines.append("The video cuts to a new scene here: open it fresh, with its own first shot, and carry over only what holds for every part.")
+        else:
+            lines.append("The video so far ended with: " + story_note(clips[-1]["artifacts"]["text"])[1])
+            sound = _SOUND.search(clips[-1]["artifacts"]["text"])
+            if sound:
+                lines.append("The sound runs on without a break. Keep the same background sounds at the same loudness, named as here, and only add the sounds of the new actions: "
+                             + sound.group(1).strip())
     if overlap > 1:
-        lines.append(f"The first {overlap / 24:.2f} seconds of this clip are already filmed and show that ending. Open on exactly that moment, same place, "
-                     f"subjects, clothes, light and camera, and put the new action after {overlap / 24:.2f} seconds. "
-                     "Describe it as one continuous scene: never mention parts, replays or earlier footage.")
+        lines.append(f"The first {overlap / 24:.2f} seconds of this clip are already filmed: they are the end of that last shot, with its action still in progress. "
+                     "Begin [Shot 1] by describing that ongoing action itself, every person and object exactly where and how it ended (what is held, filled, open or worn), "
+                     f"and let the new action grow out of it after about {overlap / 24:.1f} seconds. It is one unbroken shot with the same camera, framing, place, "
+                     "clothes and light: no new shot, no opening and no cut at that moment.")
     lines.append("This is the final part: bring the video to a close." if index + 1 == total else
                  "More parts follow: end with the action still under way.")
     return "\n".join(lines)
@@ -142,14 +165,16 @@ def part_pipe(pipe, index, previous):
     plan = pipe["settings"]["parts"]["plan"]
     continuity = pipe["settings"].get("continuity", {})
     how = continuity.get("mode", "continue")
+    linked = how != "independent" and len(plan) > 1
+    if plan[index].get("new_scene"):
+        how = "independent"
     base = pipe["settings"].get("references", {}).get("mode", "t2v")
     refs = dict(pipe["settings"].get("references", {}))
     artifacts = {"text": plan[index]["text"]}
-    linked = how != "independent" and len(plan) > 1
     # a last frame ends the video, not its first part
     if linked and base in ("l2v", "fl2v"):
-        if index == 0:
-            refs["mode"] = "i2v" if base == "fl2v" else "t2v"
+        if index == 0 or plan[index].get("new_scene"):
+            refs["mode"] = "i2v" if base == "fl2v" and index == 0 else "t2v"
         if index == len(plan) - 1:
             artifacts["end_frame"] = require(pipe, "last_frame")
     if previous is not None and how != "independent":
@@ -188,6 +213,7 @@ def written(working, part, brief, writer_model, seed):
         for name in ("origin", "speech"):
             prompt.pop(name, None)
     prompt.update(text=part["text"], source=part.get("source", "raw"))
+    prompt.pop("brief", None)
     if prompt["source"] == "raw":
         working = evolve(working, section="prompt", settings=prompt, invalidate=("writer",))
         text = part["text"]
@@ -205,7 +231,7 @@ def written(working, part, brief, writer_model, seed):
             settings=dict(working["settings"]["references"], mode="i2v"),
             artifacts={"first_frame": require(working, "reference_video")[-1:].clone(), "reference_images": []},
             invalidate=("last_frame", "reference_video", "reference_audio"))
-    writer_pipe = evolve(writer_pipe, section="prompt", settings=dict(prompt, facts=part["text"], text=part["text"] + "\n\n" + brief),
+    writer_pipe = evolve(writer_pipe, section="prompt", settings=dict(prompt, brief=brief),
                          invalidate=("writer",))
     writer_pipe = H3PromptWriter.execute(writer_pipe, writer_model=writer_model, seed=seed % 2**32, **working["settings"].get("writer_options", {})).args[0]
     comfy.model_management.unload_all_models()
@@ -245,7 +271,7 @@ def restore(working, record, tensors, name="video"):
                   artifacts=artifacts)
 
 
-def preview_file(previous, current, overlap, continuity):
+def preview_file(previous, current, overlap, transition, level):
     """A temporary video of the join and the new part, for the review panel."""
     from . import h3
     if previous is not None:
@@ -253,7 +279,7 @@ def preview_file(previous, current, overlap, continuity):
         audio = previous["artifacts"]["audio"]
         tail = evolve(previous, artifacts={"images": previous["artifacts"]["images"][-count:],
                       "audio": dict(audio, waveform=audio["waveform"][..., -round(count / 24 * audio["sample_rate"]):])})
-        current = h3.join(tail, current, overlap, continuity.get("transition", "crossfade"), continuity.get("match_levels", True))
+        current = h3.join(tail, current, overlap, transition, level)
     saved = video_save.PROMPTFORGE_SaveVideo().save(current["artifacts"]["images"], 24, "PromptForge_review", "h264 (cpu x264)", "fast",
         "quality", 20, 40, "8", False, False, False, audio=current["artifacts"]["audio"], audio_bitrate_kbps=192)
     return saved["ui"]["images"][0]
@@ -302,9 +328,10 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         comfy.model_management.throw_exception_if_processing_interrupted()
         part = plan[index]
         previous = clips[-1] if clips else None
+        cut = part.get("new_scene", False)
         working, overlap = part_pipe(pipe, index, previous)
         seed = part.get("seed", (sampling["first"]["seed"] + (index if policy == "increment" else 0)) % 2**64)
-        linked = previous is not None and continuity.get("mode", "continue") != "independent"
+        linked = previous is not None and not cut and continuity.get("mode", "continue") != "independent"
         key = None
         if runs:
             key = h3_runs.fingerprint(pipe, part, previous["artifacts"].get("take") if linked else None,
@@ -318,6 +345,8 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 status(f"Part {index + 1}/{len(plan)}: rendering")
                 if edited is None:
                     prompted = written(working, part, writer_brief(pipe, index, clips, overlap), writer_model, writer_seed)
+                    if linked and part.get("source", "raw") != "raw":
+                        prompted = evolve(prompted, artifacts={"text": same_music(prompted["artifacts"]["text"], previous["artifacts"]["text"])})
                 else:
                     prompted = evolve(working, section="prompt", settings=dict(working["settings"].get("prompt", {}), source="raw"),
                                       artifacts={"text": edited[0], "writer": edited[1]})
@@ -340,16 +369,19 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                              invalidate=("model", "clip", "vae", "audio_vae", "decode_vae", "latent", "positive", "negative", "first_pass_audio"))
             comfy.model_management.unload_all_models()
             comfy.model_management.soft_empty_cache()
-            join_overlap = overlap or continuity.get("overlap_frames", 0)
-            if continuity.get("anchor_color", False) and clips:
-                anchor_color(decoded["artifacts"]["images"], clips[0]["artifacts"]["images"][::4].float().mean((0, 1, 2)), overlap)
+            # a new scene is a plain cut: nothing overlaps and its colours are its own
+            join_overlap = 0 if cut else overlap or continuity.get("overlap_frames", 0)
+            transition = "cut" if cut else continuity.get("transition", "crossfade")
+            level = not cut and continuity.get("match_levels", True)
+            if continuity.get("anchor_color", False) and clips and not cut:
+                anchor_color(decoded["artifacts"]["images"], clips[-1]["artifacts"]["scene_color"], overlap)
             if not review or (not fresh and record["approved"]):
                 break
             notice = ""
             while True:
                 status(f"Part {index + 1}/{len(plan)}: waiting for your review")
                 reply = h3_runs.ask(node_id, {"index": index, "total": len(plan), "text": record["text"], "seed": str(record["seed"]),
-                    "video": preview_file(previous, decoded, join_overlap, continuity), "notice": notice,
+                    "video": preview_file(previous, decoded, join_overlap, transition, level), "notice": notice,
                     "can_rewrite": part.get("source", "raw") != "raw" and writer_model is not None})
                 if reply["action"] != "render":
                     break
@@ -379,16 +411,20 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         if keep_first and "first_video" in tensors and (index == 0 or first_pass is not None):
             first = h3.decode(restore(working, record, tensors, "first_video"), **pipe["settings"].get("decode", {}))
             first = {**first, "artifacts": {"images": first["artifacts"]["images"].to("cpu"), "audio": first["artifacts"]["audio"]}}
-            first_pass = h3.join(first_pass, first, join_overlap, continuity.get("transition", "crossfade"), continuity.get("match_levels", True)) if first_pass is not None else first
+            first_pass = h3.join(first_pass, first, join_overlap, transition, level) if first_pass is not None else first
             del first
         else:
             first_pass = None
-        assembled = h3.join(assembled, decoded, join_overlap, continuity.get("transition", "crossfade"), continuity.get("match_levels", True)) if assembled is not None else decoded
-        clips.append({**decoded, "artifacts": {name: decoded["artifacts"][name] for name in ("images", "audio", "text", "writer", "take")}})
+        assembled = h3.join(assembled, decoded, join_overlap, transition, level) if assembled is not None else decoded
+        scene_color = decoded["artifacts"]["images"][::4].float().mean((0, 1, 2)) if cut or not clips else clips[-1]["artifacts"]["scene_color"]
+        # only the ending is needed again, to go on from and to preview the join: whole parts held twice push a long video into swap
+        ending = decoded["artifacts"]["images"][-(continuity.get("carried_frames", 22) + 48):].clone()
+        clips.append({**decoded, "artifacts": {**{name: decoded["artifacts"][name] for name in ("audio", "text", "writer", "take")},
+                                               "images": ending, "scene_color": scene_color}})
         comfy.model_management.unload_all_models()
         comfy.model_management.soft_empty_cache()
         source = "rendered" if fresh else "saved take"
-        report.append(f"Part {index + 1}/{len(plan)}: {source}, {part.get('source', 'raw')}, seed {record['seed']}, "
+        report.append(f"Part {index + 1}/{len(plan)}: {'new scene, ' if cut else ''}{source}, {part.get('source', 'raw')}, seed {record['seed']}, "
                       f"{decoded['artifacts']['images'].shape[0] - overlap} new frames")
         if stop:
             break

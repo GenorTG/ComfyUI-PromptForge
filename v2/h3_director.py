@@ -16,6 +16,8 @@ from . import focus
 
 Pipe = io.Custom(PIPE)
 Writer = io.Custom("PROMPTFORGE_V2_WRITER_MODEL")
+# what the reference board's pictures are in the modes that work from frames
+FRAMES = {"i2v": ("first",), "l2v": ("last",), "fl2v": ("first", "last")}
 WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "temperature", "top_p", "top_k", "repetition_penalty", "presence_penalty", "thinking", "checks", "retries",
                   "length_words", "thinking_tokens", "agentic", "revisions")
 
@@ -70,6 +72,12 @@ class H3Director(io.ComfyNode):
         references = settings_for(H3References, saved.get("references", {}))
         if references["mode"] in ("ref2v", "continue") and parse(items):
             pipe = ReferenceManager.execute(pipe, items=items, sam3_checkpoint=sam3_checkpoint).args[0]
+        elif references["mode"] in FRAMES and parse(items):
+            # the board's pictures are the frames, in order; a wired input wins
+            pictures = ReferenceManager.execute(pipe, items=items, sam3_checkpoint=sam3_checkpoint).args[0]["artifacts"]["reference_images"]
+            frames = dict(zip(FRAMES[references["mode"]], pictures))
+            first_frame = frames.get("first") if first_frame is None else first_frame
+            last_frame = frames.get("last") if last_frame is None else last_frame
         pipe = H3Format.execute(pipe, image=first_frame, seed=seed % 2**32, **settings_for(H3Format, saved.get("format", {}))).args[0]
         pipe = H3References.execute(pipe, first_frame=first_frame, last_frame=last_frame, reference_video=source_video,
                                     reference_audio=source_audio, **references).args[0]

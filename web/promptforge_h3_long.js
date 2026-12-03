@@ -83,7 +83,13 @@ export function partCards(node, inherit = "as the Prompt node", empty = "What ha
     // one block, so a narrow node wraps these four together
     const order = element("span", "display:flex;gap:4px;margin-left:auto");
     order.append(up, down, button("⧉", "Duplicate", () => edit(() => parts.splice(index + 1, 0, { ...part }))), remove);
-    top.append(element("b", "", { textContent: `Part ${index + 1}` }), seconds, element("span", "opacity:.7", { textContent: "s" }), source, seed,
+    const scene = element("label", "display:flex;gap:3px;align-items:center;cursor:pointer", {
+      title: "Off: this part carries straight on from the one before, as one shot. On: it cuts to a new scene and takes no frames from it." });
+    const cut = element("input", "", { type: "checkbox", checked: Boolean(part.new_scene) });
+    cut.addEventListener("change", () => { if (cut.checked) part.new_scene = true; else delete part.new_scene; save(); });
+    scene.append(cut, "new scene");
+    if (index === 0) scene.style.display = "none";
+    top.append(element("b", "", { textContent: `Part ${index + 1}` }), seconds, element("span", "opacity:.7", { textContent: "s" }), source, seed, scene,
       button("New take", "Give this part a new seed. With a run_name, this part and the ones continuing from it render again.", () => edit(() => { part.seed = newSeed(); })),
       order);
     const text = element("textarea", FIELD + ";width:100%;height:72px;resize:vertical;padding:5px", { value: part.text || "",

@@ -65,7 +65,7 @@
       "seed": 0,
       "parts_json": "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
       "story": "",
-      "settings": "{\"references\": {\"mode\": \"t2v\"}, \"format\": {\"width\": 960, \"height\": 544, \"seconds\": 5.0, \"aspect\": \"16:9\", \"megapixels\": 0.5}, \"upscale\": {\"enabled\": true, \"mode\": \"percent simplified\", \"percent\": 200.0, \"megapixels\": 1.0}, \"continuity\": {\"mode\": \"continue\"}, \"performance\": {\"ffn_chunks\": 2}, \"speedup\": {\"sol_attention\": true}}",
+      "settings": "{\"references\": {\"mode\": \"t2v\"}, \"format\": {\"width\": 960, \"height\": 544, \"seconds\": 5.0, \"aspect\": \"16:9\", \"megapixels\": 0.5}, \"upscale\": {\"enabled\": true, \"mode\": \"percent simplified\", \"percent\": 200.0, \"megapixels\": 1.0}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}, \"performance\": {\"ffn_chunks\": 2}, \"speedup\": {\"sol_attention\": true}}",
       "notes": "{}",
       "items": "[]",
       "sam3_checkpoint": "auto",
@@ -83,7 +83,7 @@
     "inputs": {
       "enabled": true,
       "save": true,
-      "filename_prefix": "video/PromptForge/h3_multipart_t2v_first_pass",
+      "filename_prefix": "video/PromptForge/h3_long_video_first_pass",
       "pipe": [
         "4",
         0
@@ -141,7 +141,7 @@
     "class_type": "PROMPTFORGE_V2_H3_PREVIEW_SAVE",
     "inputs": {
       "save": true,
-      "filename_prefix": "video/PromptForge/h3_multipart_t2v_second_pass",
+      "filename_prefix": "video/PromptForge/h3_long_video_second_pass",
       "encoder_preset": "high quality",
       "codec": "h265 (cpu x265)",
       "speed": "slow",
