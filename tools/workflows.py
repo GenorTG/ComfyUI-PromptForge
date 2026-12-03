@@ -24,6 +24,7 @@ import argparse
 import copy
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -813,6 +814,22 @@ def widen(data, kind, width):
 
 GUIDES = PACK / "presets" / "workflow_guides.md"
 GUIDE_WIDTH = 760
+GUIDE_CHARS = 135   # characters on one line of a note that wide
+
+
+def guide_height(text):
+    """How tall a note has to be to show this Markdown without scrolling, at ComfyUI's default text size."""
+    height, previous = 34, None
+    for line in filter(None, text.splitlines()):
+        kind = "title" if line.startswith("# ") else "heading" if line.startswith("## ") else "row" if line.startswith("|") else \
+               "item" if re.match(r"(-|\d+\.) ", line) else "text"
+        if kind == "row" and not line.strip("|-: "):
+            continue
+        if previous and not (kind == previous and kind in ("row", "item")):
+            height += 13 if previous == "title" else 10
+        height += {"title": 24, "heading": 19}.get(kind) or math.ceil(len(line) / GUIDE_CHARS) * 12 + {"row": 11, "item": 1}.get(kind, 0)
+        previous = kind
+    return height
 
 
 def guide_keys(catalogue, data):
@@ -842,21 +859,21 @@ def guide_keys(catalogue, data):
 
 
 def add_guide(catalogue, data):
-    """One note as tall as the workflow, left of it. Only the note this tool made is rewritten; notes of yours are not touched."""
+    """One note as tall as its text, left of the workflow. Only the note this tool made is rewritten; notes of yours are not touched."""
     parts = re.split(r"^=== (\w+)\n", GUIDES.read_text(encoding="utf-8"), flags=re.M)
     sections = dict(zip(parts[1::2], parts[2::2]))
     text = "\n".join(sections[key] for key in guide_keys(catalogue, data) if key in sections).strip()
     note = next((node for node in data["nodes"] if node.get("properties", {}).get("promptforge_guide")), None)
     boxes = [box(node) for node in data["nodes"] if node is not note]
     boxes += [[x, y, x + width, y + height] for x, y, width, height in (group["bounding"] for group in data.get("groups", []))]
-    left, top, bottom = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[3] for b in boxes)
+    left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
     if note is None:
         data["last_node_id"] = data.get("last_node_id", max(node["id"] for node in data["nodes"])) + 1
         note = {"id": data["last_node_id"], "type": "MarkdownNote", "flags": {}, "order": len(data["nodes"]), "mode": 0, "inputs": [],
                 "outputs": [], "title": "How to use this workflow", "properties": {"promptforge_guide": True},
                 "color": "#432", "bgcolor": "#653"}
         data["nodes"].append(note)
-    note.update(pos=[left - GUIDE_WIDTH - 2 * GAP, top + TITLE_HEIGHT], size=[GUIDE_WIDTH, bottom - top - TITLE_HEIGHT],
+    note.update(pos=[left - GUIDE_WIDTH - 2 * GAP, top + TITLE_HEIGHT], size=[GUIDE_WIDTH, guide_height(text)],
                 widgets_values=[text])
 
 

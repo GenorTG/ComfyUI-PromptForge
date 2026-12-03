@@ -305,7 +305,7 @@ function h3FormatUI(node) {
   const aspect = widget(node, "aspect");
   let lastAspect = "16:9";
   const mode = () => aspect.value === "custom" ? "custom" : "megapixels";
-  const root = panel(node, "format_controls", 108);
+  const root = panel(node, "format_controls", 146);
   const modes = modeRow([["megapixels", "Megapixels"], ["custom", "Custom"]], mode, (picked) => {
     if (picked === mode()) return;
     change(node, () => {
@@ -436,7 +436,7 @@ function formatUI(node) {
     shapes.paint();
   }
 
-  const root = panel(node, "format_controls", 168);
+  const root = panel(node, "format_controls", 264);
   const size = sizeLine(node, () => `${imageSize(node, mode(), family())}\n${HINTS[family()] || ""}`.trim());
   const modes = modeRow(MODES, mode, (value) => {
     if (!sizing) return;
