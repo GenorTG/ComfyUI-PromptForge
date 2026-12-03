@@ -37,13 +37,18 @@ def h3_upscale(latent, height, width, name):
     return upscaled if samples.ndim == 5 else upscaled.squeeze(2)
 
 
-def side_scale(latent, mode, percent, megapixels, scale):
+def cell_size(pipe, latent):
+    """Pixels per latent cell. The model knows it: sampling drops the latent's own note of it."""
+    model = pipe["artifacts"].get("model")
+    return model.model.latent_format.spacial_downscale_ratio if model is not None else latent.get("downscale_ratio_spacial") or 8
+
+
+def side_scale(latent, mode, percent, megapixels, scale, ratio):
     """The per-side factor that gives the asked size: percent of the pixel area, a target megapixel count, or the factor itself."""
     if mode == "percent simplified":
         return (percent / 100.0) ** 0.5
     if mode == "megapixels":
         height, width = latent["samples"].shape[-2:]
-        ratio = latent.get("downscale_ratio_spacial") or 8
         return (megapixels * 1e6 / (height * width * ratio * ratio)) ** 0.5
     return scale
 
@@ -84,7 +89,7 @@ def upscale_latent(pipe, latent, method, scale):
         raise ValueError(f"Image latent upscaling expects a 4D or 5D latent, got {tuple(samples.shape)}.")
     # Format's divisible_by holds for the second pass too, counted here in latent cells
     divisible = pipe["settings"].get("format", {}).get("divisible_by", 16)
-    height, width = target_size(samples, scale, max(2, divisible // (latent.get("downscale_ratio_spacial") or 8)))
+    height, width = target_size(samples, scale, max(2, divisible // cell_size(pipe, latent)))
     format = None
     if method == "MiniMax H3":
         if pipe["family"] != "minimax_image" or samples.shape[1] != 24:
@@ -147,12 +152,12 @@ class ImageLatentUpscale(io.ComfyNode):
         # the switch lives in Sampling Settings, with the other second stage settings
         if not pipe["settings"].get("sampling", {}).get("second_stage", False):
             return io.NodeOutput(pipe, source)
-        side = side_scale(source, mode, percent, megapixels, scale)
+        side = side_scale(source, mode, percent, megapixels, scale, cell_size(pipe, source))
         pipe = evolve(pipe, "upscale", {"method": method, "scale": side, "mode": mode, "percent": percent, "megapixels": megapixels}, invalidate=("images",))
         latent = upscale_latent(pipe, source, method, side)
         fmt = pipe["settings"].get("format")
         if fmt:
-            ratio = latent.get("downscale_ratio_spacial") or 8
+            ratio = cell_size(pipe, latent)
             height, width = latent["samples"].shape[-2] * ratio, latent["samples"].shape[-1] * ratio
             pipe = evolve(pipe, "format", dict(fmt, width=width, height=height, megapixels=round(width * height / 1_000_000, 3)))
         pipe = evolve(pipe, artifacts={"latent": latent, "first_pass_latent": source}, invalidate=("images",))
