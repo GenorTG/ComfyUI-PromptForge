@@ -110,6 +110,19 @@ def _strip_context_echo(text):
     return stripped[end:].lstrip("\n ")
 
 
+# wording of the notes a long video's part is written with; a small writer sometimes copies those sentences into the prompt
+_NOTES_ECHO = re.compile(r"(?i)already filmed|this is part \d+ of|already made:|this part's request|never mention parts|one unbroken shot with the same camera"
+                         r"|open on exactly that moment|describing that ongoing action itself")
+_NOTES_HEAD = "Notes about the whole video, for you only. Follow them; none of their sentences belongs in your reply.\n"
+
+
+def _strip_notes_echo(text):
+    def clean(line):
+        shot = re.match(r"(?:\[Shot \d+\]\s*)?", line).group(0)
+        return shot + " ".join(part for part in re.split(r"(?<=[.!?])\s+", line[len(shot):]) if not _NOTES_ECHO.search(part))
+    return "\n".join(clean(line) if _NOTES_ECHO.search(line) else line for line in text.split("\n"))
+
+
 SHOTS = ["auto", "close up", "upper body", "cowboy shot", "full body", "wide shot"]
 # each camera setting: what it means, told to the writer, and the wording that shows a finished prompt kept it
 _SHOT_FRAMES = {"close up": ("close up: the face large in the frame", r"close[- ]?up"),
@@ -1269,6 +1282,8 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += "\n\n" + _PICTURE_EDIT if images else ""
         elif not cls.H3 and pipe["family"] != "anima":
             user_text += "\n\n" + _ONE_FRAME
+        if prompt.get("brief"):
+            user_text += "\n\n" + _NOTES_HEAD + prompt["brief"]
         user_text += _position_note(requested)
         if cls.H3:
             user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))
@@ -1300,6 +1315,8 @@ class ImagePromptWriter(io.ComfyNode):
                                        top_p, top_k, repetition_penalty, presence_penalty)
                     text = max(text, direct, key=lambda reply: len(reply.split()))
                 text = _strip_context_echo(text)
+                if prompt.get("brief"):
+                    text = _strip_notes_echo(text)
                 if pipe["family"] == "anima":
                     text = _clean_tags(text)
                 elif not cls.H3:

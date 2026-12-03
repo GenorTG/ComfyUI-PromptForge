@@ -1,5 +1,5 @@
 {
-  "last_node_id": 11,
+  "last_node_id": 10,
   "last_link_id": 13,
   "nodes": [
     {
@@ -91,8 +91,7 @@
         "same",
         "default",
         "balanced",
-        "minimax_h3",
-        ""
+        "minimax_h3"
       ],
       "color": "#2b5278",
       "bgcolor": "#1d3347"
@@ -185,8 +184,7 @@
         "randomize",
         true,
         false,
-        0.0,
-        ""
+        0.0
       ],
       "color": "#2b5278",
       "bgcolor": "#1d3347"
@@ -248,8 +246,7 @@
         4,
         12,
         80,
-        "taeh3-approx.safetensors",
-        ""
+        "taeh3-approx.safetensors"
       ],
       "color": "#2b5278",
       "bgcolor": "#1d3347"
@@ -348,7 +345,7 @@
           "seed": 0,
           "parts_json": "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
           "story": "",
-          "settings": "{\"references\": {\"mode\": \"ref2v\"}, \"format\": {\"width\": 960, \"height\": 544, \"seconds\": 5.0, \"aspect\": \"16:9\", \"megapixels\": 0.5}, \"upscale\": {\"enabled\": true, \"mode\": \"percent simplified\", \"percent\": 200.0, \"megapixels\": 1.0}, \"continuity\": {\"mode\": \"independent\"}, \"performance\": {\"ffn_chunks\": 2}, \"speedup\": {\"sol_attention\": true}}",
+          "settings": "{\"references\": {\"mode\": \"t2v\"}, \"format\": {\"width\": 960, \"height\": 544, \"seconds\": 5.0, \"aspect\": \"16:9\", \"megapixels\": 0.5}, \"upscale\": {\"enabled\": true, \"mode\": \"percent simplified\", \"percent\": 200.0, \"megapixels\": 1.0}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}, \"performance\": {\"ffn_chunks\": 2}, \"speedup\": {\"sol_attention\": true}}",
           "notes": "{}",
           "items": "[]",
           "sam3_checkpoint": "auto"
@@ -359,11 +356,10 @@
         "randomize",
         "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
         "",
-        "{\"references\": {\"mode\": \"ref2v\"}, \"format\": {\"width\": 960, \"height\": 544, \"seconds\": 5.0, \"aspect\": \"16:9\", \"megapixels\": 0.5}, \"upscale\": {\"enabled\": true, \"mode\": \"percent simplified\", \"percent\": 200.0, \"megapixels\": 1.0}, \"continuity\": {\"mode\": \"independent\"}, \"performance\": {\"ffn_chunks\": 2}, \"speedup\": {\"sol_attention\": true}}",
+        "{\"references\": {\"mode\": \"t2v\"}, \"format\": {\"width\": 960, \"height\": 544, \"seconds\": 5.0, \"aspect\": \"16:9\", \"megapixels\": 0.5}, \"upscale\": {\"enabled\": true, \"mode\": \"percent simplified\", \"percent\": 200.0, \"megapixels\": 1.0}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}, \"performance\": {\"ffn_chunks\": 2}, \"speedup\": {\"sol_attention\": true}}",
         "{}",
         "[]",
-        "auto",
-        ""
+        "auto"
       ],
       "color": "#2a6b5f",
       "bgcolor": "#1b403a"
@@ -407,7 +403,7 @@
         "promptforge_v2_widget_values": {
           "enabled": true,
           "save": true,
-          "filename_prefix": "video/PromptForge/h3_multipart_references_first_pass",
+          "filename_prefix": "video/PromptForge/h3_long_video_first_pass",
           "decode_with": "decode vae",
           "show_preview": true,
           "loop_preview": true,
@@ -417,12 +413,11 @@
       "widgets_values": [
         true,
         true,
-        "video/PromptForge/h3_multipart_references_first_pass",
+        "video/PromptForge/h3_long_video_first_pass",
         "decode vae",
         true,
         true,
-        true,
-        ""
+        true
       ],
       "color": "#7a3b8a",
       "bgcolor": "#3d2248"
@@ -623,7 +618,7 @@
         "promptforge_role": "save_video",
         "promptforge_v2_widget_values": {
           "save": true,
-          "filename_prefix": "video/PromptForge/h3_multipart_references_second_pass",
+          "filename_prefix": "video/PromptForge/h3_long_video_second_pass",
           "encoder_preset": "high quality",
           "codec": "h265 (cpu x265)",
           "speed": "slow",
@@ -642,7 +637,7 @@
       },
       "widgets_values": [
         true,
-        "video/PromptForge/h3_multipart_references_second_pass",
+        "video/PromptForge/h3_long_video_second_pass",
         "high quality",
         "h265 (cpu x265)",
         "slow",
@@ -706,8 +701,7 @@
       "widgets_values": [
         "",
         "{\"schema_version\":2,\"presets\":{}}",
-        false,
-        ""
+        false
       ],
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
@@ -757,32 +751,6 @@
       "widgets_values": [],
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
-    },
-    {
-      "id": 11,
-      "type": "MarkdownNote",
-      "flags": {},
-      "order": 10,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [],
-      "title": "How to use this workflow",
-      "properties": {
-        "promptforge_guide": true
-      },
-      "color": "#432",
-      "bgcolor": "#653",
-      "pos": [
-        -800,
-        30
-      ],
-      "size": [
-        760,
-        512
-      ],
-      "widgets_values": [
-        "# MiniMax H3: long videos on the Director\n1. Pick the mode at the top: `t2v` text only, `ref2v` from references, `i2v` / `fl2v` / `l2v` with pictures wired to `first_frame` / `last_frame`, `continue` after a video.\n2. **References** (`ref2v`, `continue`): add pictures, videos and voices, name them, and use those names in the text. A scene picture competes with the people for the position; describing the place in words is safer.\n3. **Story** holds what stays true. **Parts** has one card per part: length, seed and what happens.\n4. Give it a run name (**New run name**) and finished parts are kept; changing a part renders it and the ones after it again.\n5. Tick `ask me after each part` to approve or retake each one.\n\nSize, sampling, second pass, how parts join, writer and speed are in the folding sections on the right. Leave `anchor color` off when the light or place changes on purpose.\n\n\n## Settings that work (MiniMax H3)\nChoosing a checkpoint on **Video Model** fills these in.\n\n| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |\n|---|---|---|---|---|\n| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |\n| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |\n| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |\n\n- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.\n- Check the first pass on **First Pass Preview** before paying for the second.\n- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.\n- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.\n\n\n## Writer, prompts and LoRAs\n- `parts are` under **Prompt and sound**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. A part card can differ.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
-      ]
     }
   ],
   "links": [
@@ -895,10 +863,10 @@
     {
       "title": "01 Models & LoRAs",
       "bounding": [
-        -4,
         0,
-        999,
-        1240
+        0,
+        991,
+        1236
       ],
       "color": "#2a4a6b",
       "font_size": 24,
@@ -907,10 +875,10 @@
     {
       "title": "02 Director",
       "bounding": [
-        1007,
+        1011,
         0,
-        1760,
-        1216
+        1752,
+        1212
       ],
       "color": "#27564f",
       "font_size": 24,
@@ -919,10 +887,10 @@
     {
       "title": "07 First Pass & Finishing",
       "bounding": [
-        2779,
+        2783,
         0,
-        660,
-        1202
+        652,
+        1198
       ],
       "color": "#5a2f6b",
       "font_size": 24,
@@ -931,10 +899,10 @@
     {
       "title": "09 Save & Inspect",
       "bounding": [
-        3451,
+        3455,
         0,
-        1260,
-        1124
+        1252,
+        1120
       ],
       "color": "#2f5a6b",
       "font_size": 24,
@@ -951,10 +919,10 @@
       ]
     },
     "promptforge_v2": {
-      "template": "h3_multipart_references",
+      "template": "h3_long_video",
       "blank": true,
       "family": "h3",
-      "mode": "ref2v"
+      "mode": "t2v"
     }
   },
   "version": 0.4

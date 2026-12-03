@@ -140,13 +140,13 @@ Load the **Source Video** and describe what happens after it. **Join** puts the 
 
 === h3_director
 # MiniMax H3: long videos on the Director
-1. Pick the mode at the top: `t2v` text only, `ref2v` from references, `i2v` / `fl2v` / `l2v` with pictures wired to `first_frame` / `last_frame`, `continue` after a video.
+1. Pick the mode at the top: `t2v` text only, `ref2v` from references, `i2v` / `fl2v` / `l2v` from the pictures on the board (first, then last), `continue` after a video.
 2. **References** (`ref2v`, `continue`): add pictures, videos and voices, name them, and use those names in the text. A scene picture competes with the people for the position; describing the place in words is safer.
-3. **Story** holds what stays true. **Parts** has one card per part: length, seed and what happens.
+3. **Story** holds what stays true. **Parts** has one card per part: length, seed and what happens. A part carries on from the one before as one shot; tick `new scene` on its card to cut to somewhere else.
 4. Give it a run name (**New run name**) and finished parts are kept; changing a part renders it and the ones after it again.
 5. Tick `ask me after each part` to approve or retake each one.
 
-Size, sampling, second pass, how parts join, writer and speed are in the folding sections on the right. Leave `anchor color` off when the light or place changes on purpose.
+Size, sampling, second pass, how parts join, writer and speed are in the folding sections on the right. Parts join with a straight cut at the end of the replayed second. The long video template has `anchor color` on against colour drift; switch it off when the light changes on purpose within a scene.
 
 === director_common
 ## Writer, prompts and LoRAs

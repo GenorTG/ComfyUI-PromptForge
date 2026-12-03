@@ -1,12 +1,12 @@
 {
-  "template": "h3_multipart_t2v",
+  "template": "h3_long_video",
   "family": "h3",
   "task": "t2v",
-  "ui": "h3_multipart_t2v.json",
-  "api": "h3_multipart_t2v.api.json",
+  "ui": "h3_long_video.json",
+  "api": "h3_long_video.api.json",
   "blank": true,
   "native_template_menu": {
-    "file": "V2_h3_multipart_t2v.json",
+    "file": "V2_h3_long_video.json",
     "intentional_ui_duplicate": true
   },
   "custom_packs": [

@@ -51,8 +51,9 @@ const SHOWN = {
   ...Object.fromEntries(["carried_frames", "transition", "overlap_frames", "match_levels", "anchor_color"].map((name) => [`continuity.${name}`, (get) => get("continuity", "mode") !== "independent"])),
 };
 const SOCKETS = {
-  t2v: "Text only: the story and each part's text make the video.", i2v: "Connect the first picture to the first_frame input.",
-  l2v: "Connect the picture the video ends on to the last_frame input.", fl2v: "Connect both ends to the first_frame and last_frame inputs.",
+  t2v: "Text only: the story and each part's text make the video.", i2v: "The first picture here opens the video. A picture wired to first_frame wins.",
+  l2v: "The first picture here is where the video ends. A picture wired to last_frame wins.",
+  fl2v: "The first picture here opens the video and the second ends it. Pictures wired to first_frame and last_frame win.",
 };
 const FIELD = "background:var(--comfy-input-bg,#333);color:var(--input-text,#ddd);border:1px solid var(--border-color,#555);border-radius:4px;font:12px sans-serif;box-sizing:border-box;padding:3px 5px;min-width:0;width:100%";
 const CHIP = "cursor:pointer;font:12px sans-serif;padding:4px 10px;border-radius:5px;color:#eef5fa;border:1px solid ";
@@ -208,7 +209,7 @@ function director(node) {
       chip.addEventListener("click", () => { set("references", "mode", name); refresh(); });
       return chip;
     }));
-    const lanes = mode === "ref2v" || mode === "continue";
+    const lanes = mode !== "t2v";
     body.style.gridTemplateColumns = `${lanes ? "minmax(0,1.1fr)" : "220px"} minmax(0,1.5fr) minmax(320px,.9fr)`;
     holder.style.display = lanes ? "" : "none";
     hint.textContent = SOCKETS[mode] || (mode === "continue" ? "Connect the video to go on from to source_video, or add it under Videos." : "");
