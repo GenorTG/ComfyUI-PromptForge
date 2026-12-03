@@ -2,6 +2,7 @@
 """Build blank UI/API pairs from registered ComfyUI object_info, without model execution."""
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import urllib.request
@@ -150,6 +151,8 @@ class Graph:
 
     def layout(self):
         by_role = {role: (self.nodes[n - 1], group) for role, (n, group) in self.roles.items()}
+        if "director" in by_role:
+            return self.director_layout(by_role)
         exact = LAYOUT["exact"].get(self.name)
         if exact and set(exact["nodes"]) == set(by_role):
             for role, (node, label) in by_role.items():
@@ -193,6 +196,18 @@ class Graph:
             groups.append(self.group(label, (left, top, width, height)))
         return groups
 
+    def director_layout(self, by_role):
+        """A Director workflow is arranged the way `tools/workflows.py director` arranges a merged one."""
+        spec = importlib.util.spec_from_file_location("workflows", ROOT / "tools/workflows.py")
+        tools = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tools)
+        for role, (node, label) in by_role.items():
+            self.place(node, label, 0, 0, (959, 636) if role == "loras" else self.node_size(role, node))
+        data = {"nodes": self.nodes, "links": self.links}
+        tools.fit_heights(data)
+        tools.arrange_director(data, by_role["director"][0])
+        return data["groups"]
+
     def validate(self):
         by_id = {n["id"]: n for n in self.nodes}
         for link, source, output, target, slot, kind in self.links:
@@ -229,7 +244,7 @@ class Graph:
                 if options is not None:
                     assert value in options, (n["type"], name, value)
                 if name in ("text", "negative", "subject_1", "subject_2", "subject_3", "notes", "local_model_path", "mmproj_path"):
-                    assert value == "", (n["type"], name, "template must be blank")
+                    assert value in ("", "{}"), (n["type"], name, "template must be blank")
         for left in self.nodes:
             x, y = left["pos"]
             w, h = left["size"]
@@ -258,7 +273,7 @@ class Graph:
             artifacts.append({"role": "loras", "input": "loras", "requirement": "Add the matching Krea identity/edit LoRA; stack starts empty."})
             notes.append("SAM3 automatic mask inference is untested with weights; a manual/alpha mask can replace Subject Mask.")
         if "multipart" in self.name:
-            notes.append("Fill both blank parts_json entries; each part must have explicit text and positive duration.")
+            notes.append("Write both blank part cards on the Director before queueing; each part needs text and a positive length.")
         if self.family == "h3":
             notes.append("0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.")
         baselines = {"krea2": "Krea 2 turbo baseline: euler/simple, 10 steps, CFG 1, NAG off; verify against the selected checkpoint.",
@@ -288,20 +303,20 @@ def add_writer(graph, h3=False):
     return writer, prompt
 
 
-def add_end(graph, video=False, images=None, audio=None):
+def add_end(graph, video=False, images=None, audio=None, group=GROUPS[7]):
     prefix = f"video/PromptForge/{graph.name}_second_pass" if video else f"PromptForge/{graph.name}"
     if video:
         wires = {"images": images} if images else {}
         if images and audio:
             wires["audio"] = audio
-        graph.add("H3_PREVIEW_SAVE", "save_video", GROUPS[7],
+        graph.add("H3_PREVIEW_SAVE", "save_video", group,
                   {"save": True, "filename_prefix": prefix}, wires)
     else:
-        graph.add("IMAGE_SAVE", "save_image", GROUPS[7], {"filename_prefix": prefix},
+        graph.add("IMAGE_SAVE", "save_image", group, {"filename_prefix": prefix},
                   {"images": images} if images else None)
-    graph.add("PRESETS", "presets", GROUPS[7], {
+    graph.add("PRESETS", "presets", group, {
         "preset_name": "", "presets": '{"schema_version":2,"presets":{}}', "include_text": False})
-    graph.add("RUN_INSPECT", "run_inspect", GROUPS[7])
+    graph.add("RUN_INSPECT", "run_inspect", group)
     return graph
 
 
@@ -389,6 +404,8 @@ def h3_graph(catalogue, name, mode, multipart=False):
     loras = graph.add("LORA_STACK", "loras", GROUPS[0], {"layer_controls": "auto"},
                       {"model": (model, 1), "clip": (model, 2)})
     model_out, clip_out = (loras, 1), (loras, 2)
+    if multipart:
+        return director_graph(graph, mode)
     graph.add("PERFORMANCE", "performance", GROUPS[8])
     graph.add("PREVIEW_SETTINGS", "preview", GROUPS[8], {"enabled": True})
     # Sol attention on by default; GPUs without the kernel fall back to dense attention
@@ -411,39 +428,52 @@ def h3_graph(catalogue, name, mode, multipart=False):
               {"upscale_model": upscale_model, "enabled": True, "mode": "percent simplified", "percent": 200.0,
                "megapixels": 1.0})
     result = None
-    if multipart:
-        graph.add("H3_PARTS", "parts", GROUPS[3], {"parts_json": '[{"text":"","seconds":5},{"text":"","seconds":5}]'})
-        graph.add("H3_CONTINUITY", "continuity", GROUPS[3], {"mode": "independent" if mode == "ref2v" else "continue"})
-        graph.add("H3_SEQUENCE", "sequence", GROUPS[4], connections={"writer_model": (writer, 0)})
-        graph.add("H3_FIRST_PASS_PREVIEW", "first_pass_preview", GROUPS[5],
-                  {"enabled": True, "filename_prefix": f"video/PromptForge/{name}_first_pass"})
-    else:
-        if mode == "continue":
-            graph.add("H3_CONTINUITY", "continuity", GROUPS[3])
-        # no model wires from here on: a socket would replace the pipe's model and drop the Performance and Live Preview patches
-        encode = graph.add("H3_ENCODE", "encode", GROUPS[4],
-                           connections={"clip": clip_out, "vae": (model, 3), "text": (prompt, 1)})
-        sample_node = graph.add("H3_SAMPLE", "sample_first", GROUPS[4],
-                                connections={"positive": (encode, 1), "negative": (encode, 2), "latent": (encode, 3)})
-        graph.add("H3_FIRST_PASS_PREVIEW", "first_pass_preview", GROUPS[5],
-                  {"enabled": True, "filename_prefix": f"video/PromptForge/{name}_first_pass"},
-                  connections={"pipe": (sample_node, 0)})
-        upscaled = graph.add("H3_LATENT_UPSCALE", "latent_upscale", GROUPS[5],
-                             connections={"latent": (sample_node, 1)})
-        refined = graph.add("H3_REFINE", "sample_refine", GROUPS[5],
-                            connections={"latent": (upscaled, 1)})
-        decoded = graph.add("H3_DECODE", "decode", GROUPS[5],
-                            connections={"vae": (model, 3), "latent": (refined, 1)})
-        result = decoded
-        if mode == "continue":
-            result = graph.add("H3_JOIN", "join_source", GROUPS[5], {"overlap_frames": 22},
-                               {"previous": (source_clip, 0), "images": (decoded, 1), "audio": (decoded, 2)})
-    interpolated = graph.add("FRAME_INTERPOLATE", "optional_rife", GROUPS[6], {"enabled": True, "multiplier": 2, "auto": True})
-    cleaned = graph.add("VIDEO_CLEANUP", "optional_cleanup", GROUPS[6],
+    if mode == "continue":
+        graph.add("H3_CONTINUITY", "continuity", GROUPS[3])
+    # no model wires from here on: a socket would replace the pipe's model and drop the Performance and Live Preview patches
+    encode = graph.add("H3_ENCODE", "encode", GROUPS[4],
+                       connections={"clip": clip_out, "vae": (model, 3), "text": (prompt, 1)})
+    sample_node = graph.add("H3_SAMPLE", "sample_first", GROUPS[4],
+                            connections={"positive": (encode, 1), "negative": (encode, 2), "latent": (encode, 3)})
+    graph.add("H3_FIRST_PASS_PREVIEW", "first_pass_preview", GROUPS[5],
+              {"enabled": True, "filename_prefix": f"video/PromptForge/{name}_first_pass"},
+              connections={"pipe": (sample_node, 0)})
+    upscaled = graph.add("H3_LATENT_UPSCALE", "latent_upscale", GROUPS[5],
+                         connections={"latent": (sample_node, 1)})
+    refined = graph.add("H3_REFINE", "sample_refine", GROUPS[5],
+                        connections={"latent": (upscaled, 1)})
+    decoded = graph.add("H3_DECODE", "decode", GROUPS[5],
+                        connections={"vae": (model, 3), "latent": (refined, 1)})
+    result = decoded
+    if mode == "continue":
+        result = graph.add("H3_JOIN", "join_source", GROUPS[5], {"overlap_frames": 22},
+                           {"previous": (source_clip, 0), "images": (decoded, 1), "audio": (decoded, 2)})
+    return finish(graph, result, GROUPS[6], GROUPS[7])
+
+
+def finish(graph, result, post, end):
+    """RIFE, cleanup, saving, presets and inspection after the frames of an H3 workflow."""
+    interpolated = graph.add("FRAME_INTERPOLATE", "optional_rife", post, {"enabled": True, "multiplier": 2, "auto": True})
+    cleaned = graph.add("VIDEO_CLEANUP", "optional_cleanup", post,
                         {"enabled": False, "denoise_quality": "Ultra", "deblur_quality": "Low"},
                         connections={"images": (interpolated, 1)})
-    add_end(graph, video=True, images=(cleaned, 1), audio=(result, 2) if result else None)
+    add_end(graph, video=True, images=(cleaned, 1), audio=(result, 2) if result else None, group=end)
     return graph
+
+
+def director_graph(graph, mode):
+    """A long video: the Director holds the references, parts and every setting between the models and the saving."""
+    graph.add("PREVIEW_SETTINGS", "preview", GROUPS[0], {"enabled": True})
+    settings = {"references": {"mode": mode}, "format": {"width": 960, "height": 544, "seconds": 5.0, "aspect": "16:9", "megapixels": 0.5},
+                "upscale": {"enabled": True, "mode": "percent simplified", "percent": 200.0, "megapixels": 1.0},
+                "continuity": {"mode": "independent" if mode == "ref2v" else "continue"},
+                # Sol attention on by default; GPUs without the kernel fall back to dense attention
+                "performance": {"ffn_chunks": 2}, "speedup": {"sol_attention": True}}
+    graph.add("H3_DIRECTOR", "director", "02 Director", {"parts_json": '[{"text":"","seconds":5},{"text":"","seconds":5}]',
+                                                        "settings": json.dumps(settings), "notes": "{}", "items": "[]"})
+    graph.add("H3_FIRST_PASS_PREVIEW", "first_pass_preview", "07 First Pass & Finishing",
+              {"enabled": True, "filename_prefix": f"video/PromptForge/{graph.name}_first_pass"})
+    return finish(graph, None, "07 First Pass & Finishing", "09 Save & Inspect")
 
 
 def build_catalogue(catalogue):
