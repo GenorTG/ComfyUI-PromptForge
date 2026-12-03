@@ -5,11 +5,12 @@ import comfy.utils
 import folder_paths
 import torch
 from comfy_api.latest import io
+from comfy_extras import nodes_hunyuan, nodes_minimax_h3
 
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require, take
 
 Pipe = io.Custom(PIPE)
-METHODS = ["auto", "SesquiLSR Wan 2.1", "SesquiLSR Flux 2", "bicubic"]
+METHODS = ["auto", "SesquiLSR Wan 2.1", "SesquiLSR Flux 2", "MiniMax H3", "bicubic"]
 SIZE_MODES = ["percent simplified", "megapixels", "scale per side"]
 # format: (weight prefix, external latent channels, model channels)
 FORMATS = {"Wan 2.1": ("upscaler_Wan21", 16, 16), "Flux 2": ("upscaler_Flux2", 128, 32)}
@@ -20,6 +21,20 @@ def find_model(format):
     prefix = FORMATS[format][0]
     return next((name for name in folder_paths.get_filename_list("latent_upscale_models")
                  if name.rsplit("/", 1)[-1].startswith(prefix)), None)
+
+
+def find_h3_model():
+    """The H3 video latent upscaler: MiniMax H3 Image uses the same 24 channel video latent."""
+    names = [name for name in folder_paths.get_filename_list("latent_upscale_models") if name.rsplit("/", 1)[-1].lower().startswith("minimax_h3_latent_upscaler")]
+    return next((name for name in names if "fp32" in name), names[0] if names else None)
+
+
+def h3_upscale(latent, height, width, name):
+    samples = latent["samples"]
+    video = samples if samples.ndim == 5 else samples.unsqueeze(2)
+    model = nodes_hunyuan.LatentUpscaleModelLoader.execute(name).args[0]
+    upscaled = nodes_minimax_h3.MiniMaxH3LatentUpscaleWithModel.execute(model, {"samples": video}, width * 16, height * 16).args[0]["samples"]
+    return upscaled if samples.ndim == 5 else upscaled.squeeze(2)
 
 
 def side_scale(latent, mode, percent, megapixels, scale):
@@ -33,10 +48,10 @@ def side_scale(latent, mode, percent, megapixels, scale):
     return scale
 
 
-def target_size(samples, scale):
-    """Latent size after scaling, kept even so a patch size of 2 always fits."""
+def target_size(samples, scale, unit=2):
+    """Latent size after scaling, in multiples of unit; the even default always fits a patch size of 2."""
     height, width = samples.shape[-2:]
-    return max(2, 2 * round(height * scale / 2)), max(2, 2 * round(width * scale / 2))
+    return max(unit, unit * round(height * scale / unit)), max(unit, unit * round(width * scale / unit))
 
 
 def sesqui_upscale(samples, format, name, height, width):
@@ -64,12 +79,21 @@ def sesqui_upscale(samples, format, name, height, width):
 def upscale_latent(pipe, latent, method, scale):
     samples = latent["samples"]
     if method == "auto":
-        method = {"anima": "SesquiLSR Wan 2.1", "krea2": "SesquiLSR Wan 2.1", "moss_image": "SesquiLSR Flux 2"}.get(pipe["family"], "bicubic")
+        method = {"anima": "SesquiLSR Wan 2.1", "krea2": "SesquiLSR Wan 2.1", "moss_image": "SesquiLSR Flux 2", "minimax_image": "MiniMax H3"}.get(pipe["family"], "bicubic")
     if samples.ndim not in (4, 5):
         raise ValueError(f"Image latent upscaling expects a 4D or 5D latent, got {tuple(samples.shape)}.")
-    height, width = target_size(samples, scale)
+    # Format's divisible_by holds for the second pass too, counted here in latent cells
+    divisible = pipe["settings"].get("format", {}).get("divisible_by", 16)
+    height, width = target_size(samples, scale, max(2, divisible // (latent.get("downscale_ratio_spacial") or 8)))
     format = None
-    if method != "bicubic":
+    if method == "MiniMax H3":
+        if pipe["family"] != "minimax_image" or samples.shape[1] != 24:
+            raise ValueError("The MiniMax H3 upscaler works on MiniMax H3 Image latents only.")
+        name = find_h3_model()
+        if name is not None:
+            return dict(latent, samples=h3_upscale(latent, height, width, name))
+        print("[PromptForge] no minimax_h3_latent_upscaler* model in latent_upscale_models; using bicubic", flush=True)
+    elif method != "bicubic":
         format = "Flux 2" if method.endswith("Flux 2") else "Wan 2.1"
         prefix, channels, _ = FORMATS[format]
         expected = FAMILY_FORMAT.get(pipe["family"])
@@ -105,7 +129,7 @@ class ImageLatentUpscale(io.ComfyNode):
         return nodes_schema("IMAGE", "LATENT_UPSCALE", "Latent Upscale",
                             [Pipe.Input("pipe", optional=True), io.Latent.Input("latent", optional=True),
                              io.Combo.Input("method", options=METHODS, default="auto",
-                                            tooltip="auto picks the learned SesquiLSR upscaler of the model's family (Wan 2.1 for Anima and Krea 2, Flux 2 for MOSS). bicubic always works. Without the SesquiLSR weights the method falls back to bicubic."),
+                                            tooltip="auto picks the learned upscaler of the model's family (SesquiLSR Wan 2.1 for Anima and Krea 2, Flux 2 for MOSS, the H3 latent upscaler for MiniMax H3 Image). bicubic always works. Without the SesquiLSR weights the method falls back to bicubic."),
                              io.Float.Input("scale", default=1.41, min=1.0, max=4.0, step=0.01,
                                             tooltip="Used by the scale per side mode: the factor of width and height. 1.41 doubles the megapixels."),
                              io.Combo.Input("mode", options=SIZE_MODES, default=SIZE_MODES[0], optional=True,

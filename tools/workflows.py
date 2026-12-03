@@ -12,6 +12,7 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py apply ID plan.json          edit: set, mode, move, size, title, add, connect, disconnect, remove
     python tools/workflows.py tidy ID                     grow nodes to the height their settings need, push overlapping nodes apart and grow groups around them
     python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
+    python tools/workflows.py guide ID                    add or refresh the how-to note on the left of a PromptForge workflow
     python tools/workflows.py widen ID [--type T --width N]  make a node type wider and move what lies to its right over
     python tools/workflows.py template ID out.json        a blank template with your layout and technical settings
     python tools/workflows.py restore ID                  put the last backup back
@@ -808,6 +809,57 @@ def widen(data, kind, width):
     return done
 
 
+# ---- the how-to note ----
+
+GUIDES = PACK / "presets" / "workflow_guides.md"
+GUIDE_WIDTH = 760
+
+
+def guide_keys(catalogue, data):
+    """The sections of the guide file that fit a workflow, told from its node types, family and reference mode."""
+    kinds = Counter(str(node.get("type")).removeprefix("PROMPTFORGE_V2_") for node in data["nodes"]
+                    if str(node.get("type")).startswith("PROMPTFORGE_V2_"))
+
+    def setting(kind, name):
+        for node in data["nodes"]:
+            if node.get("type") == f"PROMPTFORGE_V2_{kind}":
+                return next((value for key, _, _, value in catalogue.mapped(node) or [] if key == name), None)
+
+    if any(kind.startswith("H3_") for kind in kinds):
+        return [f"h3_{setting('H3_REFERENCES', 'mode') or 't2v'}", *(["h3_multipart"] if "H3_SEQUENCE" in kinds else []), "h3", "common"]
+    if "IMAGE_MODEL" not in kinds:
+        raise Refused("This is not a PromptForge generation workflow.")
+    family = setting("IMAGE_MODEL", "family")
+    if "IMAGE_CHARACTER_SWAP" in kinds:
+        task = "minimax_swap"
+    elif "KREA_EDIT_PREPARE" in kinds:
+        task = "krea_transfer" if "IMAGE_COMPOSITE" in kinds else "krea_multi" if kinds["LOAD_IMAGE"] > 1 else "krea_edit"
+    elif family == "minimax_image":
+        task = "minimax_edit" if "LOAD_IMAGE" in kinds else "minimax_t2i"
+    else:
+        task = {"krea2": "krea_t2i", "anima": "anima_t2i", "moss_image": "moss_t2i"}.get(family)
+    return [task, family, "image_common", "common"]
+
+
+def add_guide(catalogue, data):
+    """One note as tall as the workflow, left of it. Only the note this tool made is rewritten; notes of yours are not touched."""
+    parts = re.split(r"^=== (\w+)\n", GUIDES.read_text(encoding="utf-8"), flags=re.M)
+    sections = dict(zip(parts[1::2], parts[2::2]))
+    text = "\n".join(sections[key] for key in guide_keys(catalogue, data) if key in sections).strip()
+    note = next((node for node in data["nodes"] if node.get("properties", {}).get("promptforge_guide")), None)
+    boxes = [box(node) for node in data["nodes"] if node is not note]
+    boxes += [[x, y, x + width, y + height] for x, y, width, height in (group["bounding"] for group in data.get("groups", []))]
+    left, top, bottom = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[3] for b in boxes)
+    if note is None:
+        data["last_node_id"] = data.get("last_node_id", max(node["id"] for node in data["nodes"])) + 1
+        note = {"id": data["last_node_id"], "type": "MarkdownNote", "flags": {}, "order": len(data["nodes"]), "mode": 0, "inputs": [],
+                "outputs": [], "title": "How to use this workflow", "properties": {"promptforge_guide": True},
+                "color": "#432", "bgcolor": "#653"}
+        data["nodes"].append(note)
+    note.update(pos=[left - GUIDE_WIDTH - 2 * GAP, top + TITLE_HEIGHT], size=[GUIDE_WIDTH, bottom - top - TITLE_HEIGHT],
+                widgets_values=[text])
+
+
 def keyed(data):
     """Nodes by what they are for: the PromptForge role when saved, else the type and its place among that type."""
     seen, result = Counter(), {}
@@ -966,7 +1018,10 @@ def run(args):
             base = checked(read(out)) if out.is_file() and TEMPLATES in out.parents else None
             write(out, blank_template(catalogue, data, base))
             return print(f"Blank template written to {args.out}")
-        if args.command == "upgrade":
+        if args.command == "guide":
+            add_guide(catalogue, data)
+            print("How-to note written.")
+        elif args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
             if not any(word in change for change in changes for word in (": added ", "was empty", "retired into", "Refine added", "Compare added", "panel slots", "moved into place", "switch moved", "slot dropped", "retitled", "make room", "groups fitted")):
@@ -982,7 +1037,7 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore", "widen", "slots"])
+    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore", "widen", "slots", "guide"])
     parser.add_argument("ref", nargs="?")
     parser.add_argument("out", nargs="?", help="plan file for apply, output file for template")
     parser.add_argument("--like")

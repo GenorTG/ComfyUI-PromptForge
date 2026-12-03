@@ -192,5 +192,44 @@
    "refine_denoise": 0.3
   },
   "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+ },
+ "minimaxh3 image w4a8 gptq": {
+  "label": "MiniMax H3 Image W4A8 (INT4)",
+  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+  "settings": {
+   "steps": 6,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "refine_steps": 3,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
+ },
+ "minimax h3 image pruned w4a8": {
+  "label": "MiniMax H3 Image W4A8 (INT4)",
+  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+  "settings": {
+   "steps": 6,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "refine_steps": 3,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
+ },
+ "minimax h3 image pruned": {
+  "label": "MiniMax H3 Image (INT8 / BF16)",
+  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+  "settings": {
+   "steps": 6,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "refine_steps": 3,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
  }
 }

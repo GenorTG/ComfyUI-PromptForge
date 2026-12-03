@@ -1,4 +1,5 @@
 """V2 execution state. Configuration is copied; model/tensor artifacts are shared."""
+import logging
 from copy import deepcopy
 
 from comfy_api.latest import io
@@ -48,7 +49,7 @@ def evolve(pipe, section=None, settings=None, artifacts=None, invalidate=()):
     return result
 
 
-_FAMILY_BY_MODEL = {"Krea2": "krea2", "MOSSImage": "moss_image", "Anima": "anima", "MiniMaxH3VideoVAE": "minimax_h3"}
+_FAMILY_BY_MODEL = {"Krea2": "krea2", "MOSSImage": "moss_image", "Anima": "anima", "MiniMaxH3Image": "minimax_image", "MiniMaxH3VideoVAE": "minimax_h3"}
 
 
 def family_of_model(model):
@@ -80,6 +81,18 @@ def take(pipe, **artifacts):
     """Merge real socket artifacts into the pipe; unconnected sockets arrive as None."""
     provided = {name: value for name, value in artifacts.items() if value is not None}
     return evolve(pipe, artifacts=provided) if provided else pipe
+
+
+def second_pass_model(pipe):
+    """The model of the second pass: the LoRA stack's own second-pass model when it made one for the connected model."""
+    model = require(pipe, "model")
+    pair = pipe["artifacts"].get("second_pass")
+    if not pair:
+        return model
+    if pair[0] is model:
+        return pair[1]
+    logging.warning("[PromptForge] the model changed after the LoRA stack, so the second pass uses the same model as the first.")
+    return model
 
 
 def require(pipe, *artifact_names):

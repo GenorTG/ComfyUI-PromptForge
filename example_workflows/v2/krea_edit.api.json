@@ -84,7 +84,8 @@
       "model": [
         "1",
         1
-      ]
+      ],
+      "divisible_by": "32"
     },
     "_meta": {
       "title": "Format"

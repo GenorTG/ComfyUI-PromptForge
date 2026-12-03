@@ -3,8 +3,8 @@ import { api } from "../../scripts/api.js";
 
 const NODE = "PROMPTFORGE_V2_IMAGE_MODEL";
 const AUTO = "auto";
-const FOLDERS = { anima: "Anima/", krea2: "Krea 2/", moss_image: "MOSS Image/" };
-const FAMILY_ORDER = ["krea2", "moss_image", "anima"];
+const FOLDERS = { anima: "Anima/", krea2: "Krea 2/", moss_image: "MOSS Image/", minimax_image: "MiniMax H3 Image/" };
+const FAMILY_ORDER = ["krea2", "moss_image", "anima", "minimax_image"];
 
 const CSS = `
 .pfmodel-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:100%;min-width:0;box-sizing:border-box;padding:0 2px}

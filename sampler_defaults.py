@@ -22,6 +22,7 @@ FAMILY = {
     "minimax_h3": {"sampler_name": "euler", "scheduler": "simple"},
     "ltxv": {"scheduler": "ltxv"},
     "moss_image": {"sampler_name": "er_sde", "scheduler": "simple", "steps": 20, "cfg": 3.0},
+    "minimax_image": {"sampler_name": "lcm", "scheduler": "simple", "steps": 6, "cfg": 1.0},
 }
 DISTILLED_HINT = re.compile(r"turbo|distill|lightning|hyper|lcm|schnell|dmd|\b[2-9]step|\b[1-9]\d?step", re.I)
 DISTILLED = {"steps": 8, "cfg": 1.0}

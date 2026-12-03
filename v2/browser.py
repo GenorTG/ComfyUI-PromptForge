@@ -34,6 +34,7 @@ TEMPLATE_TITLES = {
     "Anima": {"anima_t2i": "Text to Image"},
     "Krea 2": {"krea_t2i": "Text to Image", "krea_edit": "Edit (single reference)", "krea_ref2i_multi": "Ref2I (multi reference)", "krea_transfer": "Transfer"},
     "MOSS": {"moss_t2i": "Text to Image"},
+    "MiniMax H3 Image": {"minimax_t2i": "Text to Image", "minimax_edit": "Edit", "minimax_swap": "Character Swap"},
     "MiniMax H3": {"h3_t2v": "Text to Video", "h3_i2v": "Image to Video", "h3_l2v": "Last Frame to Video", "h3_fl2v": "First and Last Frame to Video",
                    "h3_ref2v": "Reference to Video", "h3_continue_existing": "Continue Existing", "h3_multipart_t2v": "Multipart Text to Video",
                    "h3_multipart_references": "Multipart References"},

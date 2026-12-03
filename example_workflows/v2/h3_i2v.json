@@ -1,5 +1,5 @@
 {
-  "last_node_id": 25,
+  "last_node_id": 26,
   "last_link_id": 41,
   "nodes": [
     {
@@ -412,7 +412,7 @@
       ],
       "size": [
         425,
-        282
+        306
       ],
       "flags": {},
       "order": 5,
@@ -453,7 +453,8 @@
           "megapixels": 0.5,
           "orientation": "landscape",
           "seed": 0,
-          "control_after_generate": "fixed"
+          "control_after_generate": "fixed",
+          "divisible_by": "32"
         }
       },
       "widgets_values": [
@@ -465,6 +466,7 @@
         "landscape",
         0,
         "fixed",
+        "32",
         ""
       ],
       "color": "#8a6d2f",
@@ -886,7 +888,7 @@
       "type": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
       "pos": [
         2853,
-        394
+        432
       ],
       "size": [
         430,
@@ -955,7 +957,7 @@
       "type": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS",
       "pos": [
         2853,
-        812
+        844
       ],
       "size": [
         422,
@@ -1800,6 +1802,32 @@
       "widgets_values": [],
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
+    },
+    {
+      "id": 26,
+      "type": "MarkdownNote",
+      "flags": {},
+      "order": 24,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "How to use this workflow",
+      "properties": {
+        "promptforge_guide": true
+      },
+      "color": "#432",
+      "bgcolor": "#653",
+      "pos": [
+        -776,
+        30
+      ],
+      "size": [
+        760,
+        2600
+      ],
+      "widgets_values": [
+        "# MiniMax H3: from a first frame\nLoad the **First Frame**, then describe what happens next. `frame_fit` takes the video's shape from the frame.\n\n\n## Settings that work (MiniMax H3)\nChoosing a checkpoint on **Video Model** fills these in.\n\n| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |\n|---|---|---|---|---|\n| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |\n| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |\n| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |\n\n- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.\n- Check the first pass on **First Pass Preview** before paying for the second.\n- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.\n- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+      ]
     }
   ],
   "links": [
@@ -2167,7 +2195,7 @@
         2833,
         0,
         470,
-        1002
+        1034
       ],
       "color": "#6b5527",
       "font_size": 24,

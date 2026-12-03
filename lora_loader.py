@@ -172,18 +172,23 @@ def _model_family(model):
     return families.family_from_config(type(config).__name__) if config is not None else None
 
 
-def choose(items, seed):
+def on_in(item, second_pass):
+    """Whether an item applies in a pass. Its "refine" entry, when it has one, answers for the second pass."""
+    own = item.get("refine") if second_pass else None
+    return own.get("enabled", True) if own else item.get("on")
+
+
+def choose(items, seed, second_pass=False):
     """The (item, model strength, clip strength) list that applies for this seed."""
     rng = random.Random(seed)
+    # groups and random strengths are drawn over both passes, so the second pass keeps the first pass's picks
+    items = [item for item in items if on_in(item, False) or on_in(item, True)]
     groups = {}
     for item in items:
-        if item.get("on"):
-            groups.setdefault((item.get("group") or "").strip(), []).append(item)
+        groups.setdefault((item.get("group") or "").strip(), []).append(item)
     chosen = []
     picked = {group: rng.choice(members) for group, members in groups.items() if group}
     for item in items:
-        if not item.get("on"):
-            continue
         group = (item.get("group") or "").strip()
         if group and picked[group] is not item:
             continue
@@ -193,6 +198,11 @@ def choose(items, seed):
         else:
             strength = float(item.get("model", 1.0))
         clip = item.get("clip")
+        if not on_in(item, second_pass):
+            continue
+        own = (item.get("refine") or {}).get("model_strength") if second_pass else None
+        if own is not None:
+            strength, clip = float(own), None
         chosen.append((item, strength, strength if clip is None or item.get("random") else float(clip)))
     return chosen
 
@@ -303,7 +313,7 @@ class PROMPTFORGE_LoraLoader:
     CATEGORY = "🔮 PromptForge/Load"
     DESCRIPTION = "Searchable LoRA list with per-LoRA strengths, random strengths and random groups."
 
-    def load(self, model, loras, seed, skip_mismatched, clip=None, pipe=None, balance=False, balance_floor=0.0):
+    def load(self, model, loras, seed, skip_mismatched, clip=None, pipe=None, balance=False, balance_floor=0.0, second_pass=False):
         try:
             items = json.loads(loras or "{}").get("items", [])
         except ValueError as exc:
@@ -313,7 +323,7 @@ class PROMPTFORGE_LoraLoader:
         report, words = [], []
         key_map = None
         stack = []  # (name, model strength, clip strength, patches, metadata)
-        for item, strength_model, strength_clip in choose(items, seed):
+        for item, strength_model, strength_clip in choose(items, seed, second_pass):
             name = item["name"]
             entry = _describe(name)
             if entry is None:

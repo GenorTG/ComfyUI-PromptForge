@@ -229,7 +229,7 @@ def render(pipe, working, seed, keep_first_pass):
         if keep_first_pass:
             tensors["first_video"], tensors["first_audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
         working = h3.H3LatentUpscale.execute(working).args[0]
-        working = h3.sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
+        working = h3.refine_sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
     tensors["video"], tensors["audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
     return working, tensors
 

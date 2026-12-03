@@ -154,14 +154,27 @@ class LoraStack(io.ComfyNode):
         resolved_controls = ("minimax audiovisual" if pipe.get("family") == "minimax_h3" else "standard") if layer_controls == "auto" else layer_controls
         if resolved_controls == "standard":
             state = {**state, "items": [{**item, "part": "all"} for item in state["items"]]}
-        model, clip, triggers, report = lora_loader.PROMPTFORGE_LoraLoader().load(
+        # a chain of stacks keeps two models once any of them gives its second pass its own list
+        pair = pipe["artifacts"].get("second_pass")
+        base = pair[1] if pair and pair[0] is model else model
+        two_passes = base is not model or any(item.get("refine") for item in state["items"])
+        loader = lora_loader.PROMPTFORGE_LoraLoader()
+        model, clip, triggers, report = loader.load(
             model, json.dumps(state), seed, skip_mismatched, clip=pipe["artifacts"].get("clip"),
             balance=balance, balance_floor=balance_floor)
+        second = {}
+        if two_passes:
+            patched, _, words, lines = loader.load(base, json.dumps(state), seed, skip_mismatched,
+                                                   balance=balance, balance_floor=balance_floor, second_pass=True)
+            second = {"second_pass": (model, patched)}
+            # the prompt is encoded once, so it carries the trigger words of both passes
+            triggers = ", ".join(dict.fromkeys(filter(None, triggers.split(", ") + words.split(", "))))
+            report = "\n".join(filter(None, (report, "second pass:", lines or "no LoRAs")))
         updated = evolve(pipe, "loras", {"loras": state, "seed": seed, "layer_controls": layer_controls,
                                         "resolved_layer_controls": resolved_controls,
                                         "skip_mismatched": skip_mismatched, "balance": balance, "balance_floor": balance_floor},
-                         {"model": model, "clip": clip, "lora_triggers": triggers, "lora_report": report},
-                         invalidate=("positive", "negative", "latent", "images", "audio"))
+                         {"model": model, "clip": clip, "lora_triggers": triggers, "lora_report": report, **second},
+                         invalidate=("positive", "negative", "latent", "images", "audio", "second_pass"))
         return io.NodeOutput(updated, model, clip, triggers, report)
 
 
@@ -189,7 +202,7 @@ class SingleLora(io.ComfyNode):
         patch = {**({"layers": "mlp"} if mlp_only else {}), **({"rank": max_rank} if max_rank else {})}
         state = json.dumps({"items": [{"name": lora_name, "on": True, "model": model_strength, "clip": clip_strength, **patch}]})
         result = LoraStack.execute(pipe, state, skip_mismatched=False).args[0]
-        artifacts = {key: result["artifacts"][key] for key in ("model", "clip")}
+        artifacts = {key: result["artifacts"][key] for key in ("model", "clip", "second_pass") if key in result["artifacts"]}
         artifacts["lora_report"] = "\n".join(filter(None, (pipe["artifacts"].get("lora_report"), result["artifacts"].get("lora_report"))))
         artifacts["lora_triggers"] = ", ".join(filter(None, (pipe["artifacts"].get("lora_triggers"), result["artifacts"].get("lora_triggers"))))
         result = evolve(pipe, "single_loras", {"items": items}, artifacts,

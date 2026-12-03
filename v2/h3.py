@@ -20,8 +20,8 @@ from comfy_extras import nodes_minimax_h3 as core
 from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio
 from .. import frame_buffer, minimax_decode, video_save, unified_loader as loader
 from ..h3_generate import chunk_attention, chunk_feed_forward
-from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, take
-from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input
+from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
+from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input, snap
 from .shared import expand_tokens, free_vram, retry_unloaded
 # the sequence nodes use these same encode/sample/upscale/refine/decode/join services
 from .h3_sequence import H3Parts, H3Continuity, H3Sequence
@@ -93,7 +93,9 @@ class H3Format(io.ComfyNode):
             io.Combo.Input("aspect", options=[*ASPECT_NAMES, CLOSEST, RANDOM, "custom"], default="custom",
                            tooltip="Width to height; orientation turns it upright. custom uses width and height. " + ASPECT_TOOLTIP + " " + RANDOM_TOOLTIP),
             io.Float.Input("megapixels", default=1.0, min=0.01, max=64, step=0.1),
-            io.Combo.Input("orientation", options=["landscape", "portrait", RANDOM], default="landscape", tooltip=RANDOM_TOOLTIP), *reference_inputs(), seed_input()],
+            io.Combo.Input("orientation", options=["landscape", "portrait", RANDOM], default="landscape", tooltip=RANDOM_TOOLTIP), *reference_inputs(), seed_input(),
+            io.Combo.Input("divisible_by", options=["32", "64"], default="32", optional=True,
+                           tooltip="Width and height are rounded to a multiple of this. H3 needs at least 32.")],
             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
     @classmethod
@@ -102,7 +104,7 @@ class H3Format(io.ComfyNode):
         return True
 
     @classmethod
-    def execute(cls, pipe=None, width=1344, height=768, seconds=5.0, aspect="custom", megapixels=1.0, orientation="landscape", image=None, mask=None, seed=0):
+    def execute(cls, pipe=None, width=1344, height=768, seconds=5.0, aspect="custom", megapixels=1.0, orientation="landscape", image=None, mask=None, seed=0, divisible_by="32"):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         if aspect != "custom":
             aspect, orientation = pick_random(aspect, orientation, seed)
@@ -119,7 +121,8 @@ class H3Format(io.ComfyNode):
                 width, height = height, width
         orientation = "portrait" if height > width else "landscape" if width > height else "square"
         frames = core.align_frame_count(max(5, math.ceil(seconds * 24)))
-        fmt = {"width": max(32, round(width / 32) * 32), "height": max(32, round(height / 32) * 32),
+        step = int(divisible_by)
+        fmt = {"width": snap(width, step), "height": snap(height, step), "divisible_by": step,
                    "fps": 24, "seconds": frames / 24, "frames": frames, "requested_seconds": seconds, "aspect": aspect, "megapixels": megapixels, "orientation": orientation,
                    **({"closest": True} if closest else {})}
         result = evolve(pipe, section="format", settings=fmt, invalidate=DIRTY)
@@ -186,7 +189,8 @@ def _frame_format(pipe, frame):
     height, width = frame.shape[1:3]
     scale = (megapixels * 1e6 / (width * height)) ** 0.5
     # 32 is the smallest safe step: 16 for the VAE and 2 for the patch
-    width, height = max(64, round(width * scale / 32) * 32), max(64, round(height * scale / 32) * 32)
+    step = fmt.get("divisible_by", 32)
+    width, height = max(64, snap(width * scale, step)), max(64, snap(height * scale, step))
     pipe = evolve(pipe, "format", dict(fmt, width=width, height=height, aspect=f"{width}:{height}",
                                        orientation="portrait" if height > width else "landscape",
                                        megapixels=round(width * height / 1e6, 2)))
@@ -463,6 +467,14 @@ class H3SamplingSettings(io.ComfyNode):
             invalidate=OUTPUTS))
 
 
+def refine_sample(pipe, **settings):
+    """The second pass, with the LoRA stack's second-pass model when there is one. The pipe keeps its first-pass model."""
+    if "second_pass" not in pipe["artifacts"]:
+        return sample(pipe, **settings)
+    result = sample(evolve(pipe, artifacts={"model": second_pass_model(pipe)}), **settings)
+    return evolve(result, artifacts={"model": pipe["artifacts"]["model"]})
+
+
 class H3Sample(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -503,7 +515,7 @@ class H3Refine(io.ComfyNode):
         pipe = take(checked(ensure_pipe(pipe, model=model)), model=model, latent=latent)
         settings = pipe["settings"]["sampling"]
         second_pass = pipe["settings"].get("upscale", {}).get("enabled", False)
-        result = sample(pipe, **settings["refine"]) if enabled and second_pass else pipe
+        result = refine_sample(pipe, **settings["refine"]) if enabled and second_pass else pipe
         return io.NodeOutput(result, require(result, "latent"))
 
 
@@ -549,8 +561,8 @@ class H3LatentUpscale(io.ComfyNode):
             scale = percent ** 0.5
         else:
             scale = (settings["megapixels"] * 1e6 / (width * height)) ** 0.5
-        width = max(64, round(width * scale / 32) * 32)
-        height = max(64, round(height * scale / 32) * 32)
+        step = pipe["settings"]["format"].get("divisible_by", 32)
+        width, height = max(64, snap(width * scale, step)), max(64, snap(height * scale, step))
         # the upscaler loads its own checkpoint; give it every byte the sampler held
         free_vram()
         model = nodes_hunyuan.LatentUpscaleModelLoader.execute(settings["model"]).args[0]
