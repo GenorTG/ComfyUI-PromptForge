@@ -9,6 +9,7 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py find "some words"           ids of the workflows whose file name has these words
     python tools/workflows.py show ID                     nodes, safe settings and wiring
     python tools/workflows.py upgrade ID                  give older PromptForge nodes their new settings
+    python tools/workflows.py director ID                 merge a multipart H3 chain into one Director node and arrange the workflow around it
     python tools/workflows.py apply ID plan.json          edit: set, mode, move, size, title, add, connect, disconnect, remove
     python tools/workflows.py tidy ID                     grow nodes to the height their settings need, push overlapping nodes apart and grow groups around them
     python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
@@ -810,6 +811,210 @@ def widen(data, kind, width):
     return done
 
 
+# ---- the H3 Director ----
+
+DIRECTOR = "PROMPTFORGE_V2_H3_DIRECTOR"
+# multipart node -> the section of the Director's settings its values go to; None carries nothing there
+MERGED = {"H3_FORMAT": "format", "H3_REFERENCES": "references", "REFERENCES_MANAGER": None, "H3_PROMPT": None, "H3_PROMPT_WRITER": "writer",
+          "PROMPT_INSPECT": None, "H3_SAMPLING_SETTINGS": "sampling", "H3_UPSCALE_SETTINGS": "upscale", "H3_PARTS": "parts",
+          "H3_CONTINUITY": "continuity", "H3_SEQUENCE": "run", "PERFORMANCE": "performance", "H3_SPEEDUP": "speedup"}
+WRITER_SETTINGS = ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path", "writer_preset", "style_prefix",
+                   "max_tokens", "temperature", "top_p", "top_k", "repetition_penalty", "presence_penalty", "thinking", "checks", "retries",
+                   "length_words", "thinking_tokens", "agentic", "revisions")
+# wires into a merged node that the Director has a socket for
+DIRECTOR_SOCKETS = {("H3_REFERENCES", "first_frame"): "first_frame", ("H3_REFERENCES", "last_frame"): "last_frame",
+                    ("H3_REFERENCES", "reference_video"): "source_video", ("H3_REFERENCES", "reference_audio"): "source_audio",
+                    ("H3_SEQUENCE", "resume"): "resume", ("H3_PROMPT_WRITER", "writer_model"): "writer_model",
+                    ("H3_SEQUENCE", "writer_model"): "writer_model"}
+DIRECTOR_GROUPS = (("01 Models & LoRAs", "#2a4a6b"), ("02 Director", "#27564f"), ("07 First Pass & Finishing", "#5a2f6b"),
+                   ("09 Save & Inspect", "#2f5a6b"))
+
+
+def short(node):
+    return str(node.get("type")).removeprefix("PROMPTFORGE_V2_")
+
+
+def merge_director(catalogue, data):
+    """Replaces the nodes of a multipart chain with one Director holding their values, wired and arranged in their place."""
+    if DIRECTOR not in catalogue.info:
+        raise Refused("This ComfyUI has no H3 Director. Restart it after updating the pack.")
+    editor = Editor(catalogue, data)
+    ends = [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_H3_SEQUENCE"]
+    if len(ends) != 1:
+        raise Refused("This needs a workflow with exactly one H3 Sequence node.")
+
+    def feed(node, name):
+        """The link into a node's input, or None."""
+        number = next((entry.get("link") for entry in node.get("inputs", []) if entry.get("name") == name), None)
+        return next((link for link in data["links"] if link[0] == number), None) if number is not None else None
+
+    chain = [ends[0]]
+    while (link := feed(chain[0], "pipe")) is not None:
+        chain.insert(0, editor.node(link[1]))
+    merged = {short(node): node for node in chain if short(node) in MERGED}
+    if "H3_PARTS" not in merged or len(merged) != sum(short(node) in MERGED for node in chain):
+        raise Refused("The chain needs one H3 Parts node and no stage twice.")
+    gone = {node["id"] for node in merged.values()}
+    values = {}
+    for kind, node in merged.items():
+        mapped = catalogue.mapped(node)
+        if mapped is None:
+            raise Refused(f"Node {node['id']}: its saved values do not match its definition. Run `upgrade` first.")
+        values[kind] = {name: value for name, _, _, value in mapped}
+
+    wires = {}
+    for kind, node in merged.items():
+        for entry in node.get("inputs", []):
+            link = feed(node, entry.get("name"))
+            if link is None or entry.get("name") == "pipe" or link[1] in gone:
+                continue
+            target = DIRECTOR_SOCKETS.get((kind, entry.get("name")))
+            if target is None:
+                raise Refused(f"Node {node['id']} has a wire the Director has no input for.")
+            wires[target] = link[1:3]
+    outward = []
+    for link in data["links"]:
+        if link[1] not in gone or link[3] in gone:
+            continue
+        if link[1] == ends[0]["id"]:
+            outward.append((link[2], link[3], editor.node(link[3])["inputs"][link[4]]["name"]))
+        elif editor.node(link[3]) not in chain:
+            raise Refused(f"Node {link[3]} reads from a node the Director replaces.")
+
+    def active(kind):
+        return kind in merged and merged[kind].get("mode", 0) == 0
+
+    settings = {}
+    for kind, section in MERGED.items():
+        if section is None or kind not in merged or kind in ("PERFORMANCE", "H3_SPEEDUP") and not active(kind):
+            continue
+        wanted = WRITER_SETTINGS if section == "writer" else ("seed_policy",) if section == "parts" else None
+        settings[section] = {name: value for name, value in values[kind].items()
+                             if name not in ("seed", "control_after_generate", "parts_json", "story") and (wanted is None or name in wanted)}
+    if "H3_UPSCALE_SETTINGS" in merged and not active("H3_UPSCALE_SETTINGS"):
+        settings["upscale"]["enabled"] = False
+
+    prompt = values.get("H3_PROMPT", {})
+    source = prompt.get("source", "raw")
+    notes = {name: prompt[name] for name in ("negative", "soundscape", "music", "negative_goes_to") if name in prompt}
+    notes["source"] = {"advanced": "idea"}.get(source, source)
+    parts_json = values["H3_PARTS"]["parts_json"]
+    parts = json.loads(parts_json)
+    empty = [part for part in parts if not str(part.get("text") or "").strip()]
+    wired_text = "H3_PROMPT" in merged and feed(merged["H3_PROMPT"], "text_in") is not None
+    # an empty part used the Prompt node's text; it gets that text on its own card
+    if empty and (source in ("action", "advanced") or wired_text):
+        raise Refused("Some parts are empty and take their text from the Prompt node's action, additions or wire. Write those parts first.")
+    if empty and str(prompt.get("text") or "").strip():
+        for part in empty:
+            part["text"] = prompt["text"]
+        parts_json = json.dumps(parts, ensure_ascii=False)
+
+    sampling = values.get("H3_SAMPLING_SETTINGS", {})
+    board = values.get("REFERENCES_MANAGER", {}) if active("REFERENCES_MANAGER") else {}
+    editor.add(DIRECTOR, [0, 0], name="director", size=DIRECTOR_SIZE, title="Director")
+    director = editor.node("director")
+    director["properties"]["promptforge_role"] = "director"
+    director["color"], director["bgcolor"] = "#2a6b5f", "#1b403a"
+    for name, value in (("seed", sampling.get("seed", 0)), ("control_after_generate", sampling.get("control_after_generate", "randomize")),
+                        ("parts_json", parts_json), ("story", values["H3_PARTS"].get("story", "")),
+                        ("settings", json.dumps(settings, ensure_ascii=False)), ("notes", json.dumps(notes, ensure_ascii=False)),
+                        ("items", board.get("items") or "[]"), ("sam3_checkpoint", board.get("sam3_checkpoint") or "auto")):
+        editor.set("director", name, value, replace=True, offered=False)
+
+    kept = [node for node in chain if node["id"] not in gone]
+    for node in kept:
+        if feed(node, "pipe") is not None:
+            editor.disconnect(node["id"], "pipe")
+
+    def pipe_of(node):
+        return [node["id"], next(i for i, output in enumerate(node["outputs"]) if output["type"] == "PROMPTFORGE_V2_PIPE")]
+
+    for before, node in zip(kept, [*kept[1:], director]):
+        editor.connect(pipe_of(before), [node["id"], "pipe"])
+    for target, origin in wires.items():
+        editor.connect(origin, [director["id"], target])
+    for slot, node, name in outward:
+        editor.connect([director["id"], slot], [node, name])
+    for number in gone:
+        editor.remove(number)
+    arrange_director(data, director)
+    fit_slots(data)
+    for order, node in enumerate(sorted(data["nodes"], key=lambda node: node.get("order", 0))):
+        node["order"] = order
+    return [f"{len(gone)} nodes merged into the Director [{director['id']}]"]
+
+
+DIRECTOR_SIZE = (1720, 1120)
+
+
+def arrange_director(data, director):
+    """Models on the left, the Director in the middle, previews, saving and inspection on the right."""
+    after, pending = set(), [director["id"]]
+    while pending:
+        current = pending.pop()
+        for link in data["links"]:
+            if link[1] == current and link[3] not in after:
+                after.add(link[3])
+                pending.append(link[3])
+    for node in data["nodes"]:
+        for key in ("pos", "size"):
+            if isinstance(node[key], dict):
+                node[key] = list(node[key].values())
+    guide = [node for node in data["nodes"] if node.get("properties", {}).get("promptforge_guide")]
+    notes = [node for node in data["nodes"] if node.get("type") in ("Note", "MarkdownNote") and node not in guide]
+    others = [node for node in data["nodes"] if node is not director and node not in notes and node not in guide]
+    inputs = [node for node in others if node["id"] not in after]
+    order = ("FIRST_PASS_PREVIEW", "FRAME_INTERPOLATE", "VIDEO_CLEANUP", "PREVIEW_SAVE", "PRESETS", "RUN_INSPECT", "")
+    finishing = {kind: [] for kind in order}
+    for node in others:
+        if node["id"] in after:
+            finishing[next(kind for kind in order if short(node).endswith(kind))].append(node)
+
+    top = 2 * TITLE_HEIGHT + 16
+    groups = [[], [director], [], []]
+
+    def stack(nodes, x, y, width=None):
+        for node in nodes:
+            if width:
+                node["size"] = [width, node["size"][1]]
+            node["pos"] = [x, y]
+            y += node["size"][1] + GAP + TITLE_HEIGHT
+        return y
+
+    # the model and the small stages side by side, anything wide (the LoRA stack) under them
+    narrow = sorted((node for node in inputs if node["size"][0] < 600), key=lambda node: not short(node).endswith("MODEL"))
+    wide = [node for node in inputs if node["size"][0] >= 600]
+    left, x, below = 16, 16, top
+    for column in (narrow[:1], narrow[1:]):
+        if column:
+            below = max(below, stack(column, x, top))
+            x += max(node["size"][0] for node in column) + GAP
+    below = stack(wide, left, below)
+    groups[0] = inputs
+    column_a = max([x - GAP, *[left + node["size"][0] for node in wide], 400]) + 16
+    director["pos"], director["size"] = [column_a + GAP + 16, top], list(DIRECTOR_SIZE)
+    x = director["pos"][0] + DIRECTOR_SIZE[0] + GAP + 32
+    for number, (kinds, width) in enumerate(((order[:3], 620), (order[3:4], 760), (order[4:], 440))):
+        nodes = [node for kind in kinds for node in finishing[kind]]
+        if not nodes:
+            continue
+        stack(nodes, x, top, width)
+        groups[2 if number == 0 else 3] += nodes
+        x += width + (GAP + 32 if number == 0 else GAP)
+    bottom = max(box(node)[3] for node in [director, *others])
+    stack(notes, 16, bottom + GAP + 2 * TITLE_HEIGHT)
+    data["groups"] = []
+    for (title, colour), nodes in zip(DIRECTOR_GROUPS, groups):
+        if nodes:
+            boxes = [box(node) for node in nodes]
+            x0, y0 = min(b[0] for b in boxes) - 16, min(b[1] for b in boxes) - 46
+            data["groups"].append({"title": title, "bounding": [x0, y0, max(b[2] for b in boxes) + 16 - x0, max(b[3] for b in boxes) + 16 - y0],
+                                   "color": colour, "font_size": 24, "flags": {}})
+    if guide:
+        guide[0]["pos"] = [-GUIDE_WIDTH - 2 * GAP, top]
+
+
 # ---- the how-to note ----
 
 GUIDES = PACK / "presets" / "workflow_guides.md"
@@ -842,6 +1047,8 @@ def guide_keys(catalogue, data):
             if node.get("type") == f"PROMPTFORGE_V2_{kind}":
                 return next((value for key, _, _, value in catalogue.mapped(node) or [] if key == name), None)
 
+    if "H3_DIRECTOR" in kinds:
+        return ["h3_director", "h3", "director_common"]
     if any(kind.startswith("H3_") for kind in kinds):
         return [f"h3_{setting('H3_REFERENCES', 'mode') or 't2v'}", *(["h3_multipart"] if "H3_SEQUENCE" in kinds else []), "h3", "common"]
     if "IMAGE_MODEL" not in kinds:
@@ -1038,6 +1245,9 @@ def run(args):
         if args.command == "guide":
             add_guide(catalogue, data)
             print("How-to note written.")
+        elif args.command == "director":
+            print("\n".join(merge_director(catalogue, data)))
+            add_guide(catalogue, data)
         elif args.command == "upgrade":
             changes = upgrade(catalogue, data)
             print("\n".join(changes) or "Nothing to upgrade.")
@@ -1054,7 +1264,7 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore", "widen", "slots", "guide"])
+    parser.add_argument("command", choices=["list", "find", "show", "upgrade", "apply", "tidy", "layout", "template", "restore", "widen", "slots", "guide", "director"])
     parser.add_argument("ref", nargs="?")
     parser.add_argument("out", nargs="?", help="plan file for apply, output file for template")
     parser.add_argument("--like")

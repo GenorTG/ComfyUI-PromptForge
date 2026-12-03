@@ -138,6 +138,23 @@ Load the **Source Video** and describe what happens after it. **Join** puts the 
 - Switch `review` on to approve or retake each part.
 - Leave **Continuity** `anchor_color` off when the light or place changes on purpose.
 
+=== h3_director
+# MiniMax H3: long videos on the Director
+1. Pick the mode at the top: `t2v` text only, `ref2v` from references, `i2v` / `fl2v` / `l2v` with pictures wired to `first_frame` / `last_frame`, `continue` after a video.
+2. **References** (`ref2v`, `continue`): add pictures, videos and voices, name them, and use those names in the text. A scene picture competes with the people for the position; describing the place in words is safer.
+3. **Story** holds what stays true. **Parts** has one card per part: length, seed and what happens.
+4. Give it a run name (**New run name**) and finished parts are kept; changing a part renders it and the ones after it again.
+5. Tick `ask me after each part` to approve or retake each one.
+
+Size, sampling, second pass, how parts join, writer and speed are in the folding sections on the right. Leave `anchor color` off when the light or place changes on purpose.
+
+=== director_common
+## Writer, prompts and LoRAs
+- `parts are` under **Prompt and sound**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. A part card can differ.
+- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.
+- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.
+- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran.
+
 === h3
 ## Settings that work (MiniMax H3)
 Choosing a checkpoint on **Video Model** fills these in.

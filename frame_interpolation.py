@@ -28,6 +28,8 @@ from . import frame_buffer
 BLEND = "blend (no model, instant)"
 NO_CKPT = "(no frame interpolation model found)"
 RUN_BYTES = 1024 ** 3  # ComfyUI's node builds the frames of a run in full precision in RAM
+# mean pixel change above this is a cut between two parts or two shots; a frame made up across it is a smear
+CUT_DIFFERENCE = 0.15
 AUTO_TOOLTIP = ("Fastest mode, nothing to tune: one frame pair at a time on the GPU, which needs the least memory. batch_size, "
                 "overlap and clear_cache are not used. Not used with blend.")
 
@@ -55,6 +57,18 @@ def _blend(frames, multiplier):
         steps = torch.arange(1, multiplier + 1, dtype=frames.dtype).view(-1, 1, 1, 1) / multiplier
         out.append(torch.lerp(frames[index:index + 1], frames[index + 1:index + 2], steps))
     return torch.cat(out)
+
+
+def _hold_cuts(frames, out, multiplier):
+    previous = frames[0, ::8, ::8].float()
+    for index in range(1, len(frames)):
+        current = frames[index, ::8, ::8].float()
+        if (current - previous).abs().mean() > CUT_DIFFERENCE:
+            start, end = (index - 1) * multiplier + 1, index * multiplier
+            middle = start + multiplier // 2
+            out[start:middle] = frames[index - 1]
+            out[middle:end] = frames[index]
+        previous = current
 
 
 def _stream(patcher, frames, multiplier, out, small):
@@ -167,7 +181,7 @@ class PROMPTFORGE_FrameInterpolate:
 
         if auto and patcher is not None:
             _stream(patcher, frames, multiplier, out, small)
-            return self._finish(out, total, hold)
+            return self._finish(frames, multiplier, out, total, hold)
 
         longest = 1 + max(1, RUN_BYTES // (multiplier * height * width * 12))
         span = max(2, min(count, longest, batch_size or count))
@@ -221,9 +235,10 @@ class PROMPTFORGE_FrameInterpolate:
                 if clear_cache:
                     model_management.soft_empty_cache()
         del patcher
-        return self._finish(out, total, hold)
+        return self._finish(frames, multiplier, out, total, hold)
 
-    def _finish(self, out, total, hold):
+    def _finish(self, frames, multiplier, out, total, hold):
+        _hold_cuts(frames, out, multiplier)
         if hold:
             out[total:] = out[total - 1]
         gc.collect()

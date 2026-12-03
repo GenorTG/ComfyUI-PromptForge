@@ -221,7 +221,7 @@ function imageSize(node, mode, family) {
   return generates(value(node, "width"), value(node, "height"));
 }
 
-function h3Size(node) {
+export function h3Size(node) {
   if (linked(node, ["width", "height", "seconds", "aspect", "megapixels", "orientation", "divisible_by"])) return "Size comes from a connected input";
   let width = value(node, "width"), height = value(node, "height");
   const aspect = value(node, "aspect"), orientation = value(node, "orientation");
