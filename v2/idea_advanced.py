@@ -36,6 +36,12 @@ def _choice(item, key):
     return "" if value in ("", "auto", "none") else value
 
 
+def camera(value):
+    """(shot, angle) of the one camera card that picks either; several cards describe changes over time and none of them opens the prompt."""
+    picked = [(_choice(item, "shot") or "auto", _choice(item, "angle") or "auto") for item in parse(value)["camera"] if _choice(item, "shot") or _choice(item, "angle")]
+    return picked[0] if len(picked) == 1 else ("auto", "auto")
+
+
 def _sentence(text):
     return text if not text or text[-1] in '.!?"”' else text + "."
 
