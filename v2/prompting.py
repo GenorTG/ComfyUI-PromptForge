@@ -111,22 +111,21 @@ def _strip_context_echo(text):
 
 
 SHOTS = ["auto", "close up", "upper body", "cowboy shot", "full body", "wide shot"]
-# each shot setting: the words the finished prompt opens with, what the writer keeps to at that distance, and its booru tag. The picture models weigh
-# the start of a prompt most and a small writer drops or garbles a framing it is only asked for, so the opening is written here and put in front
-_SHOT_FRAMES = {"close up": ("A close-up shot of the face", "the face stays large in the frame", "close-up"),
-                "upper body": ("A waist-up shot", "the head stays well inside the frame", "upper body"),
-                "cowboy shot": ("A cowboy shot from mid-thigh up", "the whole head stays inside the frame", "cowboy shot"),
-                "full body": ("A full-length shot from head to feet, taken from several metres away", "the whole body stays well inside the frame with empty floor or ground around it, "
-                              "and details the request names are written as parts of the whole figure, never as a close-up", "full body"),
-                "wide shot": ("A wide shot taken from far away with a wide-angle lens", "the subject is small in the frame, about a third of the image height, with a lot of floor and "
-                              "background around, and details the request names are written as parts of the whole figure, never as a close-up", "wide shot")}
-_ANGLE_FRAMES = {"front view": ("seen straight from the front", "straight-on"),
-                 "side view": ("seen from the side, exactly side-on and in profile", "from side"),
-                 "three-quarter view": ("seen from a three-quarter angle, between front and side", "three quarter view"),
-                 "from above": ("seen from above with the camera looking down", "from above"),
-                 "from below": ("seen from below with the camera low and looking up", "from below"),
-                 "from behind": ("seen from behind, the back toward the camera", "from behind"),
-                 "pov": ("in first-person point of view through the viewer's own eyes", "pov")}
+# each camera setting: what it means, told to the writer, and the wording that shows a finished prompt kept it
+_SHOT_FRAMES = {"close up": ("close up: the face large in the frame", r"close[- ]?up"),
+                "upper body": ("upper body: framed from the waist up with the head well inside the frame", r"waist[- ]up|from the waist|upper[- ]body|half[- ]body"),
+                "cowboy shot": ("cowboy shot: framed from mid-thigh up with the whole head inside the frame", r"cowboy shot|mid[- ]thigh"),
+                "full body": ("full body: head to feet inside the frame, seen from far enough back to leave ground and space around, details written as parts of the whole figure and never as a close-up",
+                              r"full[- ](?:body|length|figure)|head[- ]to[- ](?:toe|feet|foot)|from head to|(?:whole|entire) (?:body|figure)"),
+                "wide shot": ("wide shot: taken from far away, the subject small in a large visible setting, details written as parts of the whole figure and never as a close-up",
+                              r"wide(?:[- ]angle)?[- ](?:\w+ )?(?:shot|view|photograph|frame|composition)|from far|small in the frame")}
+_ANGLE_FRAMES = {"front view": ("front view: seen from the front", r"front[- ](?:view|on)|from the front|frontal|head[- ]on|straight[- ]on|facing (?:the )?(?:camera|viewer|lens)"),
+                 "side view": ("side view: seen from the side, bodies in profile", r"side[- ](?:view|on)|from (?:the |one )?side|\bprofile\b"),
+                 "three-quarter view": ("three-quarter view: seen from between the front and the side", r"three[- ]quarter"),
+                 "from above": ("from above: the camera higher than the subject, looking down", r"from above|overhead|top[- ]down|high[- ]angle|bird'?s[- ]eye"),
+                 "from below": ("from below: the camera low, looking up", r"from below|low[- ]angle|from a low|looking up at|worm'?s[- ]eye|(?:ground|floor)[- ]level"),
+                 "from behind": ("from behind: the backs toward the camera", r"from behind|from the (?:back|rear)|rear view|backs? (?:is |are )?(?:turned )?(?:to|toward)s? the (?:camera|viewer)"),
+                 "pov": ("pov: first-person, through the eyes of someone in the scene", r"\bpov\b|point of view|first[- ]person|viewer'?s")}
 # a framing the idea names in its own words counts like the dropdown, wherever in the text it stands; the first that is not negated wins
 _NAMED_SHOTS = (("wide shot", re.compile(r"(?i)(?<!not a )(?<!no )\bwide[- ](?:angle )?shot\b")),
                 ("full body", re.compile(r"(?i)(?<!not a )(?<!no )\b(?:full[- ]body|full[- ]length|whole[- ]body|head to (?:toe|feet))\b")),
@@ -175,34 +174,23 @@ def _named_shot(text):
 ANGLES = ["auto", "front view", "side view", "three-quarter view", "from above", "from below", "from behind", "pov"]
 
 
-def _framing(shot, angle):
-    """The camera the user picked: the sentence the finished prompt opens with, its tags, and what the writer is told about it."""
-    if shot not in _SHOT_FRAMES and angle not in _ANGLE_FRAMES:
-        return None
-    opening, kept, shot_tag = _SHOT_FRAMES.get(shot, ("A shot", "", ""))
-    view, angle_tag = _ANGLE_FRAMES.get(angle, ("", ""))
-    sentence = ", ".join(part for part in (opening, view) if part) + "."
-    # the sentence itself is not quoted to the writer: a small one copies it and the prompt opens twice
-    picked = ", ".join(name for name, frames in ((shot, _SHOT_FRAMES), (angle, _ANGLE_FRAMES)) if name in frames)
-    note = (f"\nCamera, set by the user: {picked}. A sentence stating this camera is put in front of your reply for you, so your first words name the subject and "
-            "you write no sentence about the shot or the viewpoint. Describe the pose and only what shows from that viewpoint and distance" + (f"; {kept}" if kept else "") +
-            ". This camera replaces any other camera wording.")
-    return {"sentence": sentence, "tags": [tag for tag in (shot_tag, angle_tag) if tag], "note": note}
+def _camera_picks(shot, angle):
+    return [(name, *frames[name]) for name, frames in ((shot, _SHOT_FRAMES), (angle, _ANGLE_FRAMES)) if name in frames]
 
 
-def _framed(text, framing, family):
-    """The written prompt with the picked camera in it: in front of a picture prompt, at the head of the first H3 shot, among Anima's tags."""
-    if not framing:
-        return text
-    if family == "anima":
-        have = {tag.strip().lower() for tag in text.split(",")}
-        return ", ".join([text.rstrip(" ,"), *(tag for tag in framing["tags"] if tag not in have)])
-    sentence = framing["sentence"]
-    if sentence in text:
-        return text
-    if family == "minimax_h3":
-        return re.sub(r"(description:\s*\[Shot 1\])[ \t]*", lambda match: f"{match[1]} {sentence} ", text, count=1)
-    return f"{sentence} {text.lstrip()}"
+def _camera_note(shot, angle):
+    """What the writer is told about the camera the user picked; it words it into the prompt itself, to fit the scene."""
+    picks = _camera_picks(shot, angle)
+    if not picks:
+        return ""
+    return ("\nCamera, chosen by the user and part of the request: " + "; ".join(meaning for _, meaning, _ in picks) + ". Write it into the prompt yourself, in the opening sentence "
+            "together with who is there, in natural wording that fits this scene and the number of people in it. Keep pose, gaze and every visible detail consistent with it, "
+            "leaving out or rewording what could not be seen that way. It replaces any other camera wording.")
+
+
+def _camera_missing(text, shot, angle):
+    return [f"the camera asked for is missing: say in the opening sentence, worded to fit the scene, that it is {name}"
+            for name, _, shown in _camera_picks(shot, angle) if not re.search(shown, text, re.I)]
 
 
 def _prompt(pipe):
@@ -485,38 +473,30 @@ class ImagePrompt(io.ComfyNode):
         if source == "advanced":
             # written out as a request, then handled by the writer like any idea
             request, facts, speech = _advanced.compose(idea_advanced, audio, text_in or "", soundscape, music)
-            framing = _framing(*_advanced.camera(idea_advanced))
-            if framing:
-                request += "\n" + framing["note"]
-            result = _store_prompt(pipe, "idea", request, encoded, avoid, origin="advanced", facts=facts, speech=speech, framing=framing,
+            shot, angle = _advanced.camera(idea_advanced)
+            request += _camera_note(shot, angle)
+            result = _store_prompt(pipe, "idea", request, encoded, avoid, origin="advanced", facts=facts, speech=speech, shot=shot, angle=angle,
                                    **({"soundscape": soundscape, "music": music} if audio else {}))
             return io.NodeOutput(result, request)
-        framing = None
         if source == "action":
-            framing = _framing(shot, angle)
-            text = _action_text(action, (subject_1, subject_2, subject_3), notes, camera)
-            if framing:
-                text += framing["note"]
+            text = _action_text(action, (subject_1, subject_2, subject_3), notes, camera) + _camera_note(shot, angle)
             if audio and soundscape.strip():
                 text += f"\nSound direction: {soundscape.strip()}"
             if audio and music.strip() and music.strip() != "N/A":
                 text += f"\nMusic direction: {music.strip()}"
         elif source == "idea":
             shot = shot if shot != "auto" else _named_shot(text)
-            framing = _framing(shot, angle)
             label = _named_act(text, "h3" if cls.H3 else "image")
             # two bodies in one pose are cropped to a detail unless the framing is asked for: default to everyone in frame
             if label and not cls.H3 and shot == "auto":
                 shot = "full body"
-                framing = _framing(shot, angle)
-            if framing:
-                text += framing["note"]
+            text += _camera_note(shot, angle)
             if label:
                 arrangement = _action_text(f"{'h3' if cls.H3 else 'image'}: {label}", ("", "", "") if cls.H3 else ("", ""), "", "auto")
                 text += "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it exactly; the idea's own details still apply:\n" + arrangement
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
-        result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot, angle=angle, framing=framing,
+        result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot, angle=angle,
                                **({"soundscape": soundscape, "music": music} if audio else {}))
         return io.NodeOutput(result, text)
 
@@ -1329,6 +1309,7 @@ class ImagePromptWriter(io.ComfyNode):
                         found.append("write one single photograph: no collage, panels, split frame, inset or comic layout")
                     if prompt.get("shot") in ("full body", "wide shot") and _TIGHT_FRAMING.search(value):
                         found.append(f"a {prompt['shot']} was asked for: write no close-up or upper-body wording and keep the whole figure in frame")
+                    found.extend(_camera_missing(value, prompt.get("shot"), prompt.get("angle")))
                     if cls.H3:
                         found.extend(_h3_issues(value, mode, context))
                         if _SCROTUM_AS_VULVA.search(value):
@@ -1338,7 +1319,6 @@ class ImagePromptWriter(io.ComfyNode):
                         found.extend(f'spoken line missing, write it word for word: "{line}"' for line in _missing_speech(prompt.get("speech") or (), value))
                     return found
 
-                text = _framed(text, prompt.get("framing"), pipe["family"])
                 issues = check(text)
                 # an action brief is full of constraints and library wording, so only a typed idea shows that a draft went astray
                 if agentic and revisions and prompt.get("source") == "idea" and index < attempts - 1 and _agent.leaves_out_most(prompt["text"], text):
@@ -1352,14 +1332,13 @@ class ImagePromptWriter(io.ComfyNode):
                 conflict = _shot_conflict(text) if pipe["family"] == "anima" and checks != "off" else ""
                 # negative wording alone is a blemish, not a failure: after the last retry the text is used and the warning stays in the report
                 last = index == attempts - 1
-                blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing")) for issue in issues)
+                blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing", "the camera asked for")) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
                     if agentic and revisions:
                         reviewed, records[-1]["steps"] = _write(
                             encoder, service, writer_model, _agent.SYSTEM, prompt["text"] + "\n\n" + text, [], None, attempt_seed, 1024, 0,
                             top_p=.95, top_k=20, repetition_penalty=1.0,
                             converse=lambda turn: _agent.review(turn, prompt["text"], text, pipe["family"] == "anima", bool(images), check, revisions, attempt_seed))
-                        reviewed = _framed(reviewed, prompt.get("framing"), pipe["family"])
                         if reviewed != text:
                             text, issues = reviewed, check(reviewed)
                             records[-1].update(draft=records[-1]["text"], text=text, validation=issues)
