@@ -193,6 +193,31 @@ def _camera_missing(text, shot, angle):
             for name, _, shown in _camera_picks(shot, angle) if not re.search(shown, text, re.I)]
 
 
+# positions a small writer overwrites with "stands" when it introduces the person
+_LOW_POSITION = re.compile(r"(?i)\b(?:on all fours|on (?:her |his |their )?(?:hands and knees|knees|back|stomach|belly)|kneel(?:s|ing)?|lies|lying|sits|sitting|seated"
+                           r"|squats?|squatting|crouch(?:es|ed|ing)?|bent over|bend(?:s|ing) over|curled up)\b")
+_SAID_STANDING = re.compile(r"(?i)(?:\b(?:she|he|they|woman|man|girl|guy|person|the photo)\b[^.;:]{0,80}?\b(?:stands|standing)\b|(?:^|\.\s+)standing\b)")
+_NAMES_STANDING = re.compile(r"(?i)(?<!not )\bstand(?:s|ing)?\b")
+
+
+def _low_position(request):
+    """The sitting, kneeling or lying position a request gives, when nothing in it stands."""
+    found = None if _NAMES_STANDING.search(request) else _LOW_POSITION.search(request)
+    return found.group(0) if found else ""
+
+
+def _position_note(request):
+    position = _low_position(request)
+    return (f'\n\nPosition, binding: the request has "{position}". The very first sentence that places that person gives this position with its own verb, '
+            "also when a device, furniture or the photo suggests an upright body. Nobody is written as standing.") if position else ""
+
+
+def _position_conflict(request, text):
+    position = _low_position(request)
+    return [f'the position is contradicted: the request has "{position}", so write that position from the first sentence on and never that the person stands'] \
+        if position and _SAID_STANDING.search(text) else []
+
+
 def _prompt(pipe):
     return pipe["settings"].get("prompt", {})
 
@@ -1206,6 +1231,7 @@ class ImagePromptWriter(io.ComfyNode):
                                    request=" ".join(str(prompt.get(key, "")) for key in ("text", "camera", "shot", "angle")) if prompt.get("source") == "idea" and not cls.H3 else None)
         sound_base = _system_text(service, preset, context, "", sound_sections, negative, explicit, male, sized, length=length_words) if sound_sections else ""
         user_text = prompt["text"]
+        requested = prompt.get("facts") or prompt["text"]
         # an idea's own Sound and Music fields; an action brief and Idea Advanced already carry theirs in the text
         directions = [f"{label} direction, binding: {value.strip()}" for label, value in (("Sound", prompt.get("soundscape", "")), ("Music", prompt.get("music", "")))
                       if cls.H3 and prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and value.strip() not in ("", "N/A")]
@@ -1243,6 +1269,7 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += "\n\n" + _PICTURE_EDIT if images else ""
         elif not cls.H3 and pipe["family"] != "anima":
             user_text += "\n\n" + _ONE_FRAME
+        user_text += _position_note(requested)
         if cls.H3:
             user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))
         elif not length_words:
@@ -1310,6 +1337,7 @@ class ImagePromptWriter(io.ComfyNode):
                     if prompt.get("shot") in ("full body", "wide shot") and _TIGHT_FRAMING.search(value):
                         found.append(f"a {prompt['shot']} was asked for: write no close-up or upper-body wording and keep the whole figure in frame")
                     found.extend(_camera_missing(value, prompt.get("shot"), prompt.get("angle")))
+                    found.extend(_position_conflict(requested, value))
                     if cls.H3:
                         found.extend(_h3_issues(value, mode, context))
                         if _SCROTUM_AS_VULVA.search(value):
@@ -1332,7 +1360,7 @@ class ImagePromptWriter(io.ComfyNode):
                 conflict = _shot_conflict(text) if pipe["family"] == "anima" and checks != "off" else ""
                 # negative wording alone is a blemish, not a failure: after the last retry the text is used and the warning stays in the report
                 last = index == attempts - 1
-                blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing", "the camera asked for")) for issue in issues)
+                blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing", "the camera asked for", "the position is contradicted")) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
                     if agentic and revisions:
                         reviewed, records[-1]["steps"] = _write(
