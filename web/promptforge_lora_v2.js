@@ -6,7 +6,7 @@ const NODE = "PROMPTFORGE_V2_LORA_STACK";
 const PIPE = "PROMPTFORGE_V2_PIPE";
 const MAX_ROWS = 200;
 
-const FAMILIES = { krea2: "Krea 2", moss_image: "MOSS Image", anima: "Anima", minimax_h3: "MiniMax H3" };
+const FAMILIES = { krea2: "Krea 2", moss_image: "MOSS Image", anima: "Anima", minimax_image: "MiniMax H3 Image", minimax_h3: "MiniMax H3" };
 
 const CSS = `
 .pflora-panel{display:flex;flex-direction:column;gap:5px;color:var(--input-text,#e7eef5);font:12px system-ui,sans-serif}
@@ -28,6 +28,9 @@ const CSS = `
 .pflora-row.pflora-drop-after{box-shadow:inset 0 -2px 0 #58a6ff}
 .pflora-handle{cursor:grab;color:#7d8b98;padding:0 2px;user-select:none}
 .pflora-name{flex:1 1 150px;min-width:110px;overflow-wrap:anywhere;cursor:pointer}
+.pflora-passes{flex:0 0 auto;cursor:pointer;padding:0 5px;border-radius:3px;border:1px solid #3b4a56;background:#0f1419;color:#9fb4c4;font-size:11px}
+.pflora-passes[aria-expanded="true"]{border-color:#4a86b8;background:#2e5f86;color:#fff}
+.pflora-second{flex:1 0 100%;display:flex;gap:5px;align-items:center;padding-left:38px;font-size:11px;opacity:.9}
 .pflora-num{width:62px;flex:0 0 auto;background:#0f1419;color:#e7eef5;border:1px solid #3b4a56;border-radius:3px;padding:2px 4px;box-sizing:border-box}
 .pflora-range-num{width:52px}
 .pflora-range{width:80px;text-align:center;cursor:default;opacity:.9}
@@ -121,6 +124,7 @@ function normalize(row) {
     part: row.part || "all",
     layers: row.layers === "mlp" ? "mlp" : "all",
     rank: Math.max(0, Math.round(numeric(row.rank, 0))),
+    ...(row.refine ? { refine: { enabled: row.refine.enabled !== false, model_strength: numeric(row.refine.model_strength, null) } } : {}),
   };
 }
 function canonical(row) {
@@ -618,7 +622,7 @@ function buildUI(node) {
 
   function row(item, index) {
     const line = el("div", {}, {});
-    line.className = item.enabled === false ? "pflora-row pflora-off" : "pflora-row";
+    line.className = item.enabled === false && !item.refine?.enabled ? "pflora-row pflora-off" : "pflora-row";
     const handle = el("span", { textContent: "⠿", title: "Drag to reorder", draggable: true }, {});
     handle.className = "pflora-handle";
     handle.addEventListener("dragstart", (event) => {
@@ -649,8 +653,17 @@ function buildUI(node) {
       edit(node, (items) => { const [moved] = items.splice(from, 1); items.splice(to, 0, moved); });
     });
 
-    const tick = el("input", { type: "checkbox", checked: item.enabled !== false, title: item.enabled === false ? "Disabled" : "Enabled" }, {});
+    const pass = item.refine ? "First pass: " : "";
+    const tick = el("input", { type: "checkbox", checked: item.enabled !== false, title: pass + (item.enabled === false ? "Disabled" : "Enabled") }, {});
     tick.addEventListener("change", () => edit(node, (items) => { items[index].enabled = tick.checked; }));
+    const passes = el("button", { type: "button", textContent: item.refine ? "▾2" : "▸2",
+      title: item.refine ? "Back to one setting for both passes" : "Give the second pass (Refine) its own switch and strength" }, {});
+    passes.className = "pflora-passes";
+    passes.setAttribute("aria-expanded", String(Boolean(item.refine)));
+    passes.addEventListener("click", () => edit(node, (items) => {
+      if (items[index].refine) delete items[index].refine;
+      else items[index].refine = { enabled: items[index].enabled !== false, model_strength: null };
+    }));
     const dice = el("label", { title: "Random strength between min and max" }, {});
     dice.className = item.random ? "pflora-dice pflora-dice-on" : "pflora-dice";
     dice.setAttribute("aria-pressed", String(item.random));
@@ -662,7 +675,7 @@ function buildUI(node) {
     const name = el("span", { textContent: item.name, title: item.name }, {});
     name.className = "pflora-name";
     name.addEventListener("click", () => edit(node, (items) => { items[index].enabled = items[index].enabled === false; }));
-    line.append(handle, tick, dice, name);
+    line.append(handle, tick, passes, dice, name);
 
     if (item.part && resolvedMode() !== "standard") {
       const part = el("select", { title: "Target layers (audiovisual models)" }, {});
@@ -728,6 +741,16 @@ function buildUI(node) {
     remove.className = "pflora-remove";
     remove.addEventListener("click", () => edit(node, (items) => { items.splice(index, 1); }));
     line.append(remove);
+    if (item.refine) {
+      const second = el("div", {}, {});
+      second.className = "pflora-second";
+      const on = el("input", { type: "checkbox", checked: item.refine.enabled, title: "Use this LoRA in the second pass" }, {});
+      on.addEventListener("change", () => edit(node, (items) => { items[index].refine.enabled = on.checked; }));
+      const strength = numberInput(item.refine.model_strength, (value) => edit(node, (items) => { items[index].refine.model_strength = value; }, false), "same", STRENGTH,
+        "Strength in the second pass. Empty: the same as the first pass.");
+      second.append(on, el("span", { textContent: "second pass" }), strength);
+      line.append(second);
+    }
     return line;
   }
 

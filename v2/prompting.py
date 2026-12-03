@@ -818,6 +818,8 @@ _ALL_FACTS = ("Write the whole prompt: every fact above, none summarized or skip
               "in it with its shape, material, texture, colour, light and position. Finish only when all of them are written, the framing and camera the request gives included.")
 _ALL_TAGS = ("Write the whole tag line: tags for every fact above, none merged or skipped, the framing and camera included. Then tag the visible details of each subject, "
              "surface, background and light it names; even a short request needs at least 40 tags. Finish only when all of them are tagged.")
+_PICTURE_EDIT = ("Begin with the instruction that edits <Picture 1>, calling every picture by its tag, say what stays unchanged, "
+                 "then describe the finished picture.")
 _REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
 
 
@@ -1216,7 +1218,10 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions."
         if prompt.get("origin") == "advanced":
             user_text = _advanced.INSTRUCTION + (_advanced.VIDEO_INSTRUCTION if cls.H3 else "") + "\n\n" + user_text
-        if not cls.H3 and pipe["family"] != "anima":
+        if pipe["family"] == "minimax_image":
+            # it draws posters and pages too, so no "one photograph" line; its edits address pictures by tag
+            user_text += "\n\n" + _PICTURE_EDIT if images else ""
+        elif not cls.H3 and pipe["family"] != "anima":
             user_text += "\n\n" + _ONE_FRAME
         if cls.H3:
             user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))

@@ -111,7 +111,8 @@
       "pipe": [
         "7",
         0
-      ]
+      ],
+      "divisible_by": "32"
     },
     "_meta": {
       "title": "Format"

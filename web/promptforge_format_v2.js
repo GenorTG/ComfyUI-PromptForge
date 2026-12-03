@@ -4,7 +4,7 @@ import { upstreamNodes } from "./promptforge_v2_presets.js";
 const NODE = "PROMPTFORGE_V2_IMAGE_FORMAT";
 const MODEL = "PROMPTFORGE_V2_IMAGE_MODEL";
 const MODES = [["presets", "Presets"], ["generic", "Generic"], ["megapixels", "Megapixels"], ["custom", "Custom"]];
-const FAMILY_PREFIX = { krea2: "krea ", anima: "anima ", moss_image: "moss " };
+const FAMILY_PREFIX = { krea2: "krea ", anima: "anima ", moss_image: "moss ", minimax_image: "minimax " };
 const FAMILY_DEFAULT = "krea2";
 const CLOSEST = "closest to input";
 const RANDOM = "randomize";
@@ -42,6 +42,15 @@ const PRESETS = table([
   ["moss spread 4:3 1280x960", 1280, 960, "4:3", "landscape"],
   ["moss cinema 16:9 1344x768", 1344, 768, "16:9", "landscape"],
   ["moss banner 21:9 1680x720", 1680, 720, "21:9", "landscape"],
+  ["minimax square 2048x2048", 2048, 2048, "1:1", "landscape"],
+  ["minimax landscape 4:3 2368x1760", 2368, 1760, "4:3", "landscape"],
+  ["minimax portrait 4:3 1760x2368", 1760, 2368, "4:3", "portrait"],
+  ["minimax landscape 3:2 2496x1664", 2496, 1664, "3:2", "landscape"],
+  ["minimax portrait 3:2 1664x2496", 1664, 2496, "3:2", "portrait"],
+  ["minimax landscape 16:9 2720x1536", 2720, 1536, "16:9", "landscape"],
+  ["minimax portrait 16:9 1536x2720", 1536, 2720, "16:9", "portrait"],
+  ["minimax square 1536x1536", 1536, 1536, "1:1", "landscape"],
+  ["minimax square 1024x1024", 1024, 1024, "1:1", "landscape"],
 ]);
 const GENERIC = table([
   ["generic square 512x512", 512, 512, "1:1", "landscape"],
@@ -52,6 +61,27 @@ const GENERIC = table([
   ["generic large 1536x864", 1536, 864, "16:9", "landscape"],
   ["generic portrait large 864x1536", 864, 1536, "16:9", "portrait"],
 ]);
+
+// the common generation sizes of each family, one click each: first pass areas in megapixels and shapes (aspect, orientation)
+const TIERS = { krea2: [0.5, 1, 1.5, 2], anima: [0.5, 1, 1.5, 2], moss_image: [0.5, 1, 1.5, 2], minimax_image: [1, 4, 8, 16] };
+const SHAPES = [["1:1", "1:1", "landscape"], ["4:3", "4:3", "landscape"], ["3:4", "4:3", "portrait"], ["3:2", "3:2", "landscape"],
+  ["2:3", "3:2", "portrait"], ["16:9", "16:9", "landscape"], ["9:16", "16:9", "portrait"], ["Input", CLOSEST, null]];
+
+// whole generation recipes: first pass area, one or two stages and the decoded size, set across the connected nodes.
+// MiniMax H3 Image is soft in fine detail when rendered small; its checkpoint has six fixed sigma steps.
+const MINIMAX_SAMPLING = { steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple" };
+const RECIPES = {
+  minimax_image: [
+    ["Fast 4 MP", 4, { ...MINIMAX_SAMPLING, second_stage: false }, 1],
+    ["Two stage 4\u219216", 4, { ...MINIMAX_SAMPLING, second_stage: true, refine_steps: 3, refine_denoise: 0.5, refine_sampler: "same as first pass", refine_scheduler: "same as first pass" }, 1],
+    ["Direct 16 MP", 16, { ...MINIMAX_SAMPLING, second_stage: false }, 1],
+    ["Sharp 16\u21924", 16, { ...MINIMAX_SAMPLING, second_stage: false }, 0.5],
+  ],
+};
+const SECOND_UPSCALE = { method: "auto", mode: "percent simplified", percent: 400 };
+const SAMPLING = "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS";
+const LATENT_UPSCALE = "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE";
+const DECODE = "PROMPTFORGE_V2_IMAGE_DECODE";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const typeOf = (node) => node.comfyClass || node.type;
@@ -86,7 +116,7 @@ function modeRow(values, current, pick) {
   row.style.cssText = "display:flex;gap:4px;flex-wrap:wrap";
   const controls = values.map(([value, title]) => {
     const control = button(title, () => pick(value));
-    control.dataset.mode = value;
+    control.dataset.mode = String(value);
     control.style.cssText = "flex:0 0 auto;white-space:nowrap;cursor:pointer;font:11px/1.4 sans-serif;padding:3px 7px";
     row.append(control);
     return control;
@@ -166,13 +196,19 @@ const HINTS = {
   krea2: "Krea 2 works around 1 MP (1024x1024, 1152x864, 1344x768); the second stage doubles it. A tall frame suits one standing figure; a seated, lying or wide pose fills a tall frame and gets cropped, so use 1:1, 4:3 or landscape for it. A standing figure in a wide frame can come out doubled, as two pictures side by side.",
   anima: "Anima works around 1 MP (1024x1024, 864x1152, 832x1248, 1344x768); the second stage doubles it. A tall frame suits one standing character; wide poses need a square or landscape frame. A standing figure in a wide frame can come out doubled.",
   moss_image: "MOSS Image works around 1 MP (1024x1024, 1024x1536, 1536x1024, 1344x768); the second stage doubles it. A tall frame suits one standing figure; wide poses need a square or landscape frame. A standing figure in a wide frame can come out doubled.",
+  minimax_image: "MiniMax H3 Image is made for about 4 MP (2048x2048, 2368x1760, 2720x1536; up to 4096x4096) in 32 pixel steps. 1024x1024 is a quick draft. It reads long, detailed prompts and writes text well.",
 };
 const H3_HINT = "MiniMax H3: 960x544 to 1344x768 for the first pass (multiples of 32); the second pass is 200% of the area. Long clips with a large second pass need a lot of VRAM: split them into parts.";
 
-function imageSize(node, mode) {
-  if (linked(node, ["sizing", "preset", "aspect", "megapixels", "orientation", "width", "height"])) return "Size comes from a connected input";
+// the VAE cell of each family: a latent cannot be finer
+const CELL = { krea2: 8, anima: 8, moss_image: 16, minimax_image: 16 };
+
+function imageSize(node, mode, family) {
+  if (linked(node, ["sizing", "preset", "aspect", "megapixels", "orientation", "width", "height", "divisible_by"])) return "Size comes from a connected input";
+  const step = Math.max(Number(value(node, "divisible_by") ?? 32), CELL[family]);
+  const generates = (width, height) => `Generates ${describe(snap(width, step, step), snap(height, step, step))}`;
   const entry = (mode === "generic" ? GENERIC : PRESETS)[value(node, "preset")];
-  if ((mode === "presets" || mode === "generic") && entry) return `Generates ${describe(entry.width, entry.height)}`;
+  if ((mode === "presets" || mode === "generic") && entry) return generates(entry.width, entry.height);
   const aspect = value(node, "aspect");
   if (mode === "megapixels" && aspect === CLOSEST) return `Ratio nearest to the reference at ${value(node, "megapixels")} MP, chosen on run`;
   if (mode === "megapixels" && randomized(node)) return `Random ${randomized(node)} at ${value(node, "megapixels")} MP, picked from the seed on run`;
@@ -180,13 +216,13 @@ function imageSize(node, mode) {
     const [a, b] = aspect.split(":").map(Number);
     const ratio = value(node, "orientation") === "portrait" ? b / a : a / b;
     const area = value(node, "megapixels") * 1_000_000;
-    return `Generates ${describe(snap(Math.sqrt(area * ratio), 16, 16), snap(Math.sqrt(area / ratio), 16, 16))}`;
+    return generates(Math.sqrt(area * ratio), Math.sqrt(area / ratio));
   }
-  return `Generates ${describe(snap(value(node, "width"), 16, 16), snap(value(node, "height"), 16, 16))}`;
+  return generates(value(node, "width"), value(node, "height"));
 }
 
 function h3Size(node) {
-  if (linked(node, ["width", "height", "seconds", "aspect", "megapixels", "orientation"])) return "Size comes from a connected input";
+  if (linked(node, ["width", "height", "seconds", "aspect", "megapixels", "orientation", "divisible_by"])) return "Size comes from a connected input";
   let width = value(node, "width"), height = value(node, "height");
   const aspect = value(node, "aspect"), orientation = value(node, "orientation");
   if (aspect !== "custom" && aspect !== CLOSEST) {
@@ -196,8 +232,9 @@ function h3Size(node) {
     width = height * ratio;
     if (orientation === "portrait") [width, height] = [height, width];
   }
-  width = snap(width, 32, 32);
-  height = snap(height, 32, 32);
+  const step = Number(value(node, "divisible_by") ?? 32);
+  width = snap(width, step, step);
+  height = snap(height, step, step);
   let frames = Math.max(5, Math.ceil(value(node, "seconds") * 24));
   while (frames % 17 !== 5) frames++;
   const timing = `${frames} frames, ${(frames / 24).toFixed(2)} s`;
@@ -210,7 +247,7 @@ function h3Size(node) {
     const mode = value(upscale, "mode");
     const percent = value(upscale, "percent") / 100;
     const scale = mode === "percent per side" ? percent : Math.sqrt(mode === "percent simplified" ? percent : value(upscale, "megapixels") * 1_000_000 / (width * height));
-    lines.push(`Second pass ${describe(snap(width * scale, 32, 64), snap(height * scale, 32, 64))}`);
+    lines.push(`Second pass ${describe(snap(width * scale, step, 64), snap(height * scale, step, 64))}`);
   } else if (upscale) lines.push("Second pass off");
   const references = downstream(node, H3_REFERENCES);
   if (references && ["i2v", "l2v", "fl2v"].includes(value(references, "mode")) && value(references, "frame_fit") === "match first frame") {
@@ -236,6 +273,18 @@ function sizeLine(node, text) {
 }
 
 // workflows saved with upright ratios (9:16) or "as selected" get the widescreen ratio and a plain orientation
+// a workflow saved before a setting or the size chips were added has a node too short to show them
+function fitHeight(node) {
+  const height = node.computeSize()[1];
+  if (node.size[1] < height) node.setSize([node.size[0], height]);
+}
+
+// a workflow saved before divisible_by puts the empty slot of the panel there
+function healDivisible(node) {
+  const divisible = widget(node, "divisible_by");
+  if (divisible?.value === "") divisible.value = "32";
+}
+
 export function upgradeH3Format(node) {
   const [aspect, orientation, width, height] = ["aspect", "orientation", "width", "height"].map((name) => widget(node, name));
   if (!aspect || !orientation) return;
@@ -327,8 +376,68 @@ function formatUI(node) {
     });
   };
 
-  const root = panel(node, "format_controls", 54);
-  const size = sizeLine(node, () => `${imageSize(node, mode())}\n${HINTS[family()] || ""}`.trim());
+  // picking a size or a shape here always lands in the megapixels mode, where both are plain widgets
+  const quickSet = (values) => change(node, () => {
+    if (sizing) {
+      sizing.value = "megapixels";
+      sizing.callback?.(sizing.value);
+    }
+    for (const [name, next] of Object.entries(values)) {
+      const target = widget(node, name);
+      if (!target) continue;
+      target.value = next;
+      target.callback?.(next);
+    }
+    refresh();
+  });
+  const assign = (target, values) => {
+    for (const [name, next] of Object.entries(values)) {
+      const entry = target && widget(target, name);
+      if (!entry) continue;
+      entry.value = next;
+      entry.callback?.(next);
+    }
+  };
+  const currentRecipe = () => {
+    const sampling = downstream(node, SAMPLING), decode = downstream(node, DECODE);
+    if (mode() !== "megapixels" || !sampling) return "";
+    return RECIPES[family()]?.find(([, area, settings, scale]) => Number(value(node, "megapixels")) === area
+      && Object.entries(settings).every(([name, wanted]) => value(sampling, name) === wanted)
+      && (!decode || Number(value(decode, "output_scale") ?? 1) === scale))?.[0] || "";
+  };
+  const applyRecipe = (title) => change(node, () => {
+    const [, megapixels, settings, scale] = RECIPES[family()].find(([name]) => name === title);
+    quickSet({ megapixels });
+    assign(downstream(node, SAMPLING), settings);
+    if (settings.second_stage) assign(downstream(node, LATENT_UPSCALE), SECOND_UPSCALE);
+    assign(downstream(node, DECODE), { output_scale: scale });
+    refresh();
+  });
+  const quick = element("div");
+  quick.style.cssText = "display:flex;flex-direction:column;gap:4px";
+  let recipes = null, tiers = null, shapes = null, shown = "";
+  function paintQuick() {
+    const current = family();
+    if (current !== shown) {
+      shown = current;
+      tiers = modeRow(TIERS[current].map((area) => [area, `${area} MP`]),
+        () => mode() === "megapixels" ? String(value(node, "megapixels")) : "", (area) => quickSet({ megapixels: area }));
+      shapes = modeRow(SHAPES.map(([title]) => [title, title]), () => mode() !== "megapixels" ? ""
+        : SHAPES.find(([, aspect, orientation]) => aspect === value(node, "aspect") && (!orientation || orientation === value(node, "orientation")))?.[0],
+      (title) => {
+        const [, aspect, orientation] = SHAPES.find(([name]) => name === title);
+        quickSet(orientation ? { aspect, orientation } : { aspect });
+      });
+      recipes = RECIPES[current] ? modeRow(RECIPES[current].map(([title]) => [title, title]), currentRecipe, applyRecipe) : null;
+      quick.replaceChildren(...[recipes?.row, tiers.row, shapes.row].filter(Boolean));
+    }
+    recipes?.paint();
+    tiers.paint();
+    shapes.paint();
+  }
+
+  const root = panel(node, "format_controls", 168);
+  const size = sizeLine(node, () => `${imageSize(node, mode(), family())}\n${HINTS[family()] || ""}`.trim());
   const modes = modeRow(MODES, mode, (value) => {
     if (!sizing) return;
     // always write: a hidden combo can hold a stale or invalid value
@@ -358,6 +467,7 @@ function formatUI(node) {
     // a family change only changes the list: the picked size stays until the user picks another
     if (preset?.options) preset.options.values = options();
     modes.paint();
+    paintQuick();
     size.update();
     node.setDirtyCanvas?.(true, true);
   }
@@ -374,13 +484,23 @@ function formatUI(node) {
     };
   }
 
-  root.append(modes.row, size.line);
+  root.append(modes.row, quick, size.line);
   showSeed = randomSeed(node, () => mode() === "megapixels" && Boolean(randomized(node)), refresh);
   const callback = preset?.callback;
   if (preset) preset.callback = function (value) {
     apply(value);
     return callback?.apply(this, arguments);
   };
+  for (const name of ["aspect", "megapixels", "orientation"]) {
+    const target = widget(node, name);
+    if (!target) continue;
+    const changed = target.callback;
+    target.callback = function () {
+      const result = changed?.apply(this, arguments);
+      paintQuick();
+      return result;
+    };
+  }
   refresh();
   bindFamily();
   return () => { bindFamily(); refresh(); };
@@ -409,7 +529,11 @@ app.registerExtension({
       nodeType.prototype.onConfigure = function () {
         const result = configure?.apply(this, arguments);
         upgradeH3Format(this);
-        requestAnimationFrame(() => this.promptforgeH3Format?.());
+        healDivisible(this);
+        requestAnimationFrame(() => {
+          this.promptforgeH3Format?.();
+          fitHeight(this);
+        });
         return result;
       };
       return;
@@ -436,7 +560,9 @@ app.registerExtension({
           const sizing = widget(this, "sizing");
           if (sizing) sizing.value = "megapixels";
         }
+        healDivisible(this);
         this.promptforgeV2Format?.();
+        fitHeight(this);
       });
       return result;
     };

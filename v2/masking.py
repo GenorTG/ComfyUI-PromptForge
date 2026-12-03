@@ -113,8 +113,8 @@ def load_sam3(checkpoint):
     return model, clip
 
 
-def segment(model, clip, image, subject, threshold=0.5, refine_iterations=2):
-    """The mask of every `subject` SAM3 finds in the image, at the image's size."""
+def segment(model, clip, image, subject, threshold=0.5, refine_iterations=2, individual=False):
+    """The mask of every `subject` SAM3 finds in the image, at the image's size; one mask per match with individual."""
     conditioning = clip.encode_from_tokens_scheduled(clip.tokenize(subject))
     # SAM3's masked cross-attention is unsupported by some xformers builds,
     # including the current Blackwell kernels. Use ComfyUI's PyTorch path.
@@ -128,7 +128,7 @@ def segment(model, clip, image, subject, threshold=0.5, refine_iterations=2):
         detector.optimized_attention = attention_pytorch
         try:
             mask = SAM3_Detect.execute(model, small, conditioning=conditioning, threshold=threshold,
-                                      refine_iterations=refine_iterations, individual_masks=False).args[0]
+                                      refine_iterations=refine_iterations, individual_masks=individual).args[0]
         finally:
             detector.optimized_attention = previous
     if scale != 1.0:

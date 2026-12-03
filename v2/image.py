@@ -10,22 +10,23 @@ import comfy.utils
 import nodes
 from comfy_api.latest import io
 from comfy import supported_models
+from comfy_extras import nodes_minimax_h3
 from comfy_extras.nodes_easycache import EasyCacheNode
 
 from .. import unified_loader as loader
-from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, take
+from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
 from .krea import _crop_to_mask, encode_grounded, patch_model
 from .shared import expand_tokens, retry_unloaded
 from .upscale import upscale_latent
 
 Pipe = io.Custom(PIPE)
-FAMILIES = {"krea2": "Krea 2", "moss_image": "MOSS Image", "anima": "Anima"}
+FAMILIES = {"krea2": "Krea 2", "moss_image": "MOSS Image", "anima": "Anima", "minimax_image": "MiniMax H3 Image"}
 
 
 def image_pipe(pipe):
     """Image stages take the image families; decode/save also accept the neutral family."""
     if pipe["family"] not in (*FAMILIES, "image"):
-        raise ValueError("Image stages require krea2, moss_image or anima.")
+        raise ValueError("Image stages require " + ", ".join(FAMILIES) + ".")
     return pipe
 
 
@@ -56,14 +57,15 @@ class ImageModel(io.ComfyNode):
         result = loader.PROMPTFORGE_Loader().load(
             model, FAMILIES[family], weight_dtype, optimize_for, clip,
             loader.NONE, loader.NONE, loader.NONE,
-            {"krea2": "krea2", "moss_image": "moss_image", "anima": "stable_diffusion"}[family], clip_device,
+            {"krea2": "krea2", "moss_image": "moss_image", "anima": "stable_diffusion", "minimax_image": "minimax"}[family], clip_device,
             vae, loader.NONE, loader.NONE)
         model_obj, clip_obj, vae_obj = result[:3]
         if clip_obj is None or vae_obj is None:
             raise ValueError("Image Model needs an explicit encoder and VAE for diffusion-only files.")
-        expected = {"krea2": supported_models.Krea2, "moss_image": supported_models.MOSSImage, "anima": supported_models.Anima}
+        # by name: a ComfyUI from before a family existed must still load the others
+        expected = getattr(supported_models, {"krea2": "Krea2", "moss_image": "MOSSImage", "anima": "Anima", "minimax_image": "MiniMaxH3Image"}[family])
         actual = model_obj.model.model_config
-        if not isinstance(actual, expected[family]):
+        if not isinstance(actual, expected):
             raise ValueError(f"Selected {family}, but the loaded model is {type(actual).__name__}.")
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device},
@@ -100,6 +102,15 @@ PRESETS = {
     "moss spread 4:3 1280x960": (1280, 960, "4:3", "landscape"),
     "moss cinema 16:9 1344x768": (1344, 768, "16:9", "landscape"),
     "moss banner 21:9 1680x720": (1680, 720, "21:9", "landscape"),
+    "minimax square 2048x2048": (2048, 2048, "1:1", "landscape"),
+    "minimax landscape 4:3 2368x1760": (2368, 1760, "4:3", "landscape"),
+    "minimax portrait 4:3 1760x2368": (1760, 2368, "4:3", "portrait"),
+    "minimax landscape 3:2 2496x1664": (2496, 1664, "3:2", "landscape"),
+    "minimax portrait 3:2 1664x2496": (1664, 2496, "3:2", "portrait"),
+    "minimax landscape 16:9 2720x1536": (2720, 1536, "16:9", "landscape"),
+    "minimax portrait 16:9 1536x2720": (1536, 2720, "16:9", "portrait"),
+    "minimax square 1536x1536": (1536, 1536, "1:1", "landscape"),
+    "minimax square 1024x1024": (1024, 1024, "1:1", "landscape"),
 }
 GENERIC = {
     "generic square 512x512": (512, 512, "1:1", "landscape"),
@@ -153,8 +164,18 @@ def pick_random(aspect, orientation, seed):
     return picked_aspect if aspect == RANDOM else aspect, picked_orientation if orientation == RANDOM else orientation
 
 
-def snap16(value):
-    return max(16, round(value / 16) * 16)
+DIVISIBLE = ["2", "4", "8", "16", "32", "64"]
+
+
+def divisible_input():
+    return io.Combo.Input("divisible_by", options=DIVISIBLE, default="32", optional=True,
+                          tooltip="Width and height are rounded to a multiple of this, in every sizing mode. Many models need 32. "
+                                  "A connected model's own VAE cell (8 or 16) is the smallest step it can make.")
+
+
+def snap(value, step):
+    # halves go up, as the size line on the node counts them
+    return max(step, int(value / step + 0.5) * step)
 
 
 class ImageFormat(io.ComfyNode):
@@ -169,38 +190,39 @@ class ImageFormat(io.ComfyNode):
             io.Combo.Input("aspect", options=[*ASPECTS, CLOSEST, RANDOM, "custom"], default="1:1", tooltip=ASPECT_TOOLTIP + " " + RANDOM_TOOLTIP),
             io.Float.Input("megapixels", default=1.0, min=0.01, max=64.0, step=0.1),
             io.Combo.Input("orientation", options=["landscape", "portrait", RANDOM], tooltip=RANDOM_TOOLTIP),
-            io.Int.Input("width", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=16),
-            io.Int.Input("height", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=16),
-            io.Int.Input("batch_size", default=1, min=1, max=4096), *reference_inputs(), seed_input()],
+            io.Int.Input("width", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=8),
+            io.Int.Input("height", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=8),
+            io.Int.Input("batch_size", default=1, min=1, max=4096), *reference_inputs(), seed_input(), divisible_input()],
             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
     @classmethod
     def execute(cls, pipe=None, sizing="megapixels", preset="krea square 1024x1024", aspect="1:1", megapixels=1.0,
-                orientation="landscape", width=1024, height=1024, batch_size=1, model=None, image=None, mask=None, seed=0):
+                orientation="landscape", width=1024, height=1024, batch_size=1, model=None, image=None, mask=None, seed=0, divisible_by="32"):
         pipe = image_pipe(take(ensure_pipe(pipe, model=model), model=model))
         if sizing == "megapixels":
             aspect, orientation = pick_random(aspect, orientation, seed)
         if sizing == "megapixels" and aspect == CLOSEST:
             aspect, orientation = closest_aspect(pipe, image, mask)
         entry = (GENERIC if sizing == "generic" else PRESETS).get(preset)
-        if sizing == "custom":
-            width, height = snap16(width), snap16(height)
-            orientation = "portrait" if height > width else "landscape"
-            megapixels = round(width * height / 1_000_000, 3)
-        elif entry is not None and sizing in ("presets", "generic"):
+        model_obj = pipe["artifacts"].get("model")
+        # a latent cannot be finer than the VAE cell
+        step = max(int(divisible_by), model_obj.model.latent_format.spacial_downscale_ratio if model_obj is not None else 1)
+        if entry is not None and sizing in ("presets", "generic"):
             width, height, aspect, orientation = entry
-            megapixels = round(width * height / 1_000_000, 3)
-        elif aspect != "custom":
+        elif sizing != "custom" and aspect != "custom":
             ratio = ASPECTS[aspect]
             if orientation == "portrait":
                 ratio = 1 / ratio
-            width = max(16, round(math.sqrt(megapixels * 1_000_000 * ratio) / 16) * 16)
-            height = max(16, round(math.sqrt(megapixels * 1_000_000 / ratio) / 16) * 16)
+            width, height = math.sqrt(megapixels * 1_000_000 * ratio), math.sqrt(megapixels * 1_000_000 / ratio)
+        width, height = snap(width, step), snap(height, step)
+        if sizing == "custom":
+            orientation = "portrait" if height > width else "landscape"
+        if sizing != "megapixels":
+            megapixels = round(width * height / 1_000_000, 3)
         settings = {"aspect": aspect, "megapixels": megapixels, "orientation": orientation,
-                    "width": width, "height": height, "batch_size": batch_size}
+                    "width": width, "height": height, "batch_size": batch_size, "divisible_by": int(divisible_by)}
         result = evolve(pipe, section="format", settings=settings,
                         invalidate=("positive", "negative", "latent", "images", "krea_source_latents", "krea_references", "krea_text_references", "krea_masks"))
-        model_obj = result["artifacts"].get("model")
         latent = None
         if model_obj is not None:
             lf = model_obj.model.latent_format
@@ -275,7 +297,8 @@ def refine(pipe, latent):
     sampling = pipe["settings"].get("sampling")
     if not sampling:
         raise ValueError("The second pass needs the Sampling Settings stage before Refine.")
-    model, positive, negative = require(pipe, "model", "positive", "negative")
+    positive, negative = require(pipe, "positive", "negative")
+    model = second_pass_model(pipe)
     if pipe["family"] == "krea2" and (pipe["artifacts"].get("krea_source_latents") or sampling.get("use_nag")):
         model = patch_model(model, pipe["artifacts"]["negative"], pipe["artifacts"].get("krea_source_latents", []),
                             {**pipe["settings"].get("krea_edit", {}), "masks": pipe["artifacts"].get("krea_masks")}, sampling)
@@ -327,8 +350,20 @@ class ImageEncode(io.ComfyNode):
             if not refs:
                 raise ValueError("Run Krea Edit Prepare before Krea edit encoding.")
             pos, neg = (encode_grounded(clip, text, artifacts["krea_text_references"], pipe["settings"]["krea_edit"]["grounding_px"]) for text in (positive, negative))
+        elif pipe["family"] == "minimax_image":
+            pictures = artifacts.get("reference_images") or [value for value in (artifacts.get("source_image"),) if value is not None]
+            if task == "edit" and not pictures:
+                raise ValueError("MiniMax H3 Image editing needs a picture: chain a Load Image node ahead of Encode.")
+            size = (pipe["settings"].get("format") if pipe_format else None) or {"width": width, "height": height}
+            encoded = nodes_minimax_h3.MiniMaxH3ImageConditioning.execute(
+                clip, positive, size["width"], size["height"], artifacts["vae"],
+                {f"image_{index}": picture for index, picture in enumerate(pictures, 1)} if task == "edit" else None).args
+            pos = encoded[0]
+            neg = clip.encode_from_tokens_scheduled(clip.tokenize(negative)) if negative else nodes.ConditioningZeroOut().zero_out(pos)[0]
+            if latent is None:
+                latent = encoded[1]
         elif task == "edit":
-            raise ValueError("Edit encoding is supported for Krea 2 only.")
+            raise ValueError("Edit encoding is supported for Krea 2 and MiniMax H3 Image only.")
         else:
             if refs:
                 raise ValueError("A prepared Krea edit pipe requires task=edit; branch before Edit Prepare for T2I.")
@@ -391,13 +426,20 @@ class ImageDecode(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return schema("DECODE", "Decode", [Pipe.Input("pipe", optional=True), io.Vae.Input("vae", optional=True),
-            io.Latent.Input("latent", optional=True)], [Pipe.Output("pipe"), io.Image.Output("images")])
+            io.Latent.Input("latent", optional=True),
+            io.Float.Input("output_scale", default=1.0, min=0.25, max=1.0, step=0.05, optional=True,
+                           tooltip="Shrinks the decoded picture with lanczos. 0.5 after a large render keeps its detail in a quarter of the pixels, "
+                                   "which hides the soft fine detail of MiniMax H3 Image.")],
+            [Pipe.Output("pipe"), io.Image.Output("images")])
 
     @classmethod
-    def execute(cls, pipe=None, vae=None, latent=None):
+    def execute(cls, pipe=None, vae=None, latent=None, output_scale=1.0):
         pipe = take(image_pipe(ensure_pipe(pipe)), vae=vae, latent=latent)
         require(pipe, "vae", "latent")
         images = nodes.VAEDecode().decode(pipe["artifacts"]["vae"], pipe["artifacts"]["latent"])[0]
+        if output_scale < 1.0:
+            height, width = (round(side * output_scale) for side in images.shape[1:3])
+            images = comfy.utils.common_upscale(images.movedim(-1, 1), width, height, "lanczos", "disabled").movedim(1, -1)
         return io.NodeOutput(evolve(pipe, artifacts={"images": images}), images)
 
 

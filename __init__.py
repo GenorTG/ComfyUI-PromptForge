@@ -708,6 +708,7 @@ def _dialogue_problem(text, language, disabled=False):
 FAMILY_PRESETS = {  # family -> (text-to-image preset, edit preset when an image is connected)
     "krea2": ("Krea 2 T2I", "Krea 2 Edit"),
     "moss_image": ("MOSS Image T2I", "MOSS Image Edit"),
+    "minimax_image": ("MiniMax Image T2I", "MiniMax Image Edit"),
     "qwen_image": ("Qwen Image T2I", "Qwen Image Edit"),
     "anima": ("Anima Tags", None),
     "ace": ("ACE-Step 1.5", None),
@@ -1287,10 +1288,15 @@ def _gguf_kv_profile(path):
         return None
 
 
+# working buffers of llama.cpp's image encoder beyond the mmproj weights; a short estimate aborts the whole process
+# with a CUDA error in the middle of a picture (measured: Qwen3.8 9B Q4 with a 1 MP picture peaks near 12 GiB)
+_VISION_COMPUTE = int(4.5 * 1024 ** 3)
+
+
 def _gguf_memory_estimate(path, n_ctx, layers, mmproj_path=None):
     """Approximate VRAM needed for the GPU-resident part of a GGUF model."""
     weights = path.stat().st_size
-    extra = mmproj_path.stat().st_size + 1024 ** 3 if mmproj_path is not None else 0  # + image encoder compute buffers
+    extra = mmproj_path.stat().st_size + _VISION_COMPUTE if mmproj_path is not None else 0
     profile = _gguf_kv_profile(path)
     if profile is None:
         return weights + extra + 768 * 1024 ** 2
@@ -1316,7 +1322,7 @@ def _gguf_layers_that_fit(path, n_ctx, mmproj_path=None):
         return 0
     n_layers, kv_per_token, swa = profile
     kv = kv_per_token * (min(n_ctx, swa) * 0.95 + n_ctx * 0.05) if swa is not None else kv_per_token * n_ctx
-    extra = mmproj_path.stat().st_size if mmproj_path is not None else 0
+    extra = mmproj_path.stat().st_size + _VISION_COMPUTE if mmproj_path is not None else 0
     cost = (path.stat().st_size + kv) / n_layers
     return max(0, min(n_layers, int((free_bytes - extra - 768 * 1024 ** 2) / cost)))
 

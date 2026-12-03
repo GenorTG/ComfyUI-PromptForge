@@ -1,6 +1,6 @@
 # ComfyUI PromptForge
 
-Image and video generation for **Krea 2, MOSS Image, Anima and MiniMax H3**: model and LoRA loading, prompt
+Image and video generation for **Krea 2, MOSS Image, Anima, MiniMax H3 Image and MiniMax H3**: model and LoRA loading, prompt
 writing, references, sampling, upscaling, interpolation and saving.
 
 The current nodes are the **V2** suite (node names `PROMPTFORGE_V2_*`). **They work best together, in the sample
@@ -95,6 +95,9 @@ for scripts and a manifest listing the values you must fill in.
 | `V2_krea_transfer` | Krea 2 transfer between two pictures | two pictures |
 | `V2_moss_t2i` | MOSS Image text to image | none |
 | `V2_anima_t2i` | Anima text to image | none |
+| `V2_minimax_t2i` | MiniMax H3 Image text to image | none |
+| `V2_minimax_edit` | MiniMax H3 Image edit | the picture to edit, plus any further references |
+| `V2_minimax_swap` | MiniMax H3 Image character swap, up to three people | the source picture and one picture per new character |
 | `V2_h3_t2v` | H3 text to video | none |
 | `V2_h3_i2v` | H3 from a first frame | first frame |
 | `V2_h3_l2v` | H3 toward a last frame | last frame |
@@ -120,7 +123,7 @@ compare. On a GPU without the kernel, attention stays dense.
 | LoRAs (add them in **LoRA Stack**; Krea edit needs its identity/edit LoRA) | `loras` |
 | H3 latent upscaler (H3 second pass) | `latent_upscale_models` |
 | Frame interpolation model (H3 templates ask for `rife_v4.26.safetensors`) | `frame_interpolation` |
-| SAM3 checkpoint with its text encoder (Krea reference masks, reference focus); the list shows only SAM3 files | `sam3` or `checkpoints` |
+| SAM3 checkpoint with its text encoder (Krea reference masks, reference focus, MiniMax character swap); the list shows only SAM3 files | `sam3` or `checkpoints` |
 
 ## Using the V2 nodes
 

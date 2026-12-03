@@ -13,6 +13,7 @@ import gc
 
 import torch
 import torch.nn.functional as F
+from tqdm import tqdm
 
 import comfy.model_management as model_management
 import comfy.model_patcher
@@ -89,32 +90,35 @@ def _stream(patcher, frames, multiplier, out, small):
     pbar = comfy.utils.ProgressBar(count - 1)
     out[0] = frames[0]
     index = 0
-    while index < count - 1:
-        model_management.throw_exception_if_processing_interrupted()
-        mids = None
-        try:
-            model_management.load_models_gpu([patcher], memory_required=net.memory_used_forward(frames.shape, dtype))
-            previous = previous or prepare(index)
-            current = prepare(index + 1)
-            mids = between(previous, current)
-        except Exception as exc:
-            model_management.raise_non_oom(exc)
-        if mids is None:
-            previous = current = None
-            gc.collect()
-            model_management.soft_empty_cache()
-            if not unloaded:
-                print("[PromptForge] frame interpolation ran out of memory; unloading the other models.")
-                model_management.unload_all_models()
-                unloaded = True
-                continue
-            blended += 1
-            mids = _blend(frames[index:index + 2], multiplier)[1:-1]
-        out[index * multiplier + 1:(index + 1) * multiplier] = mids
-        out[(index + 1) * multiplier] = frames[index + 1]
-        previous = current
-        index += 1
-        pbar.update_absolute(index)
+    # a console bar for the run: while one is open, core logs its model-prepared line once instead of for every frame pair
+    with tqdm(total=count - 1, desc="frame interpolation") as console:
+        while index < count - 1:
+            model_management.throw_exception_if_processing_interrupted()
+            mids = None
+            try:
+                model_management.load_models_gpu([patcher], memory_required=net.memory_used_forward(frames.shape, dtype))
+                previous = previous or prepare(index)
+                current = prepare(index + 1)
+                mids = between(previous, current)
+            except Exception as exc:
+                model_management.raise_non_oom(exc)
+            if mids is None:
+                previous = current = None
+                gc.collect()
+                model_management.soft_empty_cache()
+                if not unloaded:
+                    print("[PromptForge] frame interpolation ran out of memory; unloading the other models.")
+                    model_management.unload_all_models()
+                    unloaded = True
+                    continue
+                blended += 1
+                mids = _blend(frames[index:index + 2], multiplier)[1:-1]
+            out[index * multiplier + 1:(index + 1) * multiplier] = mids
+            out[(index + 1) * multiplier] = frames[index + 1]
+            previous = current
+            index += 1
+            pbar.update_absolute(index)
+            console.update(1)
     if blended:
         print(f"[PromptForge] frame interpolation did not fit for {blended} frame pairs; those were cross-faded.")
 
@@ -169,51 +173,53 @@ class PROMPTFORGE_FrameInterpolate:
         span = max(2, min(count, longest, batch_size or count))
         start, filled, written_end, unloaded = 0, 0, 0, False
         pbar = comfy.utils.ProgressBar(count - 1)
-        while start < count - 1:
-            model_management.throw_exception_if_processing_interrupted()
-            end = min(count, start + span)
-            run = frames[start:end]
-            if small:
-                run = _resize(run, small)
-            result = None
-            if patcher is None:
-                result = _blend(run, multiplier)
-            else:
-                try:
-                    result = FrameInterpolate.execute(patcher, run, multiplier).args[0]
-                except Exception as exc:
-                    model_management.raise_non_oom(exc)
-            if result is None:
-                gc.collect()
-                model_management.soft_empty_cache()
-                if not unloaded:
-                    print("[PromptForge] frame interpolation ran out of memory; unloading the other models.")
-                    model_management.unload_all_models()
-                    unloaded = True
-                    continue
-                if span > 2:
-                    span = max(2, span // 2)
-                    print(f"[PromptForge] frame interpolation ran out of memory; continuing in runs of {span} frames.")
-                    continue
-                print(f"[PromptForge] frame interpolation ran out of memory even for two frames; cross-fading frames {start + 1} to {end}.")
-                result = _blend(run, multiplier)
-            if small:
-                result = _resize(result, (height, width))
-            shared = (written_end - 1 - start) * multiplier + 1 if filled else 0
-            if shared:
-                head = result[:shared].to(out.dtype)
-                weights = torch.arange(1, shared + 1, dtype=out.dtype).view(-1, 1, 1, 1) / shared
-                before = out[filled - shared:filled]
-                out[filled - shared:filled] = before * (1 - weights) + head * weights
-            tail = result[shared:]
-            out[filled:filled + len(tail)] = tail
-            filled += len(tail)
-            written_end = end
-            pbar.update_absolute(end - 1)
-            start = end - 1 if end == count else max(start + 1, end - 1 - min(overlap, (span - 1) // 4))
-            del run, result, tail
-            if clear_cache:
-                model_management.soft_empty_cache()
+        with tqdm(total=count - 1, desc="frame interpolation") as console:
+            while start < count - 1:
+                model_management.throw_exception_if_processing_interrupted()
+                end = min(count, start + span)
+                run = frames[start:end]
+                if small:
+                    run = _resize(run, small)
+                result = None
+                if patcher is None:
+                    result = _blend(run, multiplier)
+                else:
+                    try:
+                        result = FrameInterpolate.execute(patcher, run, multiplier).args[0]
+                    except Exception as exc:
+                        model_management.raise_non_oom(exc)
+                if result is None:
+                    gc.collect()
+                    model_management.soft_empty_cache()
+                    if not unloaded:
+                        print("[PromptForge] frame interpolation ran out of memory; unloading the other models.")
+                        model_management.unload_all_models()
+                        unloaded = True
+                        continue
+                    if span > 2:
+                        span = max(2, span // 2)
+                        print(f"[PromptForge] frame interpolation ran out of memory; continuing in runs of {span} frames.")
+                        continue
+                    print(f"[PromptForge] frame interpolation ran out of memory even for two frames; cross-fading frames {start + 1} to {end}.")
+                    result = _blend(run, multiplier)
+                if small:
+                    result = _resize(result, (height, width))
+                shared = (written_end - 1 - start) * multiplier + 1 if filled else 0
+                if shared:
+                    head = result[:shared].to(out.dtype)
+                    weights = torch.arange(1, shared + 1, dtype=out.dtype).view(-1, 1, 1, 1) / shared
+                    before = out[filled - shared:filled]
+                    out[filled - shared:filled] = before * (1 - weights) + head * weights
+                tail = result[shared:]
+                out[filled:filled + len(tail)] = tail
+                filled += len(tail)
+                written_end = end
+                pbar.update_absolute(end - 1)
+                console.update(end - 1 - console.n)
+                start = end - 1 if end == count else max(start + 1, end - 1 - min(overlap, (span - 1) // 4))
+                del run, result, tail
+                if clear_cache:
+                    model_management.soft_empty_cache()
         del patcher
         return self._finish(out, total, hold)
 

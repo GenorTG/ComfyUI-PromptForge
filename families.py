@@ -57,6 +57,7 @@ FAMILIES = (
     _family("omnigen2", "OmniGen 2", "image", ("omnigen2", "omnigen"), ("Omnigen2",), "OMNIGEN2", ("text_encoder",)),
     _family("pixart", "PixArt", "image", ("pixart", "pixartalpha", "pixartsigma"), ("PixArt",), "PIXART", ("t5xxl",)),
     _family("auraflow", "AuraFlow", "image", ("auraflow",), ("AuraFlow",), "STABLE_DIFFUSION", ("text_encoder",)),
+    _family("minimax_image", "MiniMax H3 Image", "image", ("minimaxh3image", "minimaximage", "h3image"), ("MiniMaxH3Image",), "MINIMAX", ("text_encoder",)),
     _family("minimax_h3", "MiniMax H3", "video", ("minimaxh3", "minimax", "minimaxh3ref2va", "h3"), ("MiniMaxH3",), "MINIMAX", ("text_encoder",), ("video", "audio", "image")),
     _family("wan", "Wan 2.x", "video", ("wan", "wan21", "wan22", "wanvideo"), ("WAN",), "WAN", ("umt5",), ("video",)),
     _family("ltxv", "LTX Video", "video", ("ltxv", "ltx", "ltxav", "ltxv23", "ltx2"), ("LTXV", "LTXAV"), "LTXV", ("text_encoder",), ("video", "audio")),
@@ -85,7 +86,7 @@ def family_from_text(text, trust_weak=True):
     best, best_len = None, 0
     for start in range(len(words)):
         joined = ""
-        for end in range(start, min(start + 4, len(words))):
+        for end in range(start, min(start + 5, len(words))):
             joined += words[end]
             for family in FAMILIES:
                 if joined in family.aliases and len(joined) > best_len and (trust_weak or joined not in _WEAK):
