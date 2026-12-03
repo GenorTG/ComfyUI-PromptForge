@@ -24,6 +24,7 @@ from pathlib import Path
 
 import psutil
 import torch
+from tqdm import tqdm
 import torch.nn.functional as F
 
 
@@ -212,6 +213,11 @@ REFUSAL_MARKERS = (
     "not appropriate", "inappropriate content", "sorry, but i can",
     "i'm sorry, but", "i am sorry, but", "i apologize, but",
 )
+
+
+def _writer_console(stage):
+    """The writer's live count in the console. A reply has no known length, so it shows tokens and speed instead of a percentage."""
+    return tqdm(desc=f"[PromptForge] writer {stage}", unit=" tok", mininterval=1.0, bar_format="{desc}: {n_fmt} tokens, {elapsed} ({rate_fmt})")
 
 
 def _hard_loop(text):
@@ -2431,8 +2437,9 @@ class PROMPTFORGE_PromptEnhancer:
         from llama_cpp import Llama
         from llama_cpp import _logger as llama_log
 
-        # llama.cpp warns about a '</s>' token typed wrong in some GGUF vocabularies and fixes it itself; the warning repeats on every load
-        llama_log.add_log_filters(["control-looking token"])
+        # llama.cpp warns about a '</s>' token typed wrong in some GGUF vocabularies and fixes it itself, and prints a find_slot line
+        # for every batch of drafted tokens it takes back; both bury the progress of the writer
+        llama_log.add_log_filters(["control-looking token", "find_slot: non-consecutive token position"])
 
         n_ctx = max(512, int(context_size))
         # three characters per token over-counts English, so the real request always fits the context it gets
@@ -2517,6 +2524,8 @@ class PROMPTFORGE_PromptEnhancer:
         if "speculative" in llama_kwargs:
             fallbacks.append(("multi-token drafting", {"speculative": None}))
 
+        print(f"[PromptForge] loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...", flush=True)
+        loading = time.time()
         llm = None
         last_error = None
         retried_layers = False
@@ -2549,7 +2558,7 @@ class PROMPTFORGE_PromptEnhancer:
                 "Lower context_size, gpu_layers or batch_size, set kv_cache_type to q8_0/q4_0, or turn offload_kqv off. "
                 + (last_error or "")
             )
-        print(f"[PromptForge] GGUF ready: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.")
+        print(f"[PromptForge] GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.", flush=True)
 
         model_label_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
         gemma4 = "gemma-4" in model_label_lower or "gemma4" in model_label_lower
@@ -2630,22 +2639,28 @@ class PROMPTFORGE_PromptEnhancer:
                 stream = llm.create_completion(**kwargs)
             else:
                 stream = llm.create_chat_completion(**kwargs)
-            for chunk in stream:
-                choice = (chunk.get("choices") or [{}])[0]
-                if chat_template:
-                    piece = choice.get("text") or ""
-                else:
-                    piece = (choice.get("delta") or {}).get("content") or ""
-                if piece:
-                    parts.append(piece)
-                    tokens += 1
-                    if tokens % 8 == 0:
-                        progress.update_absolute(min(tokens, max_tokens), max_tokens)
-                used = (chunk.get("usage") or {}).get("completion_tokens")
-                if used:
-                    tokens = used
+            print(f"[PromptForge] GGUF reading the request{', pictures included' if images else ''}...", flush=True)
+            with _writer_console("reasoning" if not disable_thinking else "writing") as console:
+                for chunk in stream:
+                    choice = (chunk.get("choices") or [{}])[0]
+                    if chat_template:
+                        piece = choice.get("text") or ""
+                    else:
+                        piece = (choice.get("delta") or {}).get("content") or ""
+                    if piece:
+                        parts.append(piece)
+                        tokens += 1
+                        console.update(1)
+                        if "</think>" in piece or "<channel|>" in piece:
+                            console.set_description("[PromptForge] writer writing", refresh=False)
+                        if tokens % 8 == 0:
+                            progress.update_absolute(min(tokens, max_tokens), max_tokens)
+                    used = (chunk.get("usage") or {}).get("completion_tokens")
+                    if used:
+                        tokens = used
             progress.update_absolute(max_tokens, max_tokens)
-            print(f"[PromptForge] GGUF generated {tokens} tokens in {time.time() - started:.1f}s.")
+            elapsed = time.time() - started
+            print(f"[PromptForge] GGUF generated {tokens} tokens in {elapsed:.1f}s ({tokens / max(elapsed, 0.01):.1f} tok/s, reading included).", flush=True)
             return "".join(parts).strip()
 
         try:
@@ -2671,14 +2686,16 @@ class PROMPTFORGE_PromptEnhancer:
             # streamed so the progress bar moves and cancelling the queue stops the writer
             progress = comfy_utils.ProgressBar(budget)
             parts, finish, started = [], None, time.time()
-            for count, chunk in enumerate(call(max_tokens=budget, stream=True, **kwargs), 1):
-                choice = chunk["choices"][0]
-                parts.append(choice.get("text") or choice.get("delta", {}).get("content") or "")
-                finish = choice.get("finish_reason") or finish
-                progress.update_absolute(min(count, budget), budget)
-                if not count % 64 and _hard_loop("".join(parts)):
-                    finish = "loop"
-                    break
+            with _writer_console("revising") as console:
+                for count, chunk in enumerate(call(max_tokens=budget, stream=True, **kwargs), 1):
+                    choice = chunk["choices"][0]
+                    parts.append(choice.get("text") or choice.get("delta", {}).get("content") or "")
+                    finish = choice.get("finish_reason") or finish
+                    progress.update_absolute(min(count, budget), budget)
+                    console.update(1)
+                    if not count % 64 and _hard_loop("".join(parts)):
+                        finish = "loop"
+                        break
             print(f"[PromptForge] writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.", flush=True)
             return "".join(parts), finish
 
