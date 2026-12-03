@@ -193,7 +193,7 @@
       ],
       "size": [
         318,
-        416
+        490
       ],
       "flags": {},
       "order": 3,
@@ -717,7 +717,7 @@
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
         3313,
-        542
+        616
       ],
       "size": [
         392,
@@ -1419,7 +1419,7 @@
       ],
       "size": [
         760,
-        3724
+        666
       ],
       "widgets_values": [
         "# MiniMax H3 Image: edit\n1. Load the picture to change on **<Picture 1>**.\n2. Optional: enable **<Picture 2>** / **<Picture 3>** (or chain more Load Image nodes) for people, clothes or objects.\n3. Say in **Prompt** what changes and what each picture gives, by its tag.\n\n**Replacing a whole person** works best typed (`source` raw):\n> Replace the man on the left in <Picture 1> with the whole character from <Picture 2>. Take only face, hair, body and clothing from <Picture 2>. Keep the seated pose, hands and head turn of the person replaced, still holding the paper cup in both hands.\n\nName what is held. The 9B writer tends to copy the reference's own stance, so read **Prompt Inspect** when you use it.\n\n\n## Settings that work (MiniMax H3 Image)\n- Model: the pruned INT8 file, or W4A8 INT4 (a few seconds faster, practically the same picture).\n- Text encoder: Qwen3-VL 32B MiniMax H3 (nvfp4). VAE: the MiniMax H3 image VAE.\n- 6 steps, CFG 1, `lcm` / `simple`. `lcm` is less gritty than `euler`.\n- Refine 3 steps at 0.50, or 2 at 0.333. Other values fall between the model's fixed sigma steps and smear.\n\n**Recipes** (chips on **Format**):\n\n| Recipe | Result |\n|---|---|\n| Fast 4 MP | quickest; small background detail smears |\n| Two stage 4→16 | keeps the composition, smooth, slightly soft at 100% |\n| Direct 16 MP | crispest at 100% |\n| Sharp 16→4 | cleanest small detail in a 4 MP file |\n\nOn an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.\n\n\n## Everyday controls\n- **Format**: size and shape chips. `Input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. **Compare** shows before and after.\n- **Decode**: `output_scale` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
@@ -1767,7 +1767,7 @@
         3293,
         0,
         432,
-        1072
+        1146
       ],
       "color": "#6b5527",
       "font_size": 24,
@@ -1803,7 +1803,7 @@
         3293,
         2084,
         960,
-        1670
+        1672
       ],
       "color": "#2f5a6b",
       "font_size": 24,

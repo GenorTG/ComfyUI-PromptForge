@@ -407,7 +407,7 @@
       ],
       "size": [
         425,
-        306
+        350
       ],
       "flags": {},
       "order": 5,
@@ -799,7 +799,7 @@
       "type": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
       "pos": [
         2272,
-        432
+        476
       ],
       "size": [
         430,
@@ -868,7 +868,7 @@
       "type": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS",
       "pos": [
         2272,
-        844
+        888
       ],
       "size": [
         422,
@@ -1522,7 +1522,7 @@
       ],
       "size": [
         760,
-        2600
+        505
       ],
       "widgets_values": [
         "# MiniMax H3: text to video\nDescribe the clip in **Prompt**: who, where, what happens in order, camera and sound.\n\n\n## Long videos in parts\n- **Parts**: one card per part with length, seed and what happens. `story` holds what stays true throughout.\n- **Sequence**: give a `run_name` and finished parts are kept; changing a part renders it and the ones after it again.\n- Switch `review` on to approve or retake each part.\n- Leave **Continuity** `anchor_color` off when the light or place changes on purpose.\n\n\n## Settings that work (MiniMax H3)\nChoosing a checkpoint on **Video Model** fills these in.\n\n| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |\n|---|---|---|---|---|\n| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |\n| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |\n| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |\n\n- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.\n- Check the first pass on **First Pass Preview** before paying for the second.\n- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.\n- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
@@ -1782,7 +1782,7 @@
         2252,
         0,
         910,
-        1034
+        1078
       ],
       "color": "#6b5527",
       "font_size": 24,

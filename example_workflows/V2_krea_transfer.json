@@ -277,7 +277,7 @@
       ],
       "size": [
         318,
-        416
+        490
       ],
       "flags": {},
       "order": 3,
@@ -1145,7 +1145,7 @@
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
         4517,
-        542
+        616
       ],
       "size": [
         392,
@@ -1829,7 +1829,7 @@
       ],
       "size": [
         760,
-        3408
+        468
       ],
       "widgets_values": [
         "# Krea 2: transfer between two pictures\n1. **Reference 1** is the picture the edit works from; its subject mask marks the area to change.\n2. **Reference 2** is the picture that area is pasted into by **Transfer Composite**. Matching framing works best.\n3. Describe the change in **Prompt**.\n\n\n## Settings that work (Krea 2)\nChoosing a model on **Model** fills these in.\n\n| Checkpoint | Steps / CFG | Sampler | Refine |\n|---|---|---|---|\n| Krea 2 Turbo anime | 8 / 1 | euler, simple | 4 at 0.25 |\n| Muse by Stable Yogi V4.0 | 16 / 2 | er_sde, beta | 5 at 0.30 |\n\nStart near 1 MP and let the second stage double it. Krea needs its Qwen3-VL text encoder and the Qwen or Krea VAE.\n\n\n## Everyday controls\n- **Format**: size and shape chips. `Input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. **Compare** shows before and after.\n- **Decode**: `output_scale` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
@@ -2313,7 +2313,7 @@
         4497,
         0,
         432,
-        1072
+        1146
       ],
       "color": "#6b5527",
       "font_size": 24,
