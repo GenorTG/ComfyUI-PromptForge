@@ -182,8 +182,10 @@ def _framing(shot, angle):
     opening, kept, shot_tag = _SHOT_FRAMES.get(shot, ("A shot", "", ""))
     view, angle_tag = _ANGLE_FRAMES.get(angle, ("", ""))
     sentence = ", ".join(part for part in (opening, view) if part) + "."
-    note = (f'\nCamera, set by the user: the finished prompt already opens with "{sentence}", added for you. Do not write that sentence or another one about the framing; '
-            "begin with the subject. Describe the pose and only what shows from that viewpoint and distance" + (f"; {kept}" if kept else "") +
+    # the sentence itself is not quoted to the writer: a small one copies it and the prompt opens twice
+    picked = ", ".join(name for name, frames in ((shot, _SHOT_FRAMES), (angle, _ANGLE_FRAMES)) if name in frames)
+    note = (f"\nCamera, set by the user: {picked}. A sentence stating this camera is put in front of your reply for you, so your first words name the subject and "
+            "you write no sentence about the shot or the viewpoint. Describe the pose and only what shows from that viewpoint and distance" + (f"; {kept}" if kept else "") +
             ". This camera replaces any other camera wording.")
     return {"sentence": sentence, "tags": [tag for tag in (shot_tag, angle_tag) if tag], "note": note}
 
