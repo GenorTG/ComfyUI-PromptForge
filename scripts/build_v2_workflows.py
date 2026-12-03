@@ -272,7 +272,7 @@ class Graph:
         if self.mode in ("edit", "transfer"):
             artifacts.append({"role": "loras", "input": "loras", "requirement": "Add the matching Krea identity/edit LoRA; stack starts empty."})
             notes.append("SAM3 automatic mask inference is untested with weights; a manual/alpha mask can replace Subject Mask.")
-        if "multipart" in self.name:
+        if self.name == "h3_long_video":
             notes.append("Write both blank part cards on the Director before queueing; each part needs text and a positive length.")
         if self.family == "h3":
             notes.append("0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.")
@@ -466,7 +466,7 @@ def director_graph(graph, mode):
     graph.add("PREVIEW_SETTINGS", "preview", GROUPS[0], {"enabled": True})
     settings = {"references": {"mode": mode}, "format": {"width": 960, "height": 544, "seconds": 5.0, "aspect": "16:9", "megapixels": 0.5},
                 "upscale": {"enabled": True, "mode": "percent simplified", "percent": 200.0, "megapixels": 1.0},
-                "continuity": {"mode": "independent" if mode == "ref2v" else "continue"},
+                "continuity": {"mode": "continue", "anchor_color": True},
                 # Sol attention on by default; GPUs without the kernel fall back to dense attention
                 "performance": {"ffn_chunks": 2}, "speedup": {"sol_attention": True}}
     graph.add("H3_DIRECTOR", "director", "02 Director", {"parts_json": '[{"text":"","seconds":5},{"text":"","seconds":5}]',
@@ -485,8 +485,7 @@ def build_catalogue(catalogue):
               image_graph(catalogue, "anima_t2i", "anima")]
     for mode in ("t2v", "i2v", "l2v", "fl2v", "ref2v"):
         graphs.append(h3_graph(catalogue, f"h3_{mode}", mode))
-    graphs.extend([h3_graph(catalogue, "h3_multipart_t2v", "t2v", multipart=True),
-                   h3_graph(catalogue, "h3_multipart_references", "ref2v", multipart=True),
+    graphs.extend([h3_graph(catalogue, "h3_long_video", "t2v", multipart=True),
                    h3_graph(catalogue, "h3_continue_existing", "continue")])
     return graphs
 
