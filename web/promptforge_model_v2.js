@@ -46,15 +46,23 @@ function style() {
 }
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 
+let catalog;
+// which files the pack detects as each family; asked once, and again after a failure
+const detectedFamilies = () => catalog ||= api.fetchApi("/promptforge/catalog")
+  .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+  .then((data) => new Map(data.models.map((entry) => [entry.value, entry.family])))
+  .catch(() => { catalog = undefined; return null; });
+
 function change(node, action) {
   node.graph?.beforeChange();
   try { action(); } finally { node.graph?.afterChange(); }
   node.setDirtyCanvas?.(true, true);
 }
 
-const familyOf = (value) => {
+// the family the pack detects for a file; its own folder when that is not known
+const familyOf = (value, families) => {
   const name = String(value || "").replace(/^\[[a-z]+\]\s+/i, "");
-  return Object.keys(FOLDERS).find((key) => name.startsWith(FOLDERS[key])) || "";
+  return families?.get(value) || Object.keys(FOLDERS).find((key) => name.startsWith(FOLDERS[key])) || "";
 };
 const nameOf = (value) => String(value || "").replace(/^\[[a-z]+\]\s+/i, "");
 const stem = (path) => String(path || "").replace(/\\/g, "/").replace(/\.[^./]+$/, "").toLowerCase();
@@ -275,7 +283,7 @@ function buildUI(node) {
   if (!family.options.values.includes(AUTO)) family.options.values.unshift(AUTO);
 
   const registered = [...model.options.values];
-  let all = null;
+  let all = null, detected = null;
   model.hidden = true;
   model.computeSize = () => [0, -4];
 
@@ -300,7 +308,7 @@ function buildUI(node) {
   function refresh(keepValue = false) {
     if (!all) return;
     const familyKey = family.value;
-    const scoped = familyKey === AUTO || !FOLDERS[familyKey] ? all : all.filter((value) => familyOf(value) === familyKey);
+    const scoped = familyKey === AUTO || !FOLDERS[familyKey] ? all : all.filter((value) => familyOf(value, detected) === familyKey);
     if (!keepValue && familyKey !== AUTO && scoped.length && !scoped.includes(model.value)) {
       model.value = scoped[0];
       model.callback?.(model.value);
@@ -344,7 +352,7 @@ function buildUI(node) {
   let queuedAuto = false;
   family.beforeQueued = () => {
     queuedAuto = family.value === AUTO;
-    if (queuedAuto) family.value = familyOf(model.value) || FAMILY_ORDER[0];
+    if (queuedAuto) family.value = familyOf(model.value, detected) || FAMILY_ORDER[0];
   };
   family.afterQueued = () => {
     if (!queuedAuto) return;
@@ -362,12 +370,13 @@ function buildUI(node) {
 
   node.promptforgeModelRefresh = refresh;
   paint();
-  api.fetchApi(`/object_info/${NODE}`).then(async (response) => {
+  const listed = api.fetchApi(`/object_info/${NODE}`).then(async (response) => {
     if (!response.ok) throw new Error();
     const data = await response.json();
     const spec = data?.[NODE]?.input?.required?.model;
-    all = (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options) || registered;
-  }).catch(() => { all = registered; }).finally(() => refresh(true));
+    return (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options) || registered;
+  }).catch(() => registered);
+  Promise.all([listed, detectedFamilies()]).then(([files, families]) => { all = files; detected = families; refresh(true); });
 }
 
 app.registerExtension({
@@ -401,12 +410,6 @@ app.registerExtension({
 /* ---------------------------------------------------------------- video model */
 
 const VIDEO_NODE = "PROMPTFORGE_V2_H3_MODEL";
-let videoCatalog;
-// which files the pack detects as each family; asked once, and again after a failure
-const videoFamilies = () => videoCatalog ||= api.fetchApi("/promptforge/catalog")
-  .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
-  .then((data) => new Map(data.models.map((entry) => [entry.value, entry.family])))
-  .catch(() => { videoCatalog = undefined; return null; });
 
 export function videoModelChoices(files, families, family, current) {
   if (family === "all" || !families) return files;
@@ -428,7 +431,7 @@ app.registerExtension({
       if (!family || !model) return result;
       let files = [...(model.options.values || [])];
       const refresh = async () => {
-        const families = await videoFamilies();
+        const families = await detectedFamilies();
         // a workflow saved before family existed leaves an empty value in its place
         if (!family.options.values.includes(family.value)) family.value = "minimax_h3";
         model.options.values = videoModelChoices(files, families, family.value, model.value);
@@ -441,7 +444,7 @@ app.registerExtension({
         const answer = combos?.apply(this, arguments);
         const spec = defs?.[VIDEO_NODE]?.input?.required?.model_name;
         files = (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options) || files;
-        videoCatalog = undefined;
+        catalog = undefined;
         refresh();
         return answer;
       };

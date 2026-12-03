@@ -123,6 +123,9 @@ def family_from_weights(path):
     shapes, metadata = read_header(path)
     state = {key: torch.empty(shape, dtype=_DTYPES.get(dtype, torch.float16), device="meta") for key, (shape, dtype) in shapes.items()}
     prefix = comfy.model_detection.unet_prefix_from_state_dict(state)
+    # a bare diffusion model file has no prefix to guess; ComfyUI's loader falls back the same way
+    if not any(key.startswith(prefix) for key in state):
+        prefix = ""
     config = comfy.model_detection.model_config_from_unet(state, prefix, metadata=metadata)
     return family_from_config(type(config).__name__) if config is not None else None
 
