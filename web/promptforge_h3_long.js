@@ -27,7 +27,7 @@ function readParts(text) {
   return parts;
 }
 
-function partCards(node) {
+export function partCards(node, inherit = "as the Prompt node", empty = "What happens in this part. Empty uses the Prompt node's text.") {
   const store = widget(node, "parts_json");
   const story = widget(node, "story");
   if (story?.element) story.element.placeholder = "Story: what holds for every part (who is who, the look, the place)";
@@ -36,7 +36,6 @@ function partCards(node) {
   frame.append(root);
   frame.addEventListener("pointerdown", (event) => event.stopPropagation());
   frame.addEventListener("wheel", (event) => event.stopPropagation());
-  node.addDOMWidget("part_cards", "promptforge_v2", frame, { serialize: false, getMinHeight: () => 320 });
   let parts = [];
   let raw = false;
   const showRaw = (shown) => {
@@ -65,7 +64,7 @@ function partCards(node) {
     const seconds = element("input", FIELD + ";width:58px", { type: "number", min: 0.5, step: 0.5, value: part.seconds ?? "", placeholder: "5", title: "How long this part is" });
     seconds.addEventListener("input", () => { if (seconds.value === "") delete part.seconds; else part.seconds = Number(seconds.value); save(); count(); });
     const source = element("select", FIELD, { title: "Raw: your text is the prompt. Idea or action: the Writer Model writes it." });
-    for (const [value, label] of [["", "as the Prompt node"], ["raw", "raw text"], ["idea", "idea (writer)"], ["action", "action (writer)"]]) source.append(new Option(label, value));
+    for (const [value, label] of [["", inherit], ["raw", "raw text"], ["idea", "idea (writer)"], ["action", "action (writer)"]]) source.append(new Option(label, value));
     source.value = part.source || "";
     source.addEventListener("change", () => { if (source.value) part.source = source.value; else delete part.source; save(); });
     const seed = element("input", FIELD + ";width:118px", { value: part.seed ?? "", placeholder: "seed: automatic", title: "Empty: from Sampling Settings. A number fixes this part's seed." });
@@ -88,7 +87,7 @@ function partCards(node) {
       button("New take", "Give this part a new seed. With a run_name, this part and the ones continuing from it render again.", () => edit(() => { part.seed = newSeed(); })),
       order);
     const text = element("textarea", FIELD + ";width:100%;height:72px;resize:vertical;padding:5px", { value: part.text || "",
-      placeholder: "What happens in this part. Empty uses the Prompt node's text." });
+      placeholder: empty });
     text.addEventListener("input", () => { part.text = text.value; save(); });
     box.append(top, text);
     return box;
@@ -125,6 +124,7 @@ function partCards(node) {
   store.callback = function () { const result = callback?.apply(this, arguments); if (!raw) load(); return result; };
   node.promptforgeLoadParts = load;
   load();
+  return frame;
 }
 
 let panel = null;
@@ -197,7 +197,7 @@ app.registerExtension({
     nodeType.prototype.onNodeCreated = function () {
       const result = created?.apply(this, arguments);
       if (nodeData.name === PARTS) {
-        partCards(this);
+        this.addDOMWidget("part_cards", "promptforge_v2", partCards(this), { serialize: false, getMinHeight: () => 320 });
         this.setSize([Math.max(this.size[0], 660), Math.max(this.size[1], 660)]);
       } else {
         const name = widget(this, "run_name");

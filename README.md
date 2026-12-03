@@ -103,8 +103,8 @@ for scripts and a manifest listing the values you must fill in.
 | `V2_h3_l2v` | H3 toward a last frame | last frame |
 | `V2_h3_fl2v` | H3 between two frames | first and last frame |
 | `V2_h3_ref2v` | H3 from references | add them on the Reference Manager |
-| `V2_h3_multipart_t2v` | Long H3 video in parts | none; fill in the parts |
-| `V2_h3_multipart_references` | Long H3 video in parts, with references | references and parts |
+| `V2_h3_multipart_t2v` | Long H3 video in parts, on the H3 Director | none; fill in the parts |
+| `V2_h3_multipart_references` | Long H3 video in parts with references, on the H3 Director | references and parts |
 | `V2_h3_continue_existing` | Extends an existing video | source video |
 
 The H3 templates generate at 0.5 MP (16:9), upscale the latent to twice the pixels, refine it and double the frame

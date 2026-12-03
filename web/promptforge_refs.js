@@ -436,7 +436,7 @@ function pickFromMedia(node, kind, redraw) {
   picker.addEventListener("change", async () => { for (const file of picker.files || []) added(await upload(file), status); });
 }
 
-function build(node) {
+export function referenceBoard(node) {
   const root = element("div");
   root.style.cssText = "position:relative;width:100%;height:100%;min-width:0;overflow:hidden;contain:layout paint;border-radius:8px;background:linear-gradient(180deg,#0006,#0002)";
   const list = element("div");
@@ -453,7 +453,6 @@ function build(node) {
     await addFiles(node, event.dataTransfer.files, redraw);
   });
   pasteNode(node, root, ["image", "video", "audio"], (files) => addFiles(node, files, redraw));
-  node.addDOMWidget("reference_lanes", "promptforge_refs", root, { serialize: false, getMinHeight: () => 760 });
 
   const redraw = () => {
     list.replaceChildren();
@@ -481,7 +480,7 @@ function build(node) {
       group.append(head);
 
       const grid = element("div");
-      grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px";
+      grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--pfr-card,260px),1fr));gap:6px";
       const entries = items.map((item, index) => ({ item, index })).filter(({ item }) => item.kind === kind);
       for (const entry of entries) grid.append(card(node, entry.item, entry.index, redraw));
       const hint = element("div", { textContent: "drop files here or paste with Ctrl+V" });
@@ -501,7 +500,7 @@ function build(node) {
     for (const holder of [store.element, store.inputEl]) if (holder) holder.style.display = "none";
   }
   redraw();
-  return redraw;
+  return { root, redraw };
 }
 
 app.registerExtension({
@@ -512,7 +511,9 @@ app.registerExtension({
     nodeType.prototype.onNodeCreated = function () {
       created?.apply(this, arguments);
       this.size = [980, 1180];
-      this.promptforgeRefsRedraw = build(this);
+      const board = referenceBoard(this);
+      this.addDOMWidget("reference_lanes", "promptforge_refs", board.root, { serialize: false, getMinHeight: () => 760 });
+      this.promptforgeRefsRedraw = board.redraw;
     };
     const configure = nodeType.prototype.onConfigure;
     nodeType.prototype.onConfigure = function () {

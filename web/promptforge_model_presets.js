@@ -71,7 +71,8 @@ function matchesFor(store, current) {
 // Prefer the capture role so two encodes or two sampling nodes stay apart;
 // fall back to the only node of that type, and skip ambiguous ones.
 function targetOf(nodes, saved) {
-  const typed = nodes.filter((entry) => typeOf(entry) === saved.type);
+  // a Director holds its sampling settings on its own panel
+  const typed = nodes.flatMap((entry) => [entry, entry.promptforgeSampling]).filter((entry) => entry && typeOf(entry) === saved.type);
   if (saved.role) {
     const roled = typed.filter((entry) => entry.properties?.promptforge_role === saved.role);
     if (roled.length === 1) return roled[0];

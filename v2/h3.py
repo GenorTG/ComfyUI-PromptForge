@@ -23,6 +23,7 @@ from ..h3_generate import chunk_attention, chunk_feed_forward
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
 from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input, snap
 from .shared import expand_tokens, free_vram, retry_unloaded
+from .upscale import find_h3_model
 # the sequence nodes use these same encode/sample/upscale/refine/decode/join services
 from .h3_sequence import H3Parts, H3Continuity, H3Sequence
 
@@ -523,7 +524,7 @@ class H3UpscaleSettings(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return schema("UPSCALE_SETTINGS", "Upscale Settings", [Pipe.Input("pipe", optional=True),
-            io.Combo.Input("upscale_model", options=folder_paths.get_filename_list("latent_upscale_models") or ["(no models found)"]),
+            io.Combo.Input("upscale_model", options=folder_paths.get_filename_list("latent_upscale_models") or ["(no models found)"], default=find_h3_model()),
             io.Boolean.Input("enabled", default=False, tooltip="On: upscale the first pass, then refine it with the refine settings from Sampling Settings."),
             io.Combo.Input("mode", options=["megapixels", "percent simplified", "percent per side"], default="megapixels",
                            tooltip="Megapixels sets the second pass area (0.5 to 1.0). Percent simplified scales the pixel area, so 200 doubles it. Percent per side scales width and height, so 200 makes four times the pixels. The aspect never changes."),
