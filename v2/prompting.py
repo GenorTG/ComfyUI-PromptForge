@@ -209,14 +209,17 @@ def _camera_missing(text, shot, angle):
 # positions a small writer overwrites with "stands" when it introduces the person
 _LOW_POSITION = re.compile(r"(?i)\b(?:on all fours|on (?:her |his |their )?(?:hands and knees|knees|back|stomach|belly)|kneel(?:s|ing)?|lies|lying|sits|sitting|seated"
                            r"|squats?|squatting|crouch(?:es|ed|ing)?|bent over|bend(?:s|ing) over|curled up)\b")
+_LETTERED = re.compile(r"(?i)\b(?:line|text|title|lettering|caption|sign|logo|banner|label)\b[^.!?,;]{0,40}\Z")
 _SAID_STANDING = re.compile(r"(?i)(?:\b(?:she|he|they|woman|man|girl|guy|person|the photo)\b[^.;:]{0,80}?\b(?:stands|standing)\b|(?:^|\.\s+)standing\b)")
 _NAMES_STANDING = re.compile(r"(?i)(?<!not )\bstand(?:s|ing)?\b")
 
 
 def _low_position(request):
     """The sitting, kneeling or lying position a request gives, when nothing in it stands."""
-    found = None if _NAMES_STANDING.search(request) else _LOW_POSITION.search(request)
-    return found.group(0) if found else ""
+    if _NAMES_STANDING.search(request):
+        return ""
+    # a line of lettering or a sign that "sits" somewhere is no one's position
+    return next((found.group(0) for found in _LOW_POSITION.finditer(request) if not _LETTERED.search(request, 0, found.start())), "")
 
 
 def _position_note(request):
@@ -1056,13 +1059,14 @@ _H3_DEPTH = ("Write the description of [Shot 1] as separate paragraphs, several 
 
 # the same for the long image templates; an edit template's own shape also loses to the general "write the whole prompt" line
 _CLOSING = {
+    "Krea 2 Edit": "In the Subject part, the sentence right after the clone line says what the person does and what each hand holds, with the request's own object words and its \"both hands\", left or right, before any clothing detail.",
     "MOSS Image T2I": "Write separate paragraphs with an empty line between them, several sentences each: subject; pose and hands; clothing; setting and background; light and texture; camera and framing; mood. "
-                      "Quoted lettering is copied inside double quotes.",
-    "MOSS Image Edit": "Reply as the edit instruction: the first words are \"Change only\", every requested change follows in full, and the last sentence is \"Keep ... unchanged.\"",
+                      "Quoted lettering is copied inside double quotes. Every held or counted object is written with its count and what is on it. A poster or other designed piece is written in paragraphs too, one per block from top to bottom.",
+    "MOSS Image Edit": "Reply as the edit instruction: the first words are \"Change only\", every requested change follows in full, and the last sentence is \"Keep ... unchanged.\" When the request asks for a poster or other designed piece, the first sentence names that kind in the request's words, as in \"Change only the picture into a travel poster\".",
     "MiniMax Image T2I": "A scene is written as separate paragraphs with an empty line between them, several sentences each: medium and framing; each subject; the moment and contact; the setting from near to far; light and colour. "
-                         "A poster or other designed piece is called by its kind and described block by block from top to bottom. Quoted lettering is copied inside double quotes.",
+                         "A poster or other designed piece is called by its kind and described block by block from top to bottom, one paragraph per block. A reply in one single block is wrong. The place the request names keeps its own words. Quoted lettering is copied inside double quotes.",
     "MiniMax Image Edit": "Write separate paragraphs with an empty line between them: first the edit instruction, then the finished picture. A new place replaces the old one, background included. "
-                          "A poster or other designed piece is called by its kind. Quoted lettering is copied inside double quotes.",
+                          "When the request asks for a poster or other designed piece, the first sentence begins \"Turn <Picture 1> into a\" followed by that kind in the request's words. Quoted lettering is copied inside double quotes.",
 }
 
 
