@@ -864,9 +864,6 @@ def _h3_issues(text, mode, context):
     return issues
 
 
-UNCAPPED_TOKENS = 8192
-
-
 def _starved(answer, request):
     """A reply the reasoning left unfinished or cut to a stub: a prompt holding every fact is not much shorter than its request."""
     return len(answer.split()) < max(25, len(request.split()) * .6)
@@ -1156,7 +1153,8 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Combo.Input("writer_preset", options=["auto", *_services().PROMPTFORGE_PRESETS], default="auto",
                            tooltip="Template for this writer call. Auto follows the pipe family and its references; a pick is used for this call only and leaves the pipe settings alone."),
                     io.Int.Input("seed", default=1, min=0, max=2**32-1),
-                    io.Int.Input("max_tokens", default=4096, min=128, max=32768),
+                    io.Int.Input("max_tokens", default=4096, min=128, max=32768,
+                           tooltip="The most tokens one writer reply may generate, thinking included."),
                     io.String.Input("text", optional=True, force_input=True, tooltip="Prompt text from a Prompt or Prompt Library node when no pipe is used."),
                     io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt. Empty uses the family default (Anima gets its anime quality tags)."),
                     io.Float.Input("temperature", default=.55, min=0, max=2, step=0.05),
@@ -1171,9 +1169,9 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Combo.Input("retries", options=["off", "1", "2", "3"], default="1",
                            tooltip="Extra tries when the written prompt fails the checks. The first try that passes is kept, no further copy is written."),
                     io.Int.Input("length_words", default=0, min=0, max=4000, step=20, optional=True, display_mode=io.NumberDisplay.slider,
-                                 tooltip="Longest prompt in words (tags for Anima). 0 = uncapped: no word ranges are given to the writer and it may use max_tokens or more."),
+                                 tooltip="Longest prompt in words (tags for Anima). 0 = uncapped: no word ranges are given to the writer; max_tokens still limits the reply."),
                     io.Int.Input("thinking_tokens", default=2048, min=256, max=16384, step=256, optional=True,
-                                 tooltip="With thinking on: the most the writer may think, on top of the room for its answer. A GGUF or model-folder writer is made to answer when it is spent."),
+                                 tooltip="With thinking on: the most of max_tokens the writer may spend thinking; the answer gets the rest, so keep this well below max_tokens. A GGUF or model-folder writer is made to answer when it is spent; a single-file or connected text encoder cannot be interrupted."),
                     io.Boolean.Input("agentic", default=False, optional=True,
                                      tooltip="Beta. The prompt is written as usual, then checked against your request: only sentences that contradict it, miss something or add something uninvited are rewritten. Adds a few seconds. Needs a GGUF writer model."),
                     io.Int.Input("revisions", default=1, min=0, max=3, optional=True, tooltip="With agentic on: the most check-and-fix rounds. A round that finds nothing ends them. 0 keeps the draft."),
@@ -1238,7 +1236,6 @@ class ImagePromptWriter(io.ComfyNode):
         negative = (prompt.get("avoid") or "").strip()
         explicit, male = _is_explicit(prompt), _male_present(prompt)
         sized = bool(_SIZE_WORDS.search(prompt.get("text", "")))
-        reply_tokens = max_tokens if length_words else max(max_tokens, UNCAPPED_TOKENS)
         system_base = _system_text(service, preset, context, style_prefix, picture_sections if cls.H3 else None, negative, explicit, male, sized, length=length_words,
                                    brief=prompt.get("source") == "action", idea=prompt.get("text", "") if prompt.get("source") == "idea" else "",
                                    request=" ".join(str(prompt.get(key, "")) for key in ("text", "camera", "shot", "angle")) if prompt.get("source") == "idea" and not cls.H3 else None)
@@ -1291,7 +1288,7 @@ class ImagePromptWriter(io.ComfyNode):
             # as with the clip length, a small writer follows what the request ends with
             user_text += "\n\n" + (_ALL_TAGS if pipe["family"] == "anima" else _ALL_FACTS)
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
-                                   context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, repetition_penalty, presence_penalty, reply_tokens, thinking,
+                                   context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, repetition_penalty, presence_penalty, max_tokens, thinking,
                                    checks, thinking_tokens, agentic, revisions, video, *images)
         if request_key in _WRITTEN:
             _WRITTEN.move_to_end(request_key)
@@ -1307,11 +1304,11 @@ class ImagePromptWriter(io.ComfyNode):
                 attempt_seed = (int(seed) + index) % (2**32 - 1) or 1
                 system = system_base + ("\n\n" + feedback if feedback else "")
                 text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
-                                       attempt_seed, reply_tokens, temperature, thinking == "on",
+                                       attempt_seed, max_tokens, temperature, thinking == "on",
                                        top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens)
                 if thinking == "on" and _starved(text, prompt.get("text", "")):
                     print(f"[PromptForge] thinking left a reply of only {len(text.split())} words; writing it again without thinking.", flush=True)
-                    direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, reply_tokens, temperature, False,
+                    direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, temperature, False,
                                        top_p, top_k, repetition_penalty, presence_penalty)
                     text = max(text, direct, key=lambda reply: len(reply.split()))
                 text = _strip_context_echo(text)
@@ -1335,7 +1332,7 @@ class ImagePromptWriter(io.ComfyNode):
                                       + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text)
                         for retry in range(2):
                             audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
-                                                   images, video, (attempt_seed + 7919 + retry) % (2**32 - 1), 1024 if length_words else 4096, temperature)
+                                                   images, video, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
                             audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
                             if "overall_soundscape" in audio_text and not _sound_echoes(audio_text, prompt):
                                 break
@@ -1381,7 +1378,7 @@ class ImagePromptWriter(io.ComfyNode):
                 if (not issues or last and blemish) and (not conflict or last):
                     if agentic and revisions:
                         reviewed, records[-1]["steps"] = _write(
-                            encoder, service, writer_model, _agent.SYSTEM, prompt["text"] + "\n\n" + text, [], None, attempt_seed, 1024, 0,
+                            encoder, service, writer_model, _agent.SYSTEM, prompt["text"] + "\n\n" + text, [], None, attempt_seed, min(max_tokens, 1024), 0,
                             top_p=.95, top_k=20, repetition_penalty=1.0,
                             converse=lambda turn: _agent.review(turn, prompt["text"], text, pipe["family"] == "anima", bool(images), check, revisions, attempt_seed))
                         if reviewed != text:
@@ -1389,7 +1386,7 @@ class ImagePromptWriter(io.ComfyNode):
                             records[-1].update(draft=records[-1]["text"], text=text, validation=issues)
                             if records[-1].get("dropped_facts"):
                                 records[-1]["dropped_facts"] = _dropped_facts(prompt.get("facts") or prompt.get("text", ""), text)
-                    writer = {"status": "valid", "model": _model_label(writer_model), "validation": issues, "attempts": records, "max_tokens": reply_tokens, "length_words": length_words,
+                    writer = {"status": "valid", "model": _model_label(writer_model), "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
                               "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
                     _WRITTEN[request_key] = {"text": text, "writer": writer}
                     while len(_WRITTEN) > KEPT_PROMPTS:

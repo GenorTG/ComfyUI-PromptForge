@@ -2366,9 +2366,8 @@ class PROMPTFORGE_PromptEnhancer:
     # Generation dispatch
     # ------------------------------------------------------------------ #
     def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None):
-        # max_tokens is the room for the answer; reasoning gets its own on top, so it cannot eat the answer's
+        # max_tokens caps the whole reply; thinking_budget is the share of it the reasoning may take
         thinking_budget = 0 if disable_thinking else int(thinking_budget)
-        max_tokens = int(max_tokens) + thinking_budget
         try:
             if engine == "gguf":
                 return self._generate_gguf(
