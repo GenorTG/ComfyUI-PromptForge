@@ -128,8 +128,6 @@ def writer_brief(pipe, index, clips, overlap):
     parts = pipe["settings"]["parts"]
     total = len(parts["plan"])
     lines = [f"This is part {index + 1} of {total} of one long video that is generated one part at a time. Write only what this part's request above shows."]
-    if parts.get("about"):
-        lines.append("The whole video, so you know where it is going; show only this part's request: " + parts["about"])
     if parts.get("story"):
         lines.append("Holds for every part: " + parts["story"])
     descriptions = [str(item.get("description", "")) for item in pipe["settings"].get("media", {}).values() if isinstance(item, dict) and item.get("description")]

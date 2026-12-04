@@ -54,6 +54,10 @@ _FIELD = re.compile(rf"(?ims)^\W{{0,4}}({'|'.join(_FIELDS)})\W{{0,3}}:[ \t*]*(.*
 _VIEW = re.compile(r"(?i)\b(camera|close[- ]?ups?|(wide|medium|full|tracking|establishing) (shot|view|angle)|framing|framed|zoom\w*|dolly\w*|point of view)\b")
 
 
+# a place that changes or time that jumps is the only reason a clip may open on a new shot
+_CUT_ASKED = re.compile(r"(?i)\b(cuts?|later|meanwhile|next (day|morning|evening|night|scene)|new scene|scene \d|elsewhere|switch(es|ing)? to|flashback|montage)\b")
+
+
 def clip_lengths(seconds, slice_seconds):
     """The video cut into equal clips no longer than the slice asked for."""
     count = max(1, math.ceil(seconds / slice_seconds - .01))
@@ -70,7 +74,7 @@ def story_of(planned):
     return "\n".join(planned[name] for name in ("characters", "place", "look") if planned.get(name))
 
 
-def parse(reply, lengths):
+def parse(reply, lengths, cuts=True):
     """(plan, what is wrong with it) of the writer's reply, or None when it did not give one block with an action per clip."""
     found = _CLIP.findall(reply)
     if [int(number) for number, _, _ in found] != list(range(1, len(lengths) + 1)):
@@ -81,7 +85,7 @@ def parse(reply, lengths):
         action = fields.get("action") or (body.strip() if not fields else "")
         if not action:
             return None
-        cut = int(number) > 1 and bool(re.search(r"(?i)\bCUT\b", heading))
+        cut = cuts and int(number) > 1 and bool(re.search(r"(?i)\bCUT\b", heading))
         missing = [name for name in ("start", "action", "camera", "end") if not fields.get(name)]
         if missing:
             faults.append(f"clip {number} has no {', '.join(missing)} line")
@@ -149,7 +153,8 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                               (seed + attempt) % (2**32 - 1) or 1, max(options.get("max_tokens", 4096), 450 * len(lengths)), options.get("temperature", .6), options.get("thinking") == "on",
                               options.get("top_p", .95), options.get("top_k", 20), options.get("repetition_penalty", 1.05), options.get("presence_penalty", .4),
                               options.get("thinking_tokens", 2048))
-            planned = parse(reply, lengths)
+            # a small writer marks a cut where the camera only has to move, which is seen as a jump in the video
+            planned = parse(reply, lengths, bool(_CUT_ASKED.search(auto["script"])))
             faults = planned[1] + left_out(auto["script"], planned[0]) if planned else [f"it did not come back as {len(lengths)} clips"]
             if planned and (best is None or len(faults) < len(best[1])):
                 best = planned[0], faults
