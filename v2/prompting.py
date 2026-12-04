@@ -986,7 +986,7 @@ def _is_explicit(prompt):
 _SIZE_SECTION = re.compile(r"(?ms)^# Body size and scale\n.*?(?=^# |\Z)")
 _TIGHT_FRAMING = re.compile(r"(?i)(?<!not a )(?<!not )(?<!no )(?<!never )\b(?:close[- ]?up|headshot|portrait shot|upper[- ]body shot|waist[- ]up|bust shot|tight crop)\b")
 # a prompt that talks about panels or a collage gets drawn as two pictures in one
-_ONE_FRAME = "The result is one single undivided photograph: no collage, diptych, split frame, panels, inset or comic layout."
+_ONE_FRAME = "The result is one single undivided picture: no collage, diptych, split frame, panels, inset or comic layout."
 _PANELS = re.compile(r"(?i)\b(?:collage|diptych|triptych|split[- ]screen|split frame|comic|manga page|storyboard|picture[- ]in[- ]picture|(?:two|three|four|multiple) (?:panels|images|photos|pictures|views)|(?:photo|image|picture) panels?|inset (?:image|photo|picture|view))\b")
 _SIZE_WORDS = re.compile(r"(?i)\b(?:flat|small|narrow|skinny|slim|thick|curvy|petite|tiny|huge|plump|muscular|bigger|smaller|taller|shorter|larger|big (?:breasts|tits|ass)|large (?:breasts|tits))\b")
 _MALE_ANATOMY = re.compile(r"(?i)\b(?:penis|glans|foreskin|shaft|erect\w*|balls|scrotum)\b")
@@ -1052,6 +1052,18 @@ def _drop_unused_acts(text, request):
 _H3_DEPTH = ("Write the description of [Shot 1] as separate paragraphs, several sentences each: the opening frame and style; every person with face, hair, each garment and what each hand holds; "
              "the place and its objects with their positions; the light and surface textures; the action step by step in time order; what the camera does; the last instant. "
              "Keep every fact of the request and every spoken line word for word in its <d> tags, and describe only what this clip shows, adding no further event.")
+
+
+# the same for the long image templates; an edit template's own shape also loses to the general "write the whole prompt" line
+_CLOSING = {
+    "MOSS Image T2I": "Write separate paragraphs with an empty line between them, several sentences each: subject; pose and hands; clothing; setting and background; light and texture; camera and framing; mood. "
+                      "Quoted lettering is copied inside double quotes.",
+    "MOSS Image Edit": "Reply as the edit instruction: the first words are \"Change only\", every requested change follows in full, and the last sentence is \"Keep ... unchanged.\"",
+    "MiniMax Image T2I": "A scene is written as separate paragraphs with an empty line between them, several sentences each: medium and framing; each subject; the moment and contact; the setting from near to far; light and colour. "
+                         "A poster or other designed piece is called by its kind and described block by block from top to bottom. Quoted lettering is copied inside double quotes.",
+    "MiniMax Image Edit": "Write separate paragraphs with an empty line between them: first the edit instruction, then the finished picture. A new place replaces the old one, background included. "
+                          "A poster or other designed piece is called by its kind. Quoted lettering is copied inside double quotes.",
+}
 
 
 # every word or tag count a template states; an uncapped call takes them out, a capped call states the user's number instead
@@ -1292,7 +1304,9 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions."
         if prompt.get("origin") == "advanced":
             user_text = _advanced.INSTRUCTION + (_advanced.VIDEO_INSTRUCTION if cls.H3 else "") + "\n\n" + user_text
-        if pipe["family"] == "minimax_image":
+        if preset == "MOSS Image Edit":
+            pass
+        elif pipe["family"] == "minimax_image":
             # it draws posters and pages too, so no "one photograph" line; its edits address pictures by tag
             user_text += "\n\n" + _PICTURE_EDIT if images else ""
         elif not cls.H3 and pipe["family"] != "anima":
@@ -1306,7 +1320,10 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))
         elif not length_words:
             # as with the clip length, a small writer follows what the request ends with
-            user_text += "\n\n" + (_ALL_TAGS if pipe["family"] == "anima" else _ALL_FACTS)
+            if preset != "MOSS Image Edit":
+                user_text += "\n\n" + (_ALL_TAGS if pipe["family"] == "anima" else _ALL_FACTS)
+            if preset in _CLOSING:
+                user_text += "\n\n" + _CLOSING[preset]
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, repetition_penalty, presence_penalty, max_tokens, thinking,
                                    checks, thinking_tokens, agentic, revisions, video, *images)
