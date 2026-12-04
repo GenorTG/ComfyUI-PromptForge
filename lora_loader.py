@@ -20,6 +20,7 @@ import json
 import os
 import random
 import re
+from html import unescape
 
 import torch
 from aiohttp import web
@@ -79,7 +80,8 @@ async def _library_route(request):
     return web.json_response(library())
 
 
-PREVIEW_SUFFIXES = (".preview.jpeg", ".preview.jpg", ".preview.png", ".preview.webp", ".jpeg", ".jpg", ".png", ".webp")
+VIDEO_SUFFIXES = (".preview.mp4", ".mp4", ".webm")
+PREVIEW_SUFFIXES = (".preview.jpeg", ".preview.jpg", ".preview.png", ".preview.webp", ".jpeg", ".jpg", ".png", ".webp", ".gif") + VIDEO_SUFFIXES
 
 
 def _preview_path(name):
@@ -88,7 +90,12 @@ def _preview_path(name):
 
 
 def _plain(html):
-    return re.sub(r"\n{3,}", "\n\n", re.sub(r"<[^>]+>", "", re.sub(r"<(?:br|/p|/li)\s*/?>", "\n", html or ""))).strip()
+    text = unescape(re.sub(r"<[^>]+>", "", re.sub(r"<(?:br|/p|/li)\s*/?>", "\n", html or "")))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def _web_link(url):
+    return url if str(url).startswith(("https://", "http://")) else ""
 
 
 TRAINING_FIELDS = (("ss_network_module", "Network"), ("ss_network_dim", "Rank"), ("ss_network_alpha", "Alpha"), ("ss_base_model_version", "Trained on"), ("modelspec.architecture", "Architecture"),
@@ -129,6 +136,7 @@ async def _info_route(request):
     model_id = civitai.get("modelId")
     model = civitai.get("model") or {}
     training, training_tags = _training_info(path)
+    preview = _preview_path(name)
     images = []
     for image in civitai.get("images") or []:
         meta = image.get("meta") or {}
@@ -154,7 +162,9 @@ async def _info_route(request):
         "tags": sidecar.get("tags") or [],
         "description": _plain(sidecar.get("modelDescription") or ""),
         "url": f"https://civitai.com/models/{model_id}" + (f"?modelVersionId={civitai['id']}" if civitai.get("id") else "") if model_id else "",
-        "preview": _preview_path(name) is not None,
+        "source_url": _web_link(sidecar.get("source_url") or sidecar.get("hf_url") or ""),
+        "version_notes": _plain(civitai.get("description") or ""),
+        "preview": ("video" if preview.endswith(VIDEO_SUFFIXES) else "image") if preview else "",
         "images": images,
     })
 

@@ -49,22 +49,36 @@ const CSS = `
 .pflora-pop-row:hover{background:#1d2833}
 .pflora-pop-row .pflora-name{font-weight:600}
 .pflora-tag{font-size:10px;padding:1px 5px;border-radius:8px;background:#2c3a45;color:#b9d3e4;white-space:nowrap}
-.pflora-overlay{position:fixed;inset:0;z-index:10003;display:flex;align-items:center;justify-content:center;background:#000a}
-.pflora-info{position:relative;width:min(560px,calc(100vw - 16px));height:min(520px,calc(100vh - 16px));display:flex;flex-direction:column;padding:12px;box-sizing:border-box;background:#141a20;border:1px solid #4a5b69;border-radius:8px;box-shadow:0 18px 50px #000b;color:#e7eef5;font:12px system-ui,sans-serif}
-.pflora-info-head{display:flex;gap:8px;align-items:flex-start}
-.pflora-info-title{flex:1;min-width:0;font-size:14px;font-weight:700;overflow-wrap:anywhere}
-.pflora-tabs{display:flex;gap:4px;margin-top:8px;border-bottom:1px solid #2b3742;padding-bottom:6px}
-.pflora-tab{cursor:pointer;padding:3px 10px;border-radius:4px;border:1px solid #46545f;background:#202933;color:#dbe8f1}
-.pflora-tab.pflora-active{background:#2e5f86;border-color:#4a86b8;color:#fff}
-.pflora-info-body{flex:1;min-height:0;overflow-y:auto;padding:8px 2px 0}
-.pflora-info-body dl{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;margin:0}
-.pflora-info-body dt{opacity:.65}
-.pflora-info-body dd{margin:0;overflow-wrap:anywhere}
-.pflora-info-body a{color:#6cb6f5}
-.pflora-info-body img{max-width:100%;max-height:210px;object-fit:contain;background:#0c1115;border-radius:5px}
+.pflora-overlay{position:fixed;inset:0;z-index:10003;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:#000b}
+.pflora-info{width:880px;max-width:100%;max-height:min(760px,100%);display:flex;flex-direction:column;overflow:hidden;background:#141a20;border:1px solid #4a5b69;border-radius:10px;box-shadow:0 18px 50px #000b;color:#e7eef5;font:13px/1.45 system-ui,sans-serif}
+.pflora-info a{color:#8cc9fa}
+.pflora-info-head{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-bottom:1px solid #2b3742;background:#18212a}
+.pflora-info-heading{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.pflora-info-title{font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.pflora-badges{display:flex;flex-wrap:wrap;gap:5px}
+.pflora-badge{padding:1px 9px;border-radius:9px;background:#2c3a45;color:#cfe0ec;font-size:11px;font-weight:600}
+.pflora-badge-base{background:#2e5f86;color:#fff}
+.pflora-link{flex:0 0 auto;padding:5px 12px;border-radius:5px;background:#2e5f86;border:1px solid #4a86b8;text-decoration:none;font-weight:600;white-space:nowrap}
+.pflora-info .pflora-link{color:#fff}
+.pflora-link:hover{background:#3a729f}
+.pflora-close{flex:0 0 auto;cursor:pointer;width:30px;height:30px;border-radius:5px;border:1px solid #46545f;background:#28323a;color:#e7eef5;font-size:17px;line-height:1}
+.pflora-info-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;padding:16px}
+.pflora-side{flex:1 1 260px;max-width:320px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.pflora-main{flex:999 1 340px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.pflora-preview{width:100%;max-height:380px;object-fit:contain;background:#0c1115;border:1px solid #2b3742;border-radius:7px}
+.pflora-noshot{display:flex;align-items:center;justify-content:center;height:150px;border:1px dashed #33414c;border-radius:7px;opacity:.55}
+.pflora-facts{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:12px}
+.pflora-facts dt{opacity:.6}
+.pflora-facts dd{margin:0;overflow-wrap:anywhere}
+.pflora-hash{cursor:pointer;font-family:ui-monospace,monospace;font-size:11px}
+.pflora-section{display:flex;flex-direction:column;gap:6px}
+.pflora-section h4{margin:0;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;opacity:.6}
 .pflora-words{display:flex;flex-wrap:wrap;gap:5px}
-.pflora-word{padding:1px 8px;border-radius:4px;background:#26343f;cursor:pointer}
-.pflora-notes{white-space:pre-wrap;overflow-wrap:anywhere}
+.pflora-word{padding:2px 9px;border-radius:5px;border:1px solid transparent;background:#26343f;color:#e7eef5;font:inherit;font-size:12px;text-align:left;overflow-wrap:anywhere}
+button.pflora-word{cursor:pointer}
+.pflora-word[aria-pressed="true"]{border-color:#58a6ff;background:#2f5d80}
+.pflora-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow-y:auto;padding:8px 10px;background:#0e1318;border:1px solid #26323b;border-radius:6px}
+.pflora-hint{opacity:.65;font-style:italic}
 `;
 
 function el(tag, props = {}, style = {}) {
@@ -83,7 +97,6 @@ function style() {
   document.head.append(el("style", { id: "pflora-css", textContent: CSS }));
 }
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
-const text = (value) => value == null || value === "" ? "" : String(value);
 const numeric = (value, fallback) => value == null || value === "" || !Number.isFinite(Number(value)) ? fallback : Number(value);
 
 const STRENGTH = [-10, 10];
@@ -198,91 +211,139 @@ function upstreamFamily(node) {
   return null;
 }
 
-let managerReady = false;
-let managerItems = null;
 let activePicker = null;
 let activeInfo = null;
-
-api.fetchApi("/api/lm/loras/folders").then((response) => {
-  if (!response.ok) return;
-  managerReady = true;
-  app.graph?._nodes?.forEach((entry) => entry.promptforgeV2Refresh?.());
-}).catch(() => {});
-
-const stem = (path) => path.replace(/\\/g, "/").replace(/\.[^./]+$/, "").toLowerCase();
-
-async function managerEntry(name) {
-  if (!managerReady) return null;
-  if (!managerItems) {
-    const map = new Map();
-    for (let page = 1; page <= 20; page += 1) {
-      const response = await api.fetchApi(`/api/lm/loras/list?page=${page}&page_size=100`);
-      if (!response.ok) break;
-      const data = await response.json();
-      for (const item of data.items || []) if (item.file_path) map.set(stem(item.file_path), item);
-      if (!data.total_pages || page >= data.total_pages) break;
-    }
-    managerItems = map;
-  }
-  const key = stem(name);
-  for (const [path, item] of managerItems) if (path.endsWith(key)) return item;
-  return null;
-}
 
 function closePicker() { activePicker?.remove(); activePicker = null; }
 function closeInfo() { activeInfo?.remove(); activeInfo = null; }
 
 /* ---------------------------------------------------------------- info window */
 
-function infoRow(list, label, value) {
-  if (value == null || value === "" || (Array.isArray(value) && !value.length)) return;
-  list.append(el("dt", { textContent: label }));
-  const cell = el("dd");
-  cell.append(...(Array.isArray(value) ? value : [text(value)]));
-  list.append(cell);
+function section(title, ...content) {
+  const box = el("div", { className: "pflora-section" });
+  box.append(el("h4", { textContent: title }), ...content);
+  return box;
 }
 
-function chipRow(list, label, words, hint) {
-  if (!words?.length) return;
-  const box = el("div", {}, {});
-  box.className = "pflora-words";
-  const picked = [];
+const textBlock = (value) => el("div", { className: "pflora-text", textContent: value });
+
+async function copy(value, control) {
+  const label = control.textContent;
+  await navigator.clipboard.writeText(value);
+  control.textContent = "Copied";
+  setTimeout(() => { control.textContent = label; }, 1200);
+}
+
+function addToPrompt(target, words) {
+  const prompt = widget(target, "text");
+  const before = String(prompt.value || "").replace(/[\s,]+$/, "");
+  target.graph?.beforeChange();
+  try { prompt.value = before ? `${before}, ${words}` : words; }
+  finally { target.graph?.afterChange(); }
+  prompt.callback?.(prompt.value);
+  target.promptforgeV2Prompt();
+  target.setDirtyCanvas?.(true, true);
+}
+
+// chips pick single words; with none picked the buttons take them all
+function wordSection(node, title, words) {
+  const chips = el("div", { className: "pflora-words" });
   for (const word of words) {
-    const chip = el("span", { textContent: word, title: hint || "Click to collect" }, {});
-    chip.className = "pflora-word";
-    chip.addEventListener("click", () => {
-      const at = picked.indexOf(word);
-      if (at < 0) picked.push(word); else picked.splice(at, 1);
-      chip.style.background = at < 0 ? "#2f5d80" : "";
-    });
-    box.append(chip);
+    const chip = el("button", { type: "button", className: "pflora-word", textContent: word, title: "Click to pick" });
+    chip.setAttribute("aria-pressed", "false");
+    chip.addEventListener("click", () => chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true")));
+    chips.append(chip);
   }
-  const copy = el("a", { href: "#", textContent: "copy all" }, { marginLeft: "6px" });
-  copy.addEventListener("click", async (event) => {
-    event.preventDefault();
-    await navigator.clipboard.writeText(words.join(", "));
-    copy.textContent = "copied";
-  });
-  infoRow(list, label, [box, copy]);
+  const chosen = () => {
+    const picked = [...chips.querySelectorAll('[aria-pressed="true"]')].map((chip) => chip.textContent);
+    return (picked.length ? picked : words).join(", ");
+  };
+  const target = node.graph?._nodes?.find((entry) => entry.promptforgeV2Prompt);
+  const copyButton = button("Copy", () => copy(chosen(), copyButton), "Copy the picked words, or all of them");
+  const insert = button("Add to prompt", () => {
+    addToPrompt(target, chosen());
+    insert.textContent = "Added";
+    setTimeout(() => { insert.textContent = "Add to prompt"; }, 1200);
+  }, target ? `Append the picked words, or all of them, to ${target.title}` : "This workflow has no PromptForge prompt node");
+  insert.disabled = !target;
+  const bar = el("div", { className: "pflora-bar" });
+  bar.append(copyButton, insert);
+  return section(title, chips, bar);
 }
 
-function openInfo(name, entry) {
+// LoRA Manager stores its usage tips as a JSON object in a string
+function recommended(tips) {
+  if (!tips || tips === "{}") return [];
+  let values;
+  try { values = typeof tips === "string" ? JSON.parse(tips) : tips; }
+  catch { return [tips]; }
+  const labels = { strength: "Strength", strength_min: "Min strength", strength_max: "Max strength", strength_range: "Strength range", clip_strength: "CLIP strength", clip_skip: "CLIP skip" };
+  return Object.entries(values).map(([key, value]) => `${labels[key] || key}: ${value}`);
+}
+
+function infoContent(node, name, entry, info) {
+  const side = el("div", { className: "pflora-side" });
+  const main = el("div", { className: "pflora-main" });
+
+  if (info.preview) {
+    const src = api.apiURL(`/promptforge/lora_preview?name=${encodeURIComponent(name)}`);
+    side.append(info.preview === "video"
+      ? el("video", { className: "pflora-preview", src, autoplay: true, loop: true, muted: true, controls: true })
+      : el("img", { className: "pflora-preview", src, alt: "Preview" }));
+  } else side.append(el("div", { className: "pflora-noshot", textContent: "No preview file" }));
+
+  const facts = el("dl", { className: "pflora-facts" });
+  const fact = (label, value) => {
+    if (!value) return;
+    const cell = el("dd");
+    cell.append(value);
+    facts.append(el("dt", { textContent: label }), cell);
+  };
+  const slash = name.lastIndexOf("/");
+  fact("File", name.slice(slash + 1));
+  fact("Folder", slash < 0 ? "(root)" : name.slice(0, slash));
+  fact("Size", info.size && `${(info.size / 1024 ** 2).toFixed(0)} MB`);
+  for (const [label, value] of info.training || []) fact(label, value);
+  if (info.sha256) {
+    const hash = el("span", { className: "pflora-hash", textContent: `${info.sha256.slice(0, 12)}…`, title: "Copy the full sha256" });
+    hash.addEventListener("click", () => copy(info.sha256, hash));
+    fact("sha256", hash);
+  }
+  side.append(facts);
+
+  if (!info.sha256 && !info.url) main.append(el("div", { className: "pflora-hint", textContent: "No metadata file beside this LoRA: only what the file says about itself is shown." }));
+  if (info.words?.length) main.append(wordSection(node, "Trigger words", info.words));
+  const tips = recommended(info.tips);
+  if (tips.length) main.append(section("Recommended settings", textBlock(tips.join("\n"))));
+  if (info.notes) main.append(section("Notes", textBlock(info.notes)));
+  if (info.description) main.append(section("Description", textBlock(info.description)));
+  if (info.version_notes && info.version_notes !== info.description) main.append(section("Version notes", textBlock(info.version_notes)));
+  if (info.tags?.length) {
+    const tags = el("div", { className: "pflora-words" });
+    tags.append(...info.tags.map((tag) => el("span", { className: "pflora-word", textContent: tag })));
+    main.append(section("Tags", tags));
+  }
+  if (info.training_tags?.length) main.append(wordSection(node, "Common training tags", info.training_tags));
+  if (!main.children.length) main.append(el("div", { className: "pflora-hint", textContent: "No description, trigger words or tags stored for this file." }));
+  return [side, main];
+}
+
+async function openInfo(node, name, entry) {
   closeInfo();
   closePicker();
-  const backdrop = el("div", {}, {});
-  backdrop.className = "pflora-overlay";
-  const card = el("div", {}, {});
-  card.className = "pflora-info";
-  const head = el("div", {}, {});
-  head.className = "pflora-info-head";
-  const title = el("div", { textContent: name }, {});
-  title.className = "pflora-info-title";
-  head.append(title, button("Close", () => closeInfo()));
-  const tabs = el("div", {}, {});
-  tabs.className = "pflora-tabs";
-  const body = el("div", {}, {});
-  body.className = "pflora-info-body";
-  card.append(head, tabs, body);
+  const backdrop = el("div", { className: "pflora-overlay" });
+  const card = el("div", { className: "pflora-info", role: "dialog", ariaLabel: "LoRA information" });
+  const head = el("div", { className: "pflora-info-head" });
+  const heading = el("div", { className: "pflora-info-heading" });
+  const title = el("div", { className: "pflora-info-title", textContent: name });
+  const badges = el("div", { className: "pflora-badges" });
+  heading.append(title, badges);
+  const close = el("button", { type: "button", className: "pflora-close", textContent: "×", title: "Close (Esc)" });
+  close.addEventListener("click", closeInfo);
+  head.append(heading, close);
+  const body = el("div", { className: "pflora-info-body" });
+  body.append(el("div", { className: "pflora-hint", textContent: "Loading…" }));
+  card.append(head, body);
   backdrop.append(card);
   document.body.append(backdrop);
   activeInfo = backdrop;
@@ -296,73 +357,24 @@ function openInfo(name, entry) {
   };
   document.addEventListener("keydown", escape, true);
 
-  const state = { item: undefined };
-  let token = 0;
-  const show = async (key, tab) => {
-    const mine = ++token;
-    for (const other of tabs.children) other.classList.toggle("pflora-active", other === tab);
-    body.replaceChildren(el("div", { textContent: "Loading…" }, { opacity: ".7" }));
-    if (state.item === undefined) {
-      try { state.item = await managerEntry(name); }
-      catch { state.item = null; }
-    }
-    if (mine !== token) return;
-    const item = state.item;
-    body.replaceChildren();
-    if (key === "notes") {
-      const notes = el("div", { textContent: item?.notes || "No notes for this file." });
-      notes.className = "pflora-notes";
-      body.append(notes);
-      return;
-    }
-    if (!item) {
-      body.append(el("div", { textContent: "The LoRA Manager library has no record for this file yet." }, { opacity: ".7" }));
-    }
-    const list = el("dl");
-    if (key === "details") {
-      if (item?.preview_url) {
-        const cell = el("dd", {}, { gridColumn: "1 / -1" });
-        cell.append(el("img", { src: new URL(item.preview_url, document.baseURI).href, loading: "lazy", alt: name }));
-        list.append(el("dt"), cell);
-      }
-      infoRow(list, "File", name);
-      if (entry?.words?.length) infoRow(list, "Trigger", entry.words.join(", "));
-      if (entry?.size) infoRow(list, "Size", `${(entry.size / 1024 ** 2).toFixed(0)} MB`);
-      if (item) {
-        infoRow(list, "Folder", item.folder || "(root)");
-        infoRow(list, "Base model", item.base_model);
-        if (item.file_size) infoRow(list, "File size", `${(item.file_size / 1024 ** 2).toFixed(0)} MB`);
-        infoRow(list, "Hash (sha256)", item.sha256);
-        const link = item.civitai?.id
-          ? `https://civitai.com/models/${item.civitai.modelId}?modelVersionId=${item.civitai.id}`
-          : item.source_url;
-        if (link) {
-          const anchor = el("a", { href: link, target: "_blank", rel: "noopener", textContent: "Open on Civitai" });
-          infoRow(list, "Source", [anchor]);
-        }
-      }
-      if (!list.children.length) list.append(el("dt"), el("dd", { textContent: "No stored details." }));
-    } else {
-      if (item?.civitai?.name) infoRow(list, "Version", item.civitai.name);
-      if (item) {
-        chipRow(list, "Tags", item.tags, "A tag stored by LoRA Manager");
-        chipRow(list, "Trained words", item.civitai?.trainedWords, "Click to collect words for copying");
-        chipRow(list, "Auto tags", item.auto_tags, "Tags found in the file itself");
-        const tips = item.usage_tips && item.usage_tips !== "{}" ? item.usage_tips : "";
-        if (tips) infoRow(list, "Usage tips", tips);
-      }
-      if (!list.children.length) list.append(el("dt"), el("dd", { textContent: "No stored metadata." }));
-    }
-    body.append(list);
-  };
-
-  for (const [key, label] of [["details", "Details"], ["metadata", "Metadata"], ["notes", "Notes"]]) {
-    const tab = el("button", { type: "button", textContent: label }, {});
-    tab.className = "pflora-tab";
-    tab.addEventListener("click", () => show(key, tab));
-    tabs.append(tab);
-    if (key === "details") show(key, tab);
+  let info;
+  try {
+    const response = await api.fetchApi(`/promptforge/lora_info?name=${encodeURIComponent(name)}`);
+    if (!response.ok) throw new Error(response.status === 404 ? "This file is not in the loras folders." : `LoRA information unavailable (${response.status})`);
+    info = await response.json();
+  } catch (error) {
+    body.replaceChildren(el("div", { className: "pflora-hint", textContent: error.message }));
+    return;
   }
+  title.textContent = info.title;
+  const base = info.base_model || FAMILIES[entry?.family] || entry?.family;
+  for (const [value, kind] of [[base, " pflora-badge-base"], [info.type, ""], [info.version, ""], [info.creator && `by ${info.creator}`, ""]]) {
+    if (value) badges.append(el("span", { className: `pflora-badge${kind}`, textContent: value }));
+  }
+  for (const [href, label] of [[info.url, "Open on Civitai ↗"], [info.source_url, "Source page ↗"]]) {
+    if (href) head.insertBefore(el("a", { className: "pflora-link", href, target: "_blank", rel: "noopener", textContent: label }), close);
+  }
+  body.replaceChildren(...infoContent(node, name, entry, info));
 }
 
 /* -------------------------------------------------------------- picker popup */
@@ -730,13 +742,10 @@ function buildUI(node) {
     const rank = numberInput(item.rank || "", (value) => edit(node, (items) => { items[index].rank = Math.max(0, Math.round(value ?? 0)); }), "rank", [0, 512]);
     rank.title = "Cut every layer of this LoRA to this many strongest directions. Empty or 0 keeps the LoRA's own rank.";
     line.append(layers, rank);
-    if (managerReady) {
-      const info = el("button", { type: "button", textContent: "i", title: "LoRA information" }, {});
-      info.className = "pflora-info-btn";
-      const entry = entries.find((candidate) => candidate.name === item.name);
-      info.addEventListener("click", () => openInfo(item.name, entry));
-      line.append(info);
-    }
+    const info = el("button", { type: "button", textContent: "i", title: "LoRA information" }, {});
+    info.className = "pflora-info-btn";
+    info.addEventListener("click", () => openInfo(node, item.name, entries.find((candidate) => candidate.name === item.name)));
+    line.append(info);
     const remove = el("button", { type: "button", textContent: "×", title: "Remove from the stack" }, {});
     remove.className = "pflora-remove";
     remove.addEventListener("click", () => edit(node, (items) => { items.splice(index, 1); }));
