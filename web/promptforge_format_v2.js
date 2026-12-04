@@ -79,7 +79,8 @@ const RECIPES = {
 };
 const sampled = (second) => ({ steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple", denoise: 1, second_stage: second > 0,
   ...(second && { refine_steps: 3, refine_denoise: 0.5, refine_sampler: "same as first pass", refine_scheduler: "same as first pass", refine_cfg: 0 }) });
-const enlarged = (first, second) => ({ method: "auto", mode: "percent simplified", percent: 100 * second / first });
+// one pass leaves Latent Upscale at 100: a two pass recipe's factor left there reads as enlarging the big first pass
+const enlarged = (first, second) => ({ method: "auto", mode: "percent simplified", percent: second ? 100 * second / first : 100 });
 const passes = (first, second, scale) => second ? `2 passes: ${first} MP, then ${second} MP`
   : `1 pass: ${first} MP${scale < 1 ? `, saved at ${first * scale * scale} MP` : ""}`;
 const SAMPLING = "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS";
@@ -400,7 +401,7 @@ function formatUI(node) {
     // aspect "custom" would keep width and height in place of the recipe's area
     assign(node, { sizing: "megapixels", ...(value(node, "aspect") === "custom" && { aspect: "1:1" }), megapixels: first });
     assign(downstream(node, SAMPLING), sampled(second));
-    if (second) assign(downstream(node, LATENT_UPSCALE), enlarged(first, second));
+    assign(downstream(node, LATENT_UPSCALE), enlarged(first, second));
     assign(downstream(node, DECODE), { output_scale: scale });
     refresh();
   });
