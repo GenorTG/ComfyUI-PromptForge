@@ -62,31 +62,33 @@ const GENERIC = table([
   ["generic portrait large 864x1536", 864, 1536, "16:9", "portrait"],
 ]);
 
-// whole generation recipes, set across the connected nodes: name, first pass MP, second pass MP (0 renders once), decode scale, note.
-// MiniMax H3 Image is soft in fine detail when rendered small; its checkpoint has six fixed sigma steps.
+// whole generation recipes, set across the connected nodes: name, first pass MP, second pass MP (0 renders once), resize after decode, note.
+const onePass = (size, note) => [`One pass ${size} MP`, size, 0, 1, note];
+const twoPass = (first, second, note) => [`Two pass ${first} \u2192 ${second} MP`, first, second, 1, note];
+// Krea 2, Anima and MOSS draw around 1 MP; their second stage was measured at twice the area
+const SMALL = [onePass(1), onePass(1.5), twoPass(1, 2), twoPass(1.5, 3)];
 const RECIPES = {
+  krea2: SMALL,
+  anima: SMALL,
+  moss_image: SMALL,
+  // MiniMax H3 Image is soft in fine detail when rendered small
   minimax_image: [
-    ["Fast 4 MP", 4, 0, 1, "quickest; small background detail smears"],
-    ["Single 8 MP", 8, 0, 1],
-    ["Direct 16 MP", 16, 0, 1, "crispest at 100%"],
-    ["Direct 20 MP", 20, 0, 1],
-    ["Two stage 4\u219216", 4, 16, 1, "slightly soft at 100%"],
-    ["Two stage 8\u219216", 8, 16, 1],
-    ["Two stage 8\u219220", 8, 20, 1],
-    ["Two stage 10\u219220", 10, 20, 1],
-    ["Two stage 16\u21924", 16, 4, 1, "latent shrunk, then refined"],
-    ["Sharp 16\u21924", 16, 0, 0.5, "no second sampler: the finished picture is shrunk"],
+    onePass(4, "quickest; small background detail smears"), onePass(8), onePass(16, "crispest at 100%"), onePass(20),
+    twoPass(4, 16, "slightly soft at 100%"), twoPass(8, 16), twoPass(8, 20), twoPass(10, 20), twoPass(16, 4, "latent shrunk, then refined"),
+    ["One pass 16 MP, resized to 4 MP", 16, 0, 0.5, "the decoded picture is shrunk; the cleanest small detail"],
   ],
 };
-const sampled = (second) => ({ steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple", denoise: 1, second_stage: second > 0,
-  ...(second && { refine_steps: 3, refine_denoise: 0.5, refine_sampler: "same as first pass", refine_scheduler: "same as first pass", refine_cfg: 0 }) });
-// one pass leaves Latent Upscale at 100: a two pass recipe's factor left there reads as enlarging the big first pass
-const enlarged = (first, second) => ({ method: "auto", mode: "percent simplified", percent: second ? 100 * second / first : 100 });
-const passes = (first, second, scale) => second ? `2 passes: ${first} MP, then ${second} MP`
-  : `1 pass: ${first} MP${scale < 1 ? `, saved at ${first * scale * scale} MP` : ""}`;
+// the MiniMax H3 Image checkpoint has six fixed sigma steps, so its recipes set the sampler too; other models keep their profile's
+const sampled = (family, second) => ({ second_stage: second > 0, ...(family === "minimax_image" && {
+  steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple", denoise: 1,
+  ...(second && { refine_steps: 3, refine_denoise: 0.5, refine_sampler: "same as first pass", refine_scheduler: "same as first pass", refine_cfg: 0 }) }) });
+const enlarged = (first, second) => ({ method: "auto", mode: "percent simplified", percent: 100 * second / first });
+const passes = (second, scale, first) => (second ? "second stage on" : "second stage off: Latent Upscale and Refine do not run")
+  + (scale < 1 ? ` \u00b7 resized after decode to ${first * scale * scale} MP` : "");
 const SAMPLING = "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS";
 const LATENT_UPSCALE = "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE";
 const DECODE = "PROMPTFORGE_V2_IMAGE_DECODE";
+const REFINE = "PROMPTFORGE_V2_IMAGE_REFINE";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const typeOf = (node) => node.comfyClass || node.type;
@@ -168,6 +170,33 @@ function downstream(start, type) {
     }
   }
   return null;
+}
+
+// A second stage switched off is bypassed, so the graph shows that its nodes do not run. Only nodes bypassed here come back on.
+function showSecondStage(graph) {
+  for (const sampling of graph?._nodes?.filter((node) => typeOf(node) === SAMPLING) || []) {
+    const on = linked(sampling, ["second_stage"]) || Boolean(value(sampling, "second_stage"));
+    const queue = [sampling], seen = new Set();
+    while (queue.length) {
+      for (const output of queue.shift().outputs || []) for (const id of output.links || []) {
+        const link = graph.links instanceof Map ? graph.links.get(id) : graph.links?.[id];
+        const next = link && graph.getNodeById(link.target_id);
+        if (!next || seen.has(next.id)) continue;
+        seen.add(next.id);
+        queue.push(next);
+        if (typeOf(next) !== LATENT_UPSCALE && typeOf(next) !== REFINE) continue;
+        next.properties ||= {};
+        if (!on && next.mode === 0) {
+          next.mode = 4;
+          next.properties.promptforge_stage_off = true;
+        } else if (on && next.properties.promptforge_stage_off) {
+          if (next.mode === 4) next.mode = 0;
+          delete next.properties.promptforge_stage_off;
+        }
+      }
+    }
+  }
+  graph?.setDirtyCanvas?.(true, true);
 }
 
 // what a randomize choice leaves open; closest to input sets the orientation itself
@@ -395,14 +424,14 @@ function formatUI(node) {
     if (mode() !== "megapixels") return "";
     const sampling = downstream(node, SAMPLING), upscale = downstream(node, LATENT_UPSCALE), decode = downstream(node, DECODE);
     return RECIPES[family()]?.find(([, first, second, scale]) => Number(value(node, "megapixels")) === first
-      && holds(sampling, sampled(second)) && (!second || holds(upscale, enlarged(first, second)))
+      && holds(sampling, sampled(family(), second)) && (!second || holds(upscale, enlarged(first, second)))
       && (!decode || Number(value(decode, "output_scale") ?? 1) === scale))?.[0] || "";
   };
   const applyRecipe = ([, first, second, scale]) => change(node, () => {
     // aspect "custom" would keep width and height in place of the recipe's area
     assign(node, { sizing: "megapixels", ...(value(node, "aspect") === "custom" && { aspect: "1:1" }), megapixels: first });
-    assign(downstream(node, SAMPLING), sampled(second));
-    assign(downstream(node, LATENT_UPSCALE), enlarged(first, second));
+    assign(downstream(node, SAMPLING), sampled(family(), second));
+    if (second) assign(downstream(node, LATENT_UPSCALE), enlarged(first, second));
     assign(downstream(node, DECODE), { output_scale: scale });
     refresh();
   });
@@ -438,7 +467,7 @@ function formatUI(node) {
       lit = "";
       const recipes = (RECIPES[current] || []).map((recipe) => {
         const [name, first, second, scale, note] = recipe;
-        return choice(name, name, [passes(first, second, scale), note].filter(Boolean).join(" \u00b7 "), () => applyRecipe(recipe));
+        return choice(name, name, [passes(second, scale, first), note].filter(Boolean).join(" \u00b7 "), () => applyRecipe(recipe));
       });
       const named = Object.entries(generic ? GENERIC : PRESETS).filter(([name]) => generic || name.startsWith(FAMILY_PREFIX[current]))
         .map(([name, { width, height, aspect, orientation, megapixels }]) => choice(name, `${width}\u00d7${height}`,
@@ -529,6 +558,33 @@ function formatUI(node) {
   bindFamily();
   return () => { bindFamily(); refresh(); };
 }
+
+app.registerExtension({
+  name: "PromptForge.V2SecondStage",
+  afterConfigureGraph() { showSecondStage(app.graph); },
+  beforeRegisterNodeDef(nodeType, nodeData) {
+    if (![SAMPLING, LATENT_UPSCALE, REFINE].includes(nodeData.name)) return;
+    const connections = nodeType.prototype.onConnectionsChange;
+    nodeType.prototype.onConnectionsChange = function () {
+      const result = connections?.apply(this, arguments);
+      requestAnimationFrame(() => showSecondStage(this.graph));
+      return result;
+    };
+    if (nodeData.name !== SAMPLING) return;
+    const created = nodeType.prototype.onNodeCreated;
+    nodeType.prototype.onNodeCreated = function () {
+      const result = created?.apply(this, arguments);
+      const target = widget(this, "second_stage");
+      const callback = target?.callback;
+      if (target) target.callback = (...args) => {
+        const switched = callback?.apply(target, args);
+        showSecondStage(this.graph);
+        return switched;
+      };
+      return result;
+    };
+  },
+});
 
 app.registerExtension({
   name: "PromptForge.V2Format",

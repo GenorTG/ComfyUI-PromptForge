@@ -80,6 +80,7 @@ Choosing a model on **Model** fills these in.
 | Checkpoint | Steps / CFG | Sampler | Refine |
 |---|---|---|---|
 | Jib Mix Moss V3 B | 25 / 3 | er_sde, simple | 10 at 0.50 |
+| Dirty MossV2 | 25 / 2.5 | er_sde, simple | 10 at 0.50 |
 
 MOSS's upscaler is smooth, so its refine needs the higher denoise.
 
@@ -94,21 +95,21 @@ MOSS's upscaler is smooth, so its refine needs the higher denoise.
 
 | Recipe | Result |
 |---|---|
-| Fast 4 MP | quickest; small background detail smears |
-| Two stage 4→16 | keeps the composition, smooth, slightly soft at 100% |
-| Direct 16 MP | crispest at 100% |
-| Single 8 MP, Direct 20 MP | one pass at that size |
-| Two stage 8→16, 8→20, 10→20 | two passes; the first size sets the composition |
-| Two stage 16→4 | 16 MP first pass, latent shrunk, refined at 4 MP |
-| Sharp 16→4 | one pass, the finished picture shrunk to 4 MP |
+| One pass 4 MP | quickest; small background detail smears |
+| One pass 8 MP, 20 MP | one pass at that size |
+| One pass 16 MP | crispest at 100% |
+| Two pass 4 → 16 MP | keeps the composition, smooth, slightly soft at 100% |
+| Two pass 8 → 16, 8 → 20, 10 → 20 MP | the first size sets the composition |
+| Two pass 16 → 4 MP | 16 MP first pass, latent shrunk, refined at 4 MP |
+| One pass 16 MP, resized to 4 MP | the decoded picture is shrunk to 4 MP |
 
 On an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.
 
 === image_common
 ## Everyday controls
 - **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.
-- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. **Compare** shows before and after.
-- **Decode**: `output_scale` below 1 shrinks the finished picture.
+- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.
+- **Decode**: `resize after decode` below 1 shrinks the finished picture.
 
 === h3_t2v
 # MiniMax H3: text to video
@@ -142,14 +143,28 @@ Load the **Source Video** and describe what happens after it. **Join** puts the 
 - Leave **Continuity** `anchor_color` off when the light or place changes on purpose.
 
 === h3_director
-# MiniMax H3: long videos on the Director
-1. Pick the mode at the top: `t2v` text only, `ref2v` from references, `i2v` / `fl2v` / `l2v` from the pictures on the board (first, then last), `continue` after a video.
-2. **References** (`ref2v`, `continue`): add pictures, videos and voices, name them, and use those names in the text. A scene picture competes with the people for the position; describing the place in words is safer.
-3. **Story** holds what stays true. **Parts** has one card per part: length, seed and what happens. A part carries on from the one before as one shot; tick `new scene` on its card to cut to somewhere else.
-4. Give it a run name (**New run name**) and finished parts are kept; changing a part renders it and the ones after it again.
-5. Tick `ask me after each part` to approve or retake each one.
+# MiniMax H3: the Director
+## One prompt (the default)
+1. Write the **whole video** in the box: everything that happens, in order, with who, where, what is said and heard.
+2. Set **Video length** and **Clip length**. The number of clips follows.
+3. **Generate video**. The writer splits your prompt into clips and shows you **the plan**: edit it, accept it, or have it split again.
+4. Before each clip renders you see **its prompt**: generate it, have it written again (say what should differ), or stop.
+5. After it renders you **judge the clip**: approve, try another seed, change the prompt, or stop. The clips are then joined into one video.
 
-Size, sampling, second pass, how parts join, writer and speed are in the folding sections on the right. Parts join with a straight cut at the end of the replayed second. The long video template has `anchor color` on against colour drift; switch it off when the light changes on purpose within a scene.
+Untick what you do not want to be asked. **Plan again** splits the prompt anew. Finished clips are kept under the run name.
+The plan fills the shared story, sound, music and empty reference descriptions. **Not right? Say why** in any popup and the writer tries again with your words.
+
+## Settings
+- Size, sampling, second pass, performance and speed up are set on the nodes before the Director. Without such a node the Director's **Settings** tab holds them.
+- **Joining clips**: replayed frames (H3 takes 5, 22, 39 … 124) carry the motion over. **Also remember** hands the next clip still frames of the one before as extra references, which keeps a place after a close-up; it needs references.
+- **Prompt writer**: pick a writer preset or a model there.
+
+## References and pinned media
+- **Assets** (left): add pictures, videos and voices, name and describe them, and use those names in your prompt. The upper list holds **references** for the whole video (this needs the reference model on **Model**).
+- Drag an asset or a file onto **Pictures**, **Video** or **Audio** to pin it to a moment.
+
+## By hand
+**By hand** (top left) gives the timeline to you: write each block yourself, drag its right edge for length, **S** splits at the playhead, **Cut to a new scene** changes place. **Full screen** is top right.
 
 === director_common
 ## Writer, prompts and LoRAs

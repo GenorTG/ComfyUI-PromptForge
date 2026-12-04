@@ -65,12 +65,12 @@
       "seed": 0,
       "parts_json": "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
       "story": "",
-      "settings": "{\"references\": {\"mode\": \"t2v\"}, \"format\": {\"width\": 960, \"height\": 544, \"seconds\": 5.0, \"aspect\": \"16:9\", \"megapixels\": 0.5}, \"upscale\": {\"enabled\": true, \"mode\": \"percent simplified\", \"percent\": 200.0, \"megapixels\": 1.0}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}, \"performance\": {\"ffn_chunks\": 2}, \"speedup\": {\"sol_attention\": true}}",
+      "settings": "{\"references\": {\"mode\": \"t2v\"}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}}",
       "notes": "{}",
       "items": "[]",
       "sam3_checkpoint": "auto",
       "pipe": [
-        "3",
+        "16",
         0
       ]
     },
@@ -194,6 +194,107 @@
     },
     "_meta": {
       "title": "Run Inspect"
+    }
+  },
+  "12": {
+    "class_type": "PROMPTFORGE_V2_H3_FORMAT",
+    "inputs": {
+      "width": 960,
+      "height": 544,
+      "seconds": 5.0,
+      "aspect": "16:9",
+      "megapixels": 0.5,
+      "orientation": "landscape",
+      "seed": 0,
+      "divisible_by": "32",
+      "pipe": [
+        "3",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Video size"
+    }
+  },
+  "13": {
+    "class_type": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
+    "inputs": {
+      "seed": 0,
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "shift_video": 0.0,
+      "shift_audio": 0.0,
+      "refine_steps": 3,
+      "refine_cfg": 1.0,
+      "refine_sampler": "er_sde",
+      "refine_scheduler": "linear from start",
+      "start_sigma": 0.9035,
+      "pipe": [
+        "12",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Sampling"
+    }
+  },
+  "14": {
+    "class_type": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS",
+    "inputs": {
+      "upscale_model": "minimax_h3_latent_upscaler_3d_conv_v1_fp32.pth",
+      "enabled": true,
+      "mode": "percent simplified",
+      "percent": 200.0,
+      "megapixels": 1.0,
+      "pipe": [
+        "13",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Second pass"
+    }
+  },
+  "15": {
+    "class_type": "PROMPTFORGE_V2_PERFORMANCE",
+    "inputs": {
+      "attention": "as loaded",
+      "ffn_chunks": 2,
+      "sparse_attention": false,
+      "keep_percent": 10.0,
+      "use_slg": false,
+      "slg_layers": "22",
+      "slg_start": 0.0,
+      "slg_end": 0.5,
+      "pipe": [
+        "14",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Performance"
+    }
+  },
+  "16": {
+    "class_type": "PROMPTFORGE_V2_H3_SPEEDUP",
+    "inputs": {
+      "sol_attention": true,
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "attention_backend": "as loaded",
+      "keep_models_for_first_pass": false,
+      "log_to_console": true,
+      "pipe": [
+        "15",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Speed up"
     }
   }
 }

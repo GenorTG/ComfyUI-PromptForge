@@ -231,5 +231,32 @@
    "refine_denoise": 0.5
   },
   "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
+ },
+ "snofs krea v1 6 turbo": {
+  "label": "SNOFS Krea 2 Turbo v1.6",
+  "source": "maker's model page: CFG 1, 8 steps, euler + simple",
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "assumed from the other Krea 2 Turbo checkpoints: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+ },
+ "krea2 photographic turbo scaled": {
+  "label": "Krea 2 Realism Fusion (photographic turbo)",
+  "source": "a Krea 2 Turbo merge whose page gives no numbers, so Turbo settings",
+  "assumed": true,
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "assumed from the other Krea 2 Turbo checkpoints: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
  }
 }

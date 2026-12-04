@@ -18,16 +18,16 @@ function button(label, title, action, style = BUTTON) {
   result.addEventListener("click", action);
   return result;
 }
-const newSeed = () => String(Math.floor(Math.random() * 2 ** 48));
+export const newSeed = () => String(Math.floor(Math.random() * 2 ** 48));
 
 // seeds are kept as text: a 64-bit seed does not survive a browser number
-function readParts(text) {
+export function readParts(text) {
   const parts = JSON.parse(text.replace(/("seed"\s*:\s*)(\d+)/g, '$1"$2"'));
   if (!Array.isArray(parts) || parts.some((part) => !part || typeof part !== "object" || Array.isArray(part))) throw new Error("not a list of parts");
   return parts;
 }
 
-export function partCards(node, inherit = "as the Prompt node", empty = "What happens in this part. Empty uses the Prompt node's text.") {
+function partCards(node) {
   const store = widget(node, "parts_json");
   const story = widget(node, "story");
   if (story?.element) story.element.placeholder = "Story: what holds for every part (who is who, the look, the place)";
@@ -64,7 +64,7 @@ export function partCards(node, inherit = "as the Prompt node", empty = "What ha
     const seconds = element("input", FIELD + ";width:58px", { type: "number", min: 0.5, step: 0.5, value: part.seconds ?? "", placeholder: "5", title: "How long this part is" });
     seconds.addEventListener("input", () => { if (seconds.value === "") delete part.seconds; else part.seconds = Number(seconds.value); save(); count(); });
     const source = element("select", FIELD, { title: "Raw: your text is the prompt. Idea or action: the Writer Model writes it." });
-    for (const [value, label] of [["", inherit], ["raw", "raw text"], ["idea", "idea (writer)"], ["action", "action (writer)"]]) source.append(new Option(label, value));
+    for (const [value, label] of [["", "as the Prompt node"], ["raw", "raw text"], ["idea", "idea (writer)"], ["action", "action (writer)"]]) source.append(new Option(label, value));
     source.value = part.source || "";
     source.addEventListener("change", () => { if (source.value) part.source = source.value; else delete part.source; save(); });
     const seed = element("input", FIELD + ";width:118px", { value: part.seed ?? "", placeholder: "seed: automatic", title: "Empty: from Sampling Settings. A number fixes this part's seed." });
@@ -93,7 +93,7 @@ export function partCards(node, inherit = "as the Prompt node", empty = "What ha
       button("New take", "Give this part a new seed. With a run_name, this part and the ones continuing from it render again.", () => edit(() => { part.seed = newSeed(); })),
       order);
     const text = element("textarea", FIELD + ";width:100%;height:72px;resize:vertical;padding:5px", { value: part.text || "",
-      placeholder: empty });
+      placeholder: "What happens in this part. Empty uses the Prompt node's text." });
     text.addEventListener("input", () => { part.text = text.value; save(); });
     box.append(top, text);
     return box;
@@ -149,43 +149,135 @@ function chime() {
   } catch { /* a browser that blocks sound still shows the panel */ }
 }
 
-function showReview(detail) {
+function popup(detail, width, place) {
   closeReview();
-  panel = element("div", "position:fixed;right:16px;bottom:16px;width:min(660px,94vw);max-height:94vh;overflow:auto;z-index:10010;display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box;background:var(--comfy-menu-bg,#222);color:var(--input-text,#ddd);border:2px solid #4a90e2;border-radius:8px;box-shadow:0 6px 24px #000a;font:13px sans-serif");
+  panel = element("div", `position:fixed;${place};width:min(${width}px,94vw);max-height:94vh;overflow:auto;z-index:10010;display:flex;flex-direction:column;gap:8px;padding:14px;box-sizing:border-box;background:var(--comfy-menu-bg,#222);background-color:#1b2026;color:var(--input-text,#ddd);border:2px solid #4a90e2;border-radius:8px;box-shadow:0 6px 40px #000c;font:13px sans-serif`);
   panel.addEventListener("pointerdown", (event) => event.stopPropagation());
   panel.addEventListener("keydown", (event) => event.stopPropagation());
   const own = panel;
-  const status = element("div", "color:#e88", { textContent: detail.notice });
-  const video = element("video", "width:100%;max-height:44vh;background:#000;border-radius:6px", { controls: true, loop: true, autoplay: true,
-    src: api.apiURL(`/view?${new URLSearchParams({ filename: detail.video.filename, subfolder: detail.video.subfolder, type: detail.video.type })}`) });
-  const text = element("textarea", FIELD + ";width:100%;height:150px;min-height:70px;resize:vertical;padding:6px;flex:none", { value: detail.text });
-  const seed = element("input", FIELD + ";width:180px;padding:4px", { value: detail.seed });
-  seed.addEventListener("input", () => { seed.value = seed.value.replace(/\D/g, ""); });
+  const status = element("div", "color:#e88", { textContent: detail.notice || "" });
   const send = async (action, values = {}) => {
     const reply = await api.fetchApi("/promptforge/v2/review", { method: "POST",
       body: JSON.stringify({ node: detail.node, token: detail.token, action, ...values }) });
     if (!reply.ok) { status.textContent = "The run is no longer waiting for this review."; return; }
     if (panel === own) closeReview();
   };
+  document.body.append(panel);
+  return { status, send };
+}
+
+const ACCENT = BUTTON + ";background:#2a5d9a;color:#fff;padding:6px 14px";
+const row = (...items) => { const result = element("div", "display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex:none"); result.append(...items); return result; };
+const area = (value, height, placeholder = "") => element("textarea", FIELD + `;width:100%;height:${height}px;min-height:44px;resize:vertical;padding:6px;flex:none;line-height:1.45`, { value, placeholder });
+// what is usually wrong, worded so the writer is told how to put it right
+const FAULTS = [
+  ["Colours washed out", "the colours wash out: keep light, colour and contrast the same to the last frame, with no fade, glow or haze"],
+  ["Jumps at the start", "it jumps where it begins: open on exactly the view, positions and motion the clip before ended with"],
+  ["Wrong camera", "the camera is wrong: say its distance and angle at the start, how it moves, and where it stops"],
+  ["Action missing", "an asked action is missing: show every asked action step by step, in order"],
+  ["Person changed", "a person changed: repeat the same face, hair, body and clothes for each person"],
+  ["Place changed", "the place changed: keep the same objects in the same positions as before"],
+  ["Too little happens", "too little happens: describe more physical steps, reactions and details of movement"],
+  ["Too much happens", "too much is crammed in: keep fewer actions and give each the time it needs"],
+];
+// why a plan or prompt is wrong and how it should be, typed or picked, for the writer's next try
+function criticism(label, action) {
+  const text = element("textarea", FIELD + ";width:100%;height:52px;resize:vertical;padding:6px;flex:none", {
+    placeholder: "What is wrong, and how it should be instead. The writer sees the rejected text with your words." });
+  const chips = row(...FAULTS.map(([name, words]) => button(name, words, () => { text.value = text.value.trim() ? `${text.value.trim()}\n${words}` : words; })));
+  const box = element("div", "display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid #fff2;border-radius:6px;flex:none");
+  box.append(element("b", "", { textContent: "Not right? Say why, and have it written again" }), chips, text,
+    row(button(label, "The writer gets the rejected text and your words", () => action(text.value))));
+  return box;
+}
+
+// the whole video split into clips, before anything is rendered
+function showPlan(detail) {
+  const { status, send } = popup(detail, 960, "left:50%;top:50%;transform:translate(-50%,-50%)");
+  const list = element("div", "display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0;flex:1 1 auto;max-height:54vh;padding-right:4px");
+  const labelled = (label, value, height) => {
+    const input = area(value || "", height);
+    const holder = element("div", "display:flex;flex-direction:column;gap:2px;flex:none");
+    holder.append(element("span", "opacity:.8;font-size:12px", { textContent: label }), input);
+    list.append(holder);
+    return input;
+  };
+  const shared = {
+    about: labelled("What the video is about (the writer keeps this in mind)", detail.about, 50),
+    characters: labelled("Characters: added to every clip", detail.characters, 62),
+    place: labelled("Place: added to every clip", detail.place, 50),
+    look: labelled("Light and look: added to every clip", detail.look, 44),
+    soundscape: labelled("Background sound (fills your soundscape when that is empty)", detail.soundscape, 44),
+    music: labelled("Music (N/A for none)", detail.music, 44),
+  };
+  const references = Object.entries(detail.references || {}).map(([name, words]) => [name, labelled(`Reference "${name}" (fills its description when that is empty)`, words, 44)]);
+  let start = 0;
+  const clips = detail.parts.map((part, index) => {
+    const text = area(part.text, 120), sound = area(part.sound || "", 44, "sound");
+    const cut = element("input", "", { type: "checkbox", checked: Boolean(part.new_scene) });
+    const label = element("label", "display:flex;gap:4px;align-items:center;cursor:pointer;margin-left:auto");
+    label.append(cut, "cut to a new scene");
+    if (!index) label.style.display = "none";
+    const box = element("div", "display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid #fff2;border-radius:6px;flex:none");
+    box.append(row(element("b", "", { textContent: `Clip ${index + 1}` }), element("span", "opacity:.7", { textContent: `${start.toFixed(1)} s to ${(start + part.seconds).toFixed(1)} s` }), label), text, sound);
+    start += part.seconds;
+    list.append(box);
+    return () => {
+      const result = { ...part, text: text.value, sound: sound.value, new_scene: cut.checked };
+      if (!result.sound) delete result.sound;
+      if (!result.new_scene) delete result.new_scene;
+      return result;
+    };
+  });
+  const accepted = () => ({ ...Object.fromEntries(Object.entries(shared).map(([name, input]) => [name, input.value.trim()])),
+    references: Object.fromEntries(references.map(([name, input]) => [name, input.value.trim()])), parts: clips.map((read) => read()) });
+  panel.append(element("b", "font-size:15px", { textContent: `The plan: ${detail.parts.length} clips, ${start.toFixed(1)} s` }),
+    element("div", "opacity:.7", { textContent: "Nothing is rendered yet. Edit anything, then accept it." }), list,
+    criticism("Plan it again", (change) => send("rewrite", { change })),
+    row(button("Accept this plan", "Go on to the first clip", () => send("approve", { plan: accepted() }), ACCENT),
+      button("Cancel", "Stop without rendering", () => send("cancel"))), status);
+}
+
+// one clip's written prompt, before it renders
+function showPrompt(detail) {
+  const { status, send } = popup(detail, 820, "left:50%;top:50%;transform:translate(-50%,-50%)");
+  const text = area(detail.text, 280);
+  const answers = row(button("Generate this clip", "Render the prompt as it reads here", () => send("render", { text: text.value }), ACCENT),
+    button("Generate all without asking", "Render this and stop showing prompts", () => send("render_all", { text: text.value })),
+    button("Stop here", "Finish the video with the clips made so far. Queue again to go on.", () => send("stop")));
+  panel.append(element("b", "font-size:15px", { textContent: `Clip ${detail.index + 1} of ${detail.total}: about to generate` }),
+    element("div", "opacity:.8;white-space:pre-wrap;max-height:90px;overflow:auto;flex:none", { textContent: detail.beat }), text,
+    ...(detail.can_rewrite ? [criticism("Write it again", (change) => send("rewrite", { change }))] : []),
+    answers, status);
+}
+
+// a rendered clip
+function showTake(detail) {
+  const { status, send } = popup(detail, 660, "right:16px;bottom:16px");
+  status.textContent = detail.notice;
+  const video = element("video", "width:100%;max-height:44vh;background:#000;border-radius:6px", { controls: true, loop: true, autoplay: true,
+    src: api.apiURL(`/view?${new URLSearchParams({ filename: detail.video.filename, subfolder: detail.video.subfolder, type: detail.video.type })}`) });
+  const text = area(detail.text, 150);
+  const seed = element("input", FIELD + ";width:180px;padding:4px", { value: detail.seed });
+  seed.addEventListener("input", () => { seed.value = seed.value.replace(/\D/g, ""); });
   const render = (value) => {
     if (!seed.value) { status.textContent = "Enter a seed."; return; }
     send("render", { text: text.value, seed: value });
   };
-  const accent = BUTTON + ";background:#2a5d9a;color:#fff;padding:6px 14px";
-  const keep = element("div", "display:flex;gap:6px;flex-wrap:wrap");
   const last = detail.index + 1 === detail.total;
-  keep.append(button(last ? "Approve" : "Approve, make the next", "Keep this take and go on", () => send("approve"), accent));
+  const keep = row(button(last ? "Approve" : "Approve, make the next", "Keep this take and go on", () => send("approve"), ACCENT));
   if (!last) keep.append(button("Approve all remaining", "Keep this take and run the rest without asking", () => send("approve_all")),
     button("Approve and stop here", "Keep this take and finish the video with the parts so far. Queue again to go on.", () => send("stop")));
-  const redo = element("div", "display:flex;gap:6px;flex-wrap:wrap;align-items:center");
-  redo.append(button("Try another seed", "Same prompt, new seed", () => render(newSeed())),
+  const redo = row(button("Try another seed", "Same prompt, new seed", () => render(newSeed())),
     button("Render my changes", "Render the prompt and seed as they are written here", () => render(seed.value)));
-  if (detail.can_rewrite) redo.append(button("Write a new prompt", "The Writer Model writes this part again", () => send("rewrite")));
   redo.append(element("span", "opacity:.7;margin-left:auto", { textContent: "seed" }), seed);
-  panel.append(element("b", "", { textContent: `Part ${detail.index + 1} of ${detail.total}` }),
-    ...(detail.index ? [element("div", "opacity:.7;font-size:12px", { textContent: "The video starts with the end of the previous part, so you can judge the join." })] : []),
-    video, status, keep, text, redo);
-  document.body.append(panel);
+  panel.append(element("b", "", { textContent: `Clip ${detail.index + 1} of ${detail.total}` }),
+    ...(detail.index ? [element("div", "opacity:.7;font-size:12px", { textContent: "The video starts with the end of the previous clip, so you can judge the join." })] : []),
+    video, status, keep, text, redo, ...(detail.can_rewrite ? [criticism("Write a better prompt and render again", (change) => send("rewrite", { change }))] : []));
+}
+
+function showReview(detail) {
+  ({ plan: showPlan, prompt: showPrompt }[detail.stage] || showTake)(detail);
 }
 
 app.registerExtension({
