@@ -236,7 +236,8 @@ def check_syntax(text, mode):
         positions.append(match.start())
     if positions != sorted(positions):
         raise ValueError("H3 prompt sections are out of order: " + ", ".join(sections))
-    shots = [int(number) for number in re.findall(r"(?<!from )\[Shot (\d+)\]", text)]
+    from .prompting import shot_numbers
+    shots = shot_numbers(text)
     if not shots or shots != list(range(1, len(shots) + 1)):
         raise ValueError("H3 prompt needs [Shot 1] first, then consecutive [Shot N] labels.")
 
