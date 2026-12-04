@@ -1,0 +1,176 @@
+"""One prompt for a whole video: the writer model splits it into the clips the Director renders, and the page is asked about the split."""
+import math
+import random
+import re
+
+import comfy.model_management
+from server import PromptServer
+
+from . import h3_runs
+from .prompting import _services, _write, writer_from_pipe
+
+SYSTEM = """You are the director of one long video that is filmed as consecutive clips by a video model. You write the shooting script: the user's video prompt split into exactly the number of clips asked for, in order. The model that films a clip reads only that clip's lines, so each clip must be complete and precise, and the clips must read as one continuous film.
+
+What happens:
+- Keep every action, person, object, place, line of dialogue and detail the prompt asks for, in the prompt's order, each in the clip where it happens. Leave nothing out, soften nothing, and add nothing that contradicts it or changes where the story goes.
+- A short prompt has to be developed: break each requested action into its physical steps (how it starts, what moves, how people react, how it finishes) and spread them over the clips. Do not invent new events, people or places, and never repeat a finished action.
+- Give each clip only what fits its length at a natural pace.
+
+Continuity:
+- A clip is CONTINUE when it carries straight on from the clip before as the same unbroken shot. Use CUT only when the prompt asks for a cut or the place or time changes.
+- Every clip begins exactly where the clip before ended: same people, positions, poses, objects in hands, clothes and camera view. "end" of one clip and "start" of the next describe the same instant.
+- Nothing appears, disappears or changes without an action that shows it. Keep track of what each person holds, wears and where they stand, and of how things changed in earlier clips.
+- The camera only changes by moving: say how it moves and where it stops. After a close view, say what comes back into frame, naming the people, objects and background that were there before.
+- Each clip names every person by the same full description with woman, man, girl or boy in it ("the grey-haired woman baker", never just "the baker" or "she" alone). Everyone keeps the sex, age, looks and clothes the prompt gives them.
+
+Reply in exactly this form and nothing else. CHARACTERS, PLACE and LOOK are added to every clip, so they hold only what never changes: no camera, framing or shot size, no actions, poses or momentary positions.
+ABOUT: two or three sentences on what happens over the whole video, from beginning to end
+CHARACTERS: every person as woman, man, girl or boy with age, face, hair, body and clothes, one sentence or two each; name the reference that shows them
+PLACE: the place, its fixed objects and where they stand
+LOOK: the light, colours and visual style
+SOUNDSCAPE: the background sound that runs under the whole video
+MUSIC: the score, or N/A when the prompt asks for none
+REFERENCES:
+one line per reference as "name: what it shows, to keep the same", or N/A without references
+CLIP 1 | CUT
+start: the first instant: who is where, in what pose, holding what, and what the camera shows (distance, angle)
+action: 3 to 6 sentences, step by step in time order: who does what, how, and what changes
+camera: what the camera does during this clip, or that it holds still
+end: the last instant: who is where, in what pose, holding what, what the camera shows, and which movement is still under way
+sound: what is heard, with any spoken words in quotation marks and who says them
+CLIP 2 | CONTINUE
+start: the end of clip 1
+action: Continuing from that instant, ...
+camera: ...
+end: ...
+sound: ..."""
+
+HEADERS = ("ABOUT", "CHARACTERS", "PLACE", "LOOK", "SOUNDSCAPE", "MUSIC", "REFERENCES")
+_HEADER = re.compile(rf"(?ms)^\W{{0,4}}({'|'.join(HEADERS)})\W{{0,3}}:[ \t*]*(.*?)(?=^\W{{0,4}}(?:{'|'.join(HEADERS)})\W{{0,3}}:|^\W{{0,4}}CLIP\s*\d+\b|\Z)")
+_CLIP = re.compile(r"(?ims)^\W{0,4}CLIP\s*(\d+)\b([^\n]*)$(.*?)(?=^\W{0,4}CLIP\s*\d+\b|\Z)")
+_FIELDS = ("start", "action", "camera", "end", "sound")
+_FIELD = re.compile(rf"(?ims)^\W{{0,4}}({'|'.join(_FIELDS)})\W{{0,3}}:[ \t*]*(.*?)(?=^\W{{0,4}}(?:{'|'.join(_FIELDS)})\W{{0,3}}:|\Z)")
+# the story goes into every clip, so a view named there would hold the camera in place for the whole video
+_VIEW = re.compile(r"(?i)\b(camera|close[- ]?ups?|(wide|medium|full|tracking|establishing) (shot|view|angle)|framing|framed|zoom\w*|dolly\w*|point of view)\b")
+
+
+def clip_lengths(seconds, slice_seconds):
+    """The video cut into equal clips no longer than the slice asked for."""
+    count = max(1, math.ceil(seconds / slice_seconds - .01))
+    return [round(seconds / count, 2)] * count
+
+
+def without_views(story):
+    """The story without the sentences that set a camera view."""
+    return " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", story) if not _VIEW.search(sentence))
+
+
+def story_of(planned):
+    """What goes into every clip."""
+    return "\n".join(planned[name] for name in ("characters", "place", "look") if planned.get(name))
+
+
+def parse(reply, lengths):
+    """(plan, what is wrong with it) of the writer's reply, or None when it did not give one block with an action per clip."""
+    found = _CLIP.findall(reply)
+    if [int(number) for number, _, _ in found] != list(range(1, len(lengths) + 1)):
+        return None
+    parts, faults, ending = [], [], ""
+    for (number, heading, body), seconds in zip(found, lengths):
+        fields = {name.lower(): text.strip() for name, text in _FIELD.findall(body)}
+        action = fields.get("action") or (body.strip() if not fields else "")
+        if not action:
+            return None
+        cut = int(number) > 1 and bool(re.search(r"(?i)\bCUT\b", heading))
+        missing = [name for name in ("start", "action", "camera", "end") if not fields.get(name)]
+        if missing:
+            faults.append(f"clip {number} has no {', '.join(missing)} line")
+        if len(action.split()) < 5 * min(seconds, 8):
+            faults.append(f"the action of clip {number} is too short; describe it step by step")
+        # a continued clip opens on the very words the one before ended on, so the two cannot drift apart
+        opening = ending if ending and not cut else fields.get("start", "")
+        lines = [f"{'Continues without a break from' if int(number) > 1 and not cut else 'Opens on'}: {opening}" if opening else "", action,
+                 f"Camera: {fields['camera']}" if fields.get("camera") else "", f"Ends on: {fields['end']}" if fields.get("end") else ""]
+        part = {"text": "\n".join(line for line in lines if line), "seconds": seconds, "source": "idea"}
+        if cut:
+            part["new_scene"] = True
+        if fields.get("sound"):
+            part["sound"] = fields["sound"]
+        parts.append(part)
+        ending = fields.get("end", "")
+    planned = {name.lower(): text.strip() for name, text in _HEADER.findall(reply)}
+    missing = [name.upper() for name in ("about", "characters", "place", "look", "soundscape") if not planned.get(name)]
+    if missing:
+        faults.append(f"{', '.join(missing)} missing")
+    if _VIEW.search(story_of(planned)):
+        faults.append("CHARACTERS, PLACE or LOOK describe a camera view; keep every view in the clips")
+    described = (line.split(":", 1) for line in planned.get("references", "").splitlines() if ":" in line)
+    planned["references"] = {name.strip(" -*\"<>").lower(): text.strip() for name, text in described if text.strip()}
+    if planned.get("music", "").strip(" .").upper() in ("N/A", "NONE", "NO MUSIC"):
+        planned["music"] = "N/A"
+    return dict(planned, parts=parts), faults
+
+
+def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
+    """The plan from the writer model: asked again until the reply has the right clips."""
+    model = writer_model or writer_from_pipe(pipe)
+    if model is None:
+        raise ValueError("Pick a writer model in the Director's settings to plan the video.")
+    options = pipe["settings"].get("writer_options", {})
+    request = [f"Clips: {len(lengths)}, each about {lengths[0]:g} seconds, {sum(lengths):g} seconds in all."]
+    if pipe["settings"]["parts"].get("story"):
+        request.append("Holds for the whole video: " + pipe["settings"]["parts"]["story"])
+    if assets:
+        request.append("Reference material, call people and things by these names:\n" + "\n".join(assets))
+    request.append("Video prompt:\n" + auto["script"].strip())
+    if rejected:
+        request.append(rejected)
+    service = _services()
+    images = [image for image in pipe["artifacts"].get("reference_images") or []][:3]
+    encoder = service.PROMPTFORGE_PromptEnhancer()
+    encoder.resident = {}
+    best, wrong = None, ""
+    try:
+        for attempt in range(3):
+            reply, _ = _write(encoder, service, model, SYSTEM, "\n\n".join(request) + wrong, images, None,
+                              (seed + attempt) % (2**32 - 1) or 1, max(options.get("max_tokens", 4096), 450 * len(lengths)), options.get("temperature", .6), options.get("thinking") == "on",
+                              options.get("top_p", .95), options.get("top_k", 20), options.get("repetition_penalty", 1.05), options.get("presence_penalty", .4),
+                              options.get("thinking_tokens", 2048))
+            planned = parse(reply, lengths)
+            faults = planned[1] if planned else [f"it did not come back as {len(lengths)} clips"]
+            if planned and (best is None or len(faults) < len(best[1])):
+                best = planned
+            if not faults:
+                break
+            wrong = "\n\nYour last reply was not usable: " + "; ".join(faults) + "."
+            if attempt < 2:
+                print(f"[PromptForge] asking the writer for the plan again: {'; '.join(faults)}.", flush=True)
+    finally:
+        encoder.release()
+    if best:
+        for name in ("characters", "place", "look"):
+            best[0][name] = without_views(best[0].get(name, ""))
+        return best[0]
+    raise ValueError(f"The writer model could not split the video into {len(lengths)} clips. Use a longer clip length, a stronger writer, or raise its max_tokens.")
+
+
+def plan(node_id, pipe, auto, assets, seed, writer_model):
+    """The plan of the whole video, approved on the page when it is asked to be."""
+    lengths = clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
+    asks = auto.get("ask_plan", True) and node_id is not None and PromptServer.instance.client_id is not None
+    seed, rejected = seed % (2**32 - 1), ""
+    while True:
+        if node_id is not None:
+            PromptServer.instance.send_progress_text(f"Planning {len(lengths)} clips", node_id)
+        planned = write(pipe, auto, lengths, assets, seed, rejected, writer_model)
+        if not asks:
+            return planned
+        reply = h3_runs.ask(node_id, {"stage": "plan", **planned})
+        if reply["action"] == "approve":
+            return reply["plan"]
+        if reply["action"] != "rewrite":
+            raise comfy.model_management.InterruptProcessingException()
+        seed = random.getrandbits(31)
+        shown = "\n".join(f"{name.upper()}: {planned[name]}" for name in ("about", "characters", "place", "look") if planned.get(name))
+        clips = "\n".join(f"CLIP {number}:\n{part['text']}" for number, part in enumerate(planned["parts"], 1))
+        rejected = h3_runs.criticism("plan", f"{shown}\n{clips}", reply.get("change", ""))

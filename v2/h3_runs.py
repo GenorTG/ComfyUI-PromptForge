@@ -22,7 +22,7 @@ import folder_paths
 
 RUNS = "promptforge_runs"
 MEDIA = ("first_frame", "last_frame", "reference_images", "reference_video", "reference_videos", "reference_audio",
-         "reference_audios", "reference_video_audio", "reference_video_audios")
+         "reference_audios", "reference_video_audio", "reference_video_audios", "lead_video", "lead_audio")
 # node id: the review the page has not answered yet
 _waiting = {}
 # run name: changes when a run ends with parts left, so queueing the same graph again runs it
@@ -69,7 +69,7 @@ def fingerprint(pipe, part, previous_take, end_anchor):
     shared = {name: settings.get(name) for name in ("models", "single_loras", "references", "upscale")}
     # how parts are joined can change without rendering them again
     shared["continuity"] = {key: value for key, value in settings.get("continuity", {}).items()
-                            if key in ("mode", "carried_frames", "anchor_color")}
+                            if key in ("mode", "carried_frames", "anchor_color", "memory_frames")}
     shared["sampling"] = sampling
     shared["story"] = settings["parts"].get("story", "")
     shared["loras"] = {key: value for key, value in settings.get("loras", {}).items() if key != "seed"}
@@ -110,6 +110,14 @@ def load(path, index, key):
 
 def approve(path, index, key, record):
     _write_record(_files(path, index, key)[0], dict(record, approved=True))
+
+
+def criticism(what, rejected, change):
+    """What the writer is told after the user turned a plan or a prompt down."""
+    if not change.strip():
+        return ""
+    return (f"The user rejected this {what}:\n{rejected}\n\nWhat is wrong with it and how it must be instead, which counts above everything else here: "
+            f"{change.strip()}\nWrite a new {what} that fixes exactly this and keeps what was right.")
 
 
 def ask(node_id, payload):

@@ -259,7 +259,7 @@ class ImageSamplingSettings(io.ComfyNode):
                            tooltip="How much change EasyCache lets a skipped step hide. Higher skips more and drifts further from the normal picture."),
             io.Boolean.Input("second_stage", default=False, optional=True, label_on="second stage on", label_off="first pass only",
                              tooltip="The second stage: Latent Upscale enlarges the first pass (200% of the area by default) and Refine samples it again with the refine settings here, "
-                                     "which makes a larger picture faster than sampling it large from the start. Off keeps the first pass."),
+                                     "which makes a larger picture faster than sampling it large from the start. Off: those two nodes do not run (they show as bypassed)."),
             io.Combo.Input("refine_sampler", options=[SAME, *comfy.samplers.KSampler.SAMPLERS], default=SAME, optional=True,
                            tooltip="Sampler of the second stage. The same as the first pass unless you pick one."),
             io.Combo.Input("refine_scheduler", options=[SAME, *comfy.samplers.KSampler.SCHEDULERS], default=SAME, optional=True,
@@ -427,8 +427,8 @@ class ImageDecode(io.ComfyNode):
     def define_schema(cls):
         return schema("DECODE", "Decode", [Pipe.Input("pipe", optional=True), io.Vae.Input("vae", optional=True),
             io.Latent.Input("latent", optional=True),
-            io.Float.Input("output_scale", default=1.0, min=0.25, max=1.0, step=0.05, optional=True,
-                           tooltip="Shrinks the decoded picture with lanczos. 0.5 after a large render keeps its detail in a quarter of the pixels, "
+            io.Float.Input("output_scale", default=1.0, min=0.25, max=1.0, step=0.05, optional=True, display_name="resize after decode",
+                           tooltip="Shrinks the decoded picture with lanczos; 1 keeps its size. 0.5 after a large render keeps its detail in a quarter of the pixels, "
                                    "which hides the soft fine detail of MiniMax H3 Image.")],
             [Pipe.Output("pipe"), io.Image.Output("images")])
 

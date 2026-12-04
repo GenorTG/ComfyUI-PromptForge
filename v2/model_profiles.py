@@ -16,7 +16,7 @@ SHIPPED = DIR / "model_profiles.json"
 USER = DIR / "model_profiles_user.json"
 FIELDS = ("steps", "cfg", "sampler_name", "scheduler", "refine_steps", "refine_denoise", "refine_cfg", "refine_sampler", "refine_scheduler")
 H3_FIELDS = ("shift_video", "shift_audio", "start_sigma")
-QUANT = re.compile(r"\b(int8|convrot|row|wise|nvfp4|fp8|fp16|bf16|fp32)\b")
+QUANT = re.compile(r"\b(int8|convrot8?|row|wise|nvfp4|fp8|fp16|bf16|fp32)\b")
 
 
 def key(model):

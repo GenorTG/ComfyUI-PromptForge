@@ -97,7 +97,7 @@
   "notes": [
     "Fill blank prompt text before queueing.",
     "Raw mode skips writer execution; idea/action needs Writer Model.",
-    "MOSS baseline from the legacy workflow: er_sde/bong_tangent, 8 steps, CFG 1 for text to image."
+    "MOSS baseline: er_sde/simple, 25 steps, CFG 2.5; refine 10 steps at 0.50."
   ],
   "schema_sha256": {
     "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",

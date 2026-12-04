@@ -32,6 +32,8 @@ DIRTY = ("positive", "negative", "latent", "images", "audio", "video", "first_pa
 OUTPUTS = ("images", "audio", "video")
 MODES = ["t2v", "i2v", "l2v", "fl2v", "ref2v", "continue"]
 DECODE_VAE = "decode vae"
+# H3 is trained on about 124 to 362 frames, which the carried ones share with the new ones
+MAX_CARRIED = 124
 DECODE_CHOICES = [DECODE_VAE, "video vae"]
 DECODE_TOOLTIP = ("decode vae: the Video Model's decode_vae_name (the video VAE when it says same); a wired vae input is not used then. "
                   "video vae: the main video VAE, or the one wired into vae.")
@@ -234,7 +236,7 @@ def check_syntax(text, mode):
         positions.append(match.start())
     if positions != sorted(positions):
         raise ValueError("H3 prompt sections are out of order: " + ", ".join(sections))
-    shots = [int(number) for number in re.findall(r"\[Shot (\d+)\]", text)]
+    shots = [int(number) for number in re.findall(r"(?<!from )\[Shot (\d+)\]", text)]
     if not shots or shots != list(range(1, len(shots) + 1)):
         raise ValueError("H3 prompt needs [Shot 1] first, then consecutive [Shot N] labels.")
 
@@ -247,7 +249,7 @@ def repaired(text, pipe, mode):
 
 def carried_count(pipe, available):
     """How many frames of an ending are carried forward: Continuity's number on H3's 17k + 5 grid, or one."""
-    count = max(1, min(pipe["settings"].get("continuity", {}).get("carried_frames", 22), available))
+    count = max(1, min(pipe["settings"].get("continuity", {}).get("carried_frames", 22), available, MAX_CARRIED))
     return 1 if count < 5 else count - ((count - 5) % 17)
 
 
@@ -270,6 +272,9 @@ def add_guides(pipe, positive, latent, mode):
             count = 0
     if a.get("end_frame") is not None:
         positive = core.MiniMaxH3AddGuide.execute(positive, latent, -1, vae=require(pipe, "vae"), image=a["end_frame"][:1]).args[0]
+    for frame, image, sound in a.get("guides", []):
+        positive = core.MiniMaxH3AddGuide.execute(positive, latent, frame, vae=require(pipe, "vae"),
+            audio_vae=a.get("audio_vae"), image=image, audio=sound).args[0]
     return positive, count
 
 

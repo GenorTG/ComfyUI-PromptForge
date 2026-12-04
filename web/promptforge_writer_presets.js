@@ -46,19 +46,15 @@ function apply(node, preset) {
   return model ? "" : " (its model is not in the list: the current model stays)";
 }
 
-function addChooser(node) {
-  const text = node.promptforgeV2Output;
-  const host = text?.parentElement;
-  if (!host || host.querySelector(".pfwp")) return !!host;
+// the preset row and its message line, over any node-like object holding the writer settings as widgets
+export function writerPresetChooser(node) {
   const bar = element("div", { className: "pfwp" }, "display:flex;gap:4px;align-items:center;flex:0 0 auto");
   const pick = element("select", { ariaLabel: "Writer preset", title: "Model and sampling for the writer" }, `${BOX};flex:1;min-width:0`);
-  const save = element("button", { textContent: "Save", title: "Save the model and sampling as a preset" }, `${BOX};cursor:pointer`);
+  const save = element("button", { textContent: "Save", type: "button", title: "Save the model and sampling as a preset" }, `${BOX};cursor:pointer`);
   const remove = element("button", { textContent: "Delete", title: "Delete this preset (your own only)" }, `${BOX};cursor:pointer`);
   const note = element("div", {}, "font:11px system-ui,sans-serif;color:#9fc7e4;flex:0 0 auto");
   note.hidden = true;
   bar.append(pick, save, remove);
-  host.insertBefore(note, text);
-  host.insertBefore(bar, note);
   let presets = {};
   const say = (message) => { note.textContent = message; note.hidden = !message; };
   const fill = (selected = "") => {
@@ -99,6 +95,16 @@ function addChooser(node) {
     if (response.ok) { presets = (await response.json()).presets; fill(""); say("Deleted."); }
   });
   load("");
+  return { bar, note };
+}
+
+function addChooser(node) {
+  const text = node.promptforgeV2Output;
+  const host = text?.parentElement;
+  if (!host || host.querySelector(".pfwp")) return !!host;
+  const { bar, note } = writerPresetChooser(node);
+  host.insertBefore(note, text);
+  host.insertBefore(bar, note);
   return true;
 }
 

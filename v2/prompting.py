@@ -295,9 +295,10 @@ async def _actions(request):
 def _ref_subjects(pipe):
     """Bind every picture to a subject: a cock picture belongs to the man above it, never a third body."""
     described = pipe["settings"].get("references", {}).get("descriptions") or []
-    pictures = [entry for entry in described if entry.get("kind") == "image"]
+    pictures = [entry for entry in described if entry.get("kind") == "image" and not entry.get("memory")]
+    earlier = [f"<Picture {entry['index']}> is {entry['description']}" for entry in described if entry.get("memory")]
     if not pictures:
-        return "subject_definitions:\n<Subject 1> is the referenced person."
+        return "\n".join(["subject_definitions:", "<Subject 1> is the referenced person.", *earlier])
     lines, index = [], 0
     for entry in pictures:
         detail = (entry.get("description") or "").strip()
@@ -315,14 +316,14 @@ def _ref_subjects(pipe):
         line += f": {detail}. " if detail else ". "
         line += f"Use <Picture {number}> only for face, hair and body."
         lines.append(line)
-    return "subject_definitions:\n" + "\n".join(lines)
+    return "subject_definitions:\n" + "\n".join(lines + earlier)
 
 
 def _ref_retention(pipe):
     described = pipe["settings"].get("references", {}).get("descriptions") or []
     lines, index = [], 0
     for entry in described:
-        if entry.get("kind") != "image":
+        if entry.get("kind") != "image" or entry.get("memory"):
             continue
         detail = entry.get("description") or ""
         if re.search(r"\b(penis|cock|shaft|dick)\b", detail, re.I):
@@ -555,7 +556,7 @@ def _preset_family(preset):
     """Family a named template belongs to; the shared style presets belong to none."""
     if preset in H3_PRESETS.values():
         return "minimax_h3"
-    if preset == KREA_TWO_PEOPLE:
+    if preset.startswith("Krea 2 "):
         return "krea2"
     for family, names in _services().FAMILY_PRESETS.items():
         if preset in names:
@@ -744,7 +745,8 @@ def _number_shots(body):
 
     def renumber(match):
         if match.group(0) in seen:
-            return ""
+            # a frame line cites its shot ("from [Shot 1]"), which is not a second shot
+            return match.group(0) if match.string[:match.start()].endswith("from ") else ""
         seen.add(match.group(0))
         count[0] += 1
         return f"[Shot {count[0]}]"
@@ -853,7 +855,7 @@ def _h3_issues(text, mode, context):
         positions.append(match.start())
     if positions != sorted(positions):
         return ["sections out of order"]
-    shots = [int(number) for number in re.findall(r"\[Shot (\d+)\]", text)]
+    shots = [int(number) for number in re.findall(r"(?<!from )\[Shot (\d+)\]", text)]
     issues = [] if shots == list(range(1, len(shots) + 1)) and shots else ["shot labels must start at [Shot 1] and increase consecutively"]
     for label, count in (("Picture", context["picture_count"]), ("Video", context["video_count"]), ("Audio", len(context["audio"]))):
         if any(int(number) < 1 or int(number) > count for number in re.findall(rf"<{label}\s+(\d+)>", text)):
@@ -906,8 +908,9 @@ _AGE_ECHO = re.compile(r"(?i),?\s*\bage (?:un)?(?:specified|stated|given)\b,?")
 
 def _drop_negations(text):
     """A prose prompt states what is there: negations the writer wrote are the brief's constraints echoed back, and an image model draws the noun."""
-    sentences = [sentence for sentence in re.split(r"(?<=[.!?])\s+", text) if not _NEGATION_START.match(sentence)]
-    return " ".join(_AGE_ECHO.sub("", _NEGATION_CLAUSE.sub("", sentence)) for sentence in sentences)
+    # paragraph by paragraph, so a prompt written in parts keeps them
+    paragraphs = ([sentence for sentence in re.split(r"(?<=[.!?])\s+", paragraph) if not _NEGATION_START.match(sentence)] for paragraph in re.split(r"\n\s*\n", text))
+    return "\n\n".join(" ".join(_AGE_ECHO.sub("", _NEGATION_CLAUSE.sub("", sentence)) for sentence in sentences) for sentences in paragraphs if sentences)
 
 
 _GENITALS = {name: re.compile(rf"(?i)\b(?:{words})\b") for name, words in (
@@ -1065,7 +1068,7 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
     text = _fit_to_idea(text, idea)
     if request is not None:
         text = _drop_unused_camera_rules(text, request)
-        if preset == KREA_TWO_PEOPLE:
+        if preset.startswith(KREA_TWO_PEOPLE):
             text = _drop_unused_acts(text, request)
     if not explicit:
         text = _EXPLICIT_SECTIONS.sub("", text).replace("Start with: nsfw, anime style, 2d, flat colors.", "Start with: anime style, 2d, flat colors.").replace(_RATING, 'Rating: "safe".')

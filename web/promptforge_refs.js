@@ -27,7 +27,7 @@ function write(node, items) {
   node.setDirtyCanvas?.(true, true);
 }
 
-async function upload(file) {
+export async function upload(file) {
   const body = new FormData();
   body.append("image", file, file.name);
   body.append("type", "input");
@@ -37,12 +37,12 @@ async function upload(file) {
   return data.subfolder ? `${data.subfolder}/${data.name}` : data.name;
 }
 
-function viewUrl(file) {
+export function viewUrl(file) {
   const slash = file.lastIndexOf("/");
   return api.apiURL(`/view?filename=${encodeURIComponent(file.slice(slash + 1))}&subfolder=${encodeURIComponent(slash < 0 ? "" : file.slice(0, slash))}&type=input`);
 }
 
-async function waveform(canvas, url) {
+export async function waveform(canvas, url) {
   const g = canvas.getContext("2d");
   try {
     const context = new (window.AudioContext || window.webkitAudioContext)();
@@ -117,7 +117,7 @@ async function previewFocus(node, item) {
   } catch (error) { status.textContent = `${error.message} (click to close)`; }
 }
 
-function focusControls(node, item, index, redraw) {
+export function focusControls(node, item, index, redraw) {
   const box = element("div");
   box.style.cssText = "display:flex;flex-direction:column;gap:4px";
   const set = (changes) => {
@@ -280,7 +280,7 @@ function replace(node, index, kind, redraw) {
 }
 
 // the videos or voices already in the input folder: search, hover a video to preview it, press ▶ to hear a voice
-function openMediaLibrary(kind, hint, onPick, extraControls = []) {
+export function openMediaLibrary(kind, hint, onPick, extraControls = []) {
   const backdrop = element("div");
   backdrop.style.cssText = "position:fixed;inset:0;z-index:10001;background:#0009;display:flex;align-items:center;justify-content:center";
   const card = element("div");
@@ -373,7 +373,7 @@ function openMediaLibrary(kind, hint, onPick, extraControls = []) {
   return cleanup;
 }
 
-function openLibrary(hint, onPick, onPaste, extraControls = []) {
+export function openLibrary(hint, onPick, onPaste, extraControls = []) {
   const backdrop = element("div");
   backdrop.style.cssText = "position:fixed;inset:0;z-index:10001;background:#0009;display:flex;align-items:center;justify-content:center";
   const card = element("div");
