@@ -99,7 +99,8 @@ MOSS's upscaler is smooth, so its refine needs the higher denoise.
 | Direct 16 MP | crispest at 100% |
 | Single 8 MP, Direct 20 MP | one pass at that size |
 | Two stage 8→16, 8→20, 10→20 | two passes; the first size sets the composition |
-| Sharp 16→4 | cleanest small detail in a 4 MP file |
+| Two stage 16→4 | 16 MP first pass, latent shrunk, refined at 4 MP |
+| Sharp 16→4 | one pass, the finished picture shrunk to 4 MP |
 
 On an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.
 
