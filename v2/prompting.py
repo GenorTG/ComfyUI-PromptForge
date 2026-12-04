@@ -554,9 +554,10 @@ KREA_TWO_PEOPLE = "Krea 2 Edit - Two People"
 
 def _preset_family(preset):
     """Family a named template belongs to; the shared style presets belong to none."""
+    preset = preset.removesuffix(" (legacy)")
     if preset in H3_PRESETS.values():
         return "minimax_h3"
-    if preset.startswith("Krea 2 "):
+    if preset == KREA_TWO_PEOPLE:
         return "krea2"
     for family, names in _services().FAMILY_PRESETS.items():
         if preset in names:
@@ -739,6 +740,12 @@ def _h3_section_names(mode):
 _SHOT_LABEL = re.compile(r"(?i)\[\s*shot\s*#?\s*\d+[^\]\n]{0,40}\]")
 
 
+def shot_numbers(text):
+    """The shot labels of the description; retention lines only cite them."""
+    body = re.split(r"(?m)^(?:detailed_description|integrated_multimodal_description):", text)[-1]
+    return [int(number) for number in re.findall(r"(?<!from )\[Shot (\d+)\]", body)]
+
+
 def _number_shots(body):
     """Shot labels belong to the description alone: drop repeats, number the rest from 1, and add [Shot 1] when the writer wrote none."""
     seen, count = set(), [0]
@@ -756,7 +763,7 @@ def _number_shots(body):
 
 
 def _h3_repair_sections(text, pipe, mode):
-    """Rebuild missing sections in order and keep the shot labels in the description only."""
+    """Rebuild missing sections in order and keep shot labels where the format has them: the description and the retention lines."""
     text = re.sub(r"[ \t]{2,}", " ", text)
 
     sections = _h3_section_names(mode)
@@ -773,7 +780,7 @@ def _h3_repair_sections(text, pipe, mode):
     for name, body in blocks.items():
         if name in ("integrated_multimodal_description", "detailed_description"):
             blocks[name] = _number_shots(body) if body else body
-        else:
+        elif name != "retention_analysis":
             blocks[name] = re.sub(r"[ \t]{2,}", " ", _SHOT_LABEL.sub("", body)).strip()
     fallback = (pipe["settings"].get("prompt", {}).get("text") or "").strip() if blocks else text.strip()
     rebuilt = []
@@ -855,7 +862,7 @@ def _h3_issues(text, mode, context):
         positions.append(match.start())
     if positions != sorted(positions):
         return ["sections out of order"]
-    shots = [int(number) for number in re.findall(r"(?<!from )\[Shot (\d+)\]", text)]
+    shots = shot_numbers(text)
     issues = [] if shots == list(range(1, len(shots) + 1)) and shots else ["shot labels must start at [Shot 1] and increase consecutively"]
     for label, count in (("Picture", context["picture_count"]), ("Video", context["video_count"]), ("Audio", len(context["audio"]))):
         if any(int(number) < 1 or int(number) > count for number in re.findall(rf"<{label}\s+(\d+)>", text)):
@@ -1054,6 +1061,8 @@ _LENGTH_RULES = (
 def _without_length_rules(text, length=0):
     if length:
         text = re.sub(r"(?m)^- There is no (?:word|tag) limit\..*\n", "", text)
+    if length:
+        text = re.sub(r"[^.\n]*\b[Uu]sually \d+-\d+ words[^.\n]*\.", "", text)
     for pattern, replacement in _LENGTH_RULES:
         if length:
             replacement = replacement.replace("as long as the scene needs", f"at most {length} words")
@@ -1338,7 +1347,7 @@ class ImagePromptWriter(io.ComfyNode):
                         for retry in range(2):
                             print("[PromptForge] H3 writer, call 2 of 2: the sound." if not retry else "[PromptForge] H3 writer: the sound only repeated the direction; writing it again.", flush=True)
                             audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
-                                                   images, video, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
+                                                   [], None, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
                             audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
                             if "overall_soundscape" in audio_text and not _sound_echoes(audio_text, prompt):
                                 break

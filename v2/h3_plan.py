@@ -34,9 +34,9 @@ REFERENCES:
 one line per reference as "name: what it shows, to keep the same", or N/A without references
 CLIP 1 | CUT
 start: the first instant: who is where, in what pose, holding what, and what the camera shows (distance, angle)
-action: 3 to 6 sentences, step by step in time order: who does what, how, and what changes
+action: 3 to 6 sentences, step by step in time order: who does what, how, and what changes, with every spoken line in quotation marks where it is said
 camera: what the camera does during this clip, or that it holds still
-end: the last instant: who is where, in what pose, holding what, what the camera shows, and which movement is still under way
+end: the last instant as a still picture: who is where, in what pose, holding what and what the camera shows. What is finished is written as how things now are ("the kettle stands on the stove"), never as the act again; only a movement still under way is written as moving
 sound: what is heard, with any spoken words in quotation marks and who says them
 CLIP 2 | CONTINUE
 start: the end of clip 1
@@ -89,7 +89,7 @@ def parse(reply, lengths):
             faults.append(f"the action of clip {number} is too short; describe it step by step")
         # a continued clip opens on the very words the one before ended on, so the two cannot drift apart
         opening = ending if ending and not cut else fields.get("start", "")
-        lines = [f"{'Continues without a break from' if int(number) > 1 and not cut else 'Opens on'}: {opening}" if opening else "", action,
+        lines = [f"{'First frame, already so and not acted out again' if int(number) > 1 and not cut else 'Opens on'}: {opening}" if opening else "", action,
                  f"Camera: {fields['camera']}" if fields.get("camera") else "", f"Ends on: {fields['end']}" if fields.get("end") else ""]
         part = {"text": "\n".join(line for line in lines if line), "seconds": seconds, "source": "idea"}
         if cut:
