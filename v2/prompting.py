@@ -1303,6 +1303,8 @@ class ImagePromptWriter(io.ComfyNode):
             for index in range(attempts):
                 attempt_seed = (int(seed) + index) % (2**32 - 1) or 1
                 system = system_base + ("\n\n" + feedback if feedback else "")
+                if cls.H3:
+                    print("[PromptForge] H3 writer, call 1 of 2: the picture." if sound_sections else "[PromptForge] H3 writer: the picture.", flush=True)
                 text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
                                        attempt_seed, max_tokens, temperature, thinking == "on",
                                        top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens)
@@ -1331,6 +1333,7 @@ class ImagePromptWriter(io.ComfyNode):
                         sound_user = ("Name the sound for this clip." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
                                       + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text)
                         for retry in range(2):
+                            print("[PromptForge] H3 writer, call 2 of 2: the sound." if not retry else "[PromptForge] H3 writer: the sound only repeated the direction; writing it again.", flush=True)
                             audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
                                                    images, video, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
                             audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
@@ -1377,6 +1380,7 @@ class ImagePromptWriter(io.ComfyNode):
                 blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing", "the camera asked for", "the position is contradicted")) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
                     if agentic and revisions:
+                        print("[PromptForge] writer: agentic review of the draft.", flush=True)
                         reviewed, records[-1]["steps"] = _write(
                             encoder, service, writer_model, _agent.SYSTEM, prompt["text"] + "\n\n" + text, [], None, attempt_seed, min(max_tokens, 1024), 0,
                             top_p=.95, top_k=20, repetition_penalty=1.0,
@@ -1393,6 +1397,8 @@ class ImagePromptWriter(io.ComfyNode):
                         _WRITTEN.popitem(last=False)
                     result = evolve(pipe, artifacts={"text": text, "writer": writer}, invalidate=("positive", "negative"))
                     return io.NodeOutput(result, text)
+                if not last:
+                    print(f"[PromptForge] writer: attempt {index + 1} of {attempts} failed a check ({'; '.join(issue.split(':')[0] for issue in issues) or 'shot conflict'}); writing it again.", flush=True)
                 feedback = ("Rewrite affirmatively: drop these words and replace each with what is visible in the scene: "
                             "no, not, never, without, avoid. Failures: " + "; ".join(issues + [conflict] if conflict else issues))
                 feedback += "".join("\n" + issue for issue in issues if issue.startswith("spoken line missing"))
