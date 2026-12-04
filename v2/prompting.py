@@ -763,7 +763,7 @@ def _number_shots(body):
 
 
 def _h3_repair_sections(text, pipe, mode):
-    """Rebuild missing sections in order and keep shot labels where the format has them: the description and the retention lines."""
+    """Rebuild missing sections in order and keep shot labels where the format has them: definitions, retention lines and description."""
     text = re.sub(r"[ \t]{2,}", " ", text)
 
     sections = _h3_section_names(mode)
@@ -780,7 +780,7 @@ def _h3_repair_sections(text, pipe, mode):
     for name, body in blocks.items():
         if name in ("integrated_multimodal_description", "detailed_description"):
             blocks[name] = _number_shots(body) if body else body
-        elif name != "retention_analysis":
+        elif name not in ("subject_definitions", "retention_analysis"):
             blocks[name] = re.sub(r"[ \t]{2,}", " ", _SHOT_LABEL.sub("", body)).strip()
     fallback = (pipe["settings"].get("prompt", {}).get("text") or "").strip() if blocks else text.strip()
     rebuilt = []
@@ -1048,6 +1048,12 @@ def _drop_unused_acts(text, request):
     return "\n".join(keep)
 
 
+# a small writer writes one thin paragraph however long the template asks for; it follows what the request ends with
+_H3_DEPTH = ("Write the description of [Shot 1] as separate paragraphs, several sentences each: the opening frame and style; every person with face, hair, each garment and what each hand holds; "
+             "the place and its objects with their positions; the light and surface textures; the action step by step in time order; what the camera does; the last instant. "
+             "Keep every fact of the request and every spoken line word for word in its <d> tags, and describe only what this clip shows, adding no further event.")
+
+
 # every word or tag count a template states; an uncapped call takes them out, a capped call states the user's number instead
 _LENGTH_RULES = (
     (r"(?m)^One(?: short| English)? paragraph, \d+-\d+ words", "One paragraph, as long as the scene needs"),
@@ -1295,6 +1301,8 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += "\n\n" + _NOTES_HEAD + prompt["brief"]
         user_text += _position_note(requested)
         if cls.H3:
+            if not length_words and not preset.endswith("(legacy)"):
+                user_text += "\n\n" + _H3_DEPTH
             user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))
         elif not length_words:
             # as with the clip length, a small writer follows what the request ends with
@@ -1374,6 +1382,9 @@ class ImagePromptWriter(io.ComfyNode):
                         if prompt.get("source") == "action" and _LEAVES_THE_BODY.search(value) and _library("h3_actions").penetration_modes(str(prompt.get("action", "")).split(": ", 1)[-1]):
                             found.append("the shaft leaves the body during the stroke: keep it inside through the whole stroke")
                         found.extend(f'spoken line missing, write it word for word: "{line}"' for line in _missing_speech(prompt.get("speech") or (), value))
+                        if prompt.get("source") == "idea":
+                            quoted = [line for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', requested) if line not in (prompt.get("speech") or ())]
+                            found.extend(f'quoted text missing, write it word for word: "{line}"' for line in _missing_speech(quoted, value))
                     return found
 
                 issues = check(text)
@@ -1389,7 +1400,7 @@ class ImagePromptWriter(io.ComfyNode):
                 conflict = _shot_conflict(text) if pipe["family"] == "anima" and checks != "off" else ""
                 # negative wording alone is a blemish, not a failure: after the last retry the text is used and the warning stays in the report
                 last = index == attempts - 1
-                blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing", "the camera asked for", "the position is contradicted")) for issue in issues)
+                blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot starts after", "spoken line missing", "quoted text missing", "the camera asked for", "the position is contradicted")) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
                     if agentic and revisions:
                         print("[PromptForge] writer: agentic review of the draft.", flush=True)
@@ -1413,7 +1424,7 @@ class ImagePromptWriter(io.ComfyNode):
                     print(f"[PromptForge] writer: attempt {index + 1} of {attempts} failed a check ({'; '.join(issue.split(':')[0] for issue in issues) or 'shot conflict'}); writing it again.", flush=True)
                 feedback = ("Rewrite affirmatively: drop these words and replace each with what is visible in the scene: "
                             "no, not, never, without, avoid. Failures: " + "; ".join(issues + [conflict] if conflict else issues))
-                feedback += "".join("\n" + issue for issue in issues if issue.startswith("spoken line missing"))
+                feedback += "".join("\n" + issue for issue in issues if issue.startswith(("spoken line missing", "quoted text missing")))
                 if any(issue.startswith("a shot starts after") for issue in issues):
                     feedback += "\n" + _clip_length_line(float(context.get("duration") or 5))
             dump = Path(folder_paths.get_temp_directory()) / "PromptForge_writer_failed.json"

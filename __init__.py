@@ -1192,14 +1192,16 @@ def _free_vram(keep=None, needed=10 ** 30):
     """Unload ComfyUI's models (least recently used first) until `needed` bytes are free."""
     try:
         import comfy.model_management as model_management
+        import comfy.model_prefetch
+        # ComfyUI drops its sampling buffers only between nodes; a node that renders and then writes would keep gigabytes of them
+        comfy.model_prefetch.cleanup_prefetch_queues()
+        model_management.reset_cast_buffers()
         keep_loaded = []
         if keep is not None:
             keep_loaded = [m for m in model_management.current_loaded_models if m.model is keep]
         model_management.free_memory(needed, model_management.get_torch_device(), keep_loaded=keep_loaded)
         if needed >= 10 ** 30:
             model_management.free_memory(needed, torch.device("cpu"))
-        # ComfyUI drops its streaming buffers only between nodes; a node that renders and then writes would keep gigabytes of them
-        model_management.reset_cast_buffers()
         model_management.soft_empty_cache()
     except Exception:
         pass

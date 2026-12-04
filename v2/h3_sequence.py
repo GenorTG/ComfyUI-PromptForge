@@ -174,7 +174,7 @@ def writer_brief(pipe, index, clips, overlap):
                      "the request ends on. The story only says who and where: take every camera distance and movement from this part's request. "
                      "Unless the request asks for a cut, film it as one unbroken shot: [Shot 1] only, and move the camera where the view has to change.")
         if index + 1 < total:
-            lines.append("The next part shows this, so do not begin it: " + parts["plan"][index + 1]["text"])
+            lines.append("Later parts film what happens after that state: the description stops there, and its length comes from detail of what this part shows.")
     # asked to "close the video", small writers fade it out, which renders as washed-out colour
     lines.append("This is the final part: the action comes to rest. Light, colour, contrast and sharpness stay as they were to the last frame: no fade, "
                  "dissolve, glow, haze or other ending effect." if index + 1 == total else

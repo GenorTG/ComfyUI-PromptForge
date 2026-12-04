@@ -7,7 +7,7 @@ import comfy.model_management
 from server import PromptServer
 
 from . import h3_runs
-from .prompting import _services, _write, writer_from_pipe
+from .prompting import _dropped_facts, _services, _write, writer_from_pipe
 
 SYSTEM = """You are the director of one long video that is filmed as consecutive clips by a video model. You write the shooting script: the user's video prompt split into exactly the number of clips asked for, in order. The model that films a clip reads only that clip's lines, so each clip must be complete and precise, and the clips must read as one continuous film.
 
@@ -111,6 +111,19 @@ def parse(reply, lengths):
     return dict(planned, parts=parts), faults
 
 
+def left_out(script, planned):
+    """What of the video prompt no clip carries: a spoken line missing from the actions, or several of its words."""
+    clips = "\n".join(part["text"] for part in planned["parts"])
+    faults = [f'the spoken line "{line}" is in no clip\'s action' for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', script)
+              if line.strip(" .,!?").lower() not in clips.lower()]
+    clips += "\n" + story_of(planned)
+    # "pours" is carried by "pouring" and "rainy" by "rain"
+    words = [word for word in _dropped_facts(script, clips) if not re.search(rf"(?i)\b{re.sub(r'(?:ing|ed|es|s|y)$', '', word)}", clips)]
+    if len(words) >= 3:
+        faults.append("no clip carries these parts of the video prompt: " + ", ".join(words))
+    return faults
+
+
 def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     """The plan from the writer model: asked again until the reply has the right clips."""
     model = writer_model or writer_from_pipe(pipe)
@@ -137,9 +150,9 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                               options.get("top_p", .95), options.get("top_k", 20), options.get("repetition_penalty", 1.05), options.get("presence_penalty", .4),
                               options.get("thinking_tokens", 2048))
             planned = parse(reply, lengths)
-            faults = planned[1] if planned else [f"it did not come back as {len(lengths)} clips"]
+            faults = planned[1] + left_out(auto["script"], planned[0]) if planned else [f"it did not come back as {len(lengths)} clips"]
             if planned and (best is None or len(faults) < len(best[1])):
-                best = planned
+                best = planned[0], faults
             if not faults:
                 break
             wrong = "\n\nYour last reply was not usable: " + "; ".join(faults) + "."
