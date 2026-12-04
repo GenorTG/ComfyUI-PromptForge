@@ -74,7 +74,8 @@ const RECIPES = {
     ["Two stage 8\u219216", 8, 16, 1],
     ["Two stage 8\u219220", 8, 20, 1],
     ["Two stage 10\u219220", 10, 20, 1],
-    ["Sharp 16\u21924", 16, 0, 0.5, "cleanest small detail at 4 MP"],
+    ["Two stage 16\u21924", 16, 4, 1, "latent shrunk, then refined"],
+    ["Sharp 16\u21924", 16, 0, 0.5, "no second sampler: the finished picture is shrunk"],
   ],
 };
 const sampled = (second) => ({ steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple", denoise: 1, second_stage: second > 0,

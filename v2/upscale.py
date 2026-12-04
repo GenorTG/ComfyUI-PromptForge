@@ -91,6 +91,9 @@ def upscale_latent(pipe, latent, method, scale):
     divisible = pipe["settings"].get("format", {}).get("divisible_by", 16)
     height, width = target_size(samples, scale, max(2, divisible // cell_size(pipe, latent)))
     format = None
+    if scale < 1:
+        # the learned upscalers only enlarge; area averaging shrinks a latent without aliasing
+        method = "area"
     if method == "MiniMax H3":
         if pipe["family"] != "minimax_image" or samples.shape[1] != 24:
             raise ValueError("The MiniMax H3 upscaler works on MiniMax H3 Image latents only.")
@@ -98,7 +101,7 @@ def upscale_latent(pipe, latent, method, scale):
         if name is not None:
             return dict(latent, samples=h3_upscale(latent, height, width, name))
         print("[PromptForge] no minimax_h3_latent_upscaler* model in latent_upscale_models; using bicubic", flush=True)
-    elif method != "bicubic":
+    elif method not in ("bicubic", "area"):
         format = "Flux 2" if method.endswith("Flux 2") else "Wan 2.1"
         prefix, channels, _ = FORMATS[format]
         expected = FAMILY_FORMAT.get(pipe["family"])
@@ -111,7 +114,7 @@ def upscale_latent(pipe, latent, method, scale):
             format = None
     result = dict(latent)
     if format is None:
-        result["samples"] = comfy.utils.common_upscale(samples, width, height, "bicubic", "disabled")
+        result["samples"] = comfy.utils.common_upscale(samples, width, height, method if method == "area" else "bicubic", "disabled")
     elif samples.ndim == 5:
         # Anima keeps a length-1 temporal axis; the learned upscaler works per frame
         batch, channels, frames, old_height, old_width = samples.shape
@@ -139,7 +142,8 @@ class ImageLatentUpscale(io.ComfyNode):
                                             tooltip="Used by the scale per side mode: the factor of width and height. 1.41 doubles the megapixels."),
                              io.Combo.Input("mode", options=SIZE_MODES, default=SIZE_MODES[0], optional=True,
                                             tooltip="How the second pass size is set. Percent simplified scales the pixel area, so 200 doubles it. Megapixels sets the target area. Scale per side uses the scale above. The aspect never changes."),
-                             io.Float.Input("percent", default=200.0, min=100.0, max=800.0, step=5.0, optional=True),
+                             io.Float.Input("percent", default=200.0, min=10.0, max=800.0, step=5.0, optional=True,
+                                            tooltip="Under 100 shrinks the latent, so the refine stage samples a smaller picture than the first pass."),
                              io.Float.Input("megapixels", default=2.0, min=0.1, max=64.0, step=0.1, optional=True)],
                             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
