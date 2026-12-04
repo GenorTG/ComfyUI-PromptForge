@@ -90,20 +90,22 @@ MOSS's upscaler is smooth, so its refine needs the higher denoise.
 - 6 steps, CFG 1, `lcm` / `simple`. `lcm` is less gritty than `euler`.
 - Refine 3 steps at 0.50, or 2 at 0.333. Other values fall between the model's fixed sigma steps and smear.
 
-**Recipes** (chips on **Format**):
+**Recipes** (top of the list on **Format**; click one):
 
 | Recipe | Result |
 |---|---|
 | Fast 4 MP | quickest; small background detail smears |
 | Two stage 4→16 | keeps the composition, smooth, slightly soft at 100% |
 | Direct 16 MP | crispest at 100% |
+| Single 8 MP, Direct 20 MP | one pass at that size |
+| Two stage 8→16, 8→20, 10→20 | two passes; the first size sets the composition |
 | Sharp 16→4 | cleanest small detail in a 4 MP file |
 
 On an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.
 
 === image_common
 ## Everyday controls
-- **Format**: size and shape chips. `Input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.
+- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.
 - **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. **Compare** shows before and after.
 - **Decode**: `output_scale` below 1 shrinks the finished picture.
 

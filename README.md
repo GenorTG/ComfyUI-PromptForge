@@ -412,9 +412,9 @@ cannot see them there. Where a rerun does happen, Subject Mask, reference focus 
 reuse their kept masks and latents without loading SAM3 or the VAE.
 
 #### Writer thinking
-With `thinking` on, `thinking_tokens` is the most the writer may think, and the answer keeps its own `max_tokens` room on
-top. GGUF and model-folder writers are made to answer when the thinking budget is spent. A single-file text encoder cannot
-be interrupted; if any writer still returns nothing or only a stub, the prompt is written again without thinking.
+`max_tokens` is the most one writer reply may generate, thinking included. With `thinking` on, `thinking_tokens` is the most
+of it the writer may spend thinking. GGUF and model-folder writers are made to answer when the thinking budget is spent. A
+single-file or connected text encoder cannot be interrupted; if any writer still returns nothing or only a stub, the prompt is written again without thinking.
 
 #### Agentic writing (beta)
 Turn `agentic` on in either Prompt Writer to have the written prompt checked against your request. The prompt is first

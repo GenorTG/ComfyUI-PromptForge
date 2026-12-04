@@ -3,7 +3,7 @@ import { upstreamNodes } from "./promptforge_v2_presets.js";
 
 const NODE = "PROMPTFORGE_V2_IMAGE_FORMAT";
 const MODEL = "PROMPTFORGE_V2_IMAGE_MODEL";
-const MODES = [["presets", "Presets"], ["generic", "Generic"], ["megapixels", "Megapixels"], ["custom", "Custom"]];
+const MODES = ["megapixels", "presets", "generic", "custom"];
 const FAMILY_PREFIX = { krea2: "krea ", anima: "anima ", moss_image: "moss ", minimax_image: "minimax " };
 const FAMILY_DEFAULT = "krea2";
 const CLOSEST = "closest to input";
@@ -62,23 +62,26 @@ const GENERIC = table([
   ["generic portrait large 864x1536", 864, 1536, "16:9", "portrait"],
 ]);
 
-// the common generation sizes of each family, one click each: first pass areas in megapixels and shapes (aspect, orientation)
-const TIERS = { krea2: [0.5, 1, 1.5, 2], anima: [0.5, 1, 1.5, 2], moss_image: [0.5, 1, 1.5, 2], minimax_image: [1, 4, 8, 16] };
-const SHAPES = [["1:1", "1:1", "landscape"], ["4:3", "4:3", "landscape"], ["3:4", "4:3", "portrait"], ["3:2", "3:2", "landscape"],
-  ["2:3", "3:2", "portrait"], ["16:9", "16:9", "landscape"], ["9:16", "16:9", "portrait"], ["Input", CLOSEST, null]];
-
-// whole generation recipes: first pass area, one or two stages and the decoded size, set across the connected nodes.
+// whole generation recipes, set across the connected nodes: name, first pass MP, second pass MP (0 renders once), decode scale, note.
 // MiniMax H3 Image is soft in fine detail when rendered small; its checkpoint has six fixed sigma steps.
-const MINIMAX_SAMPLING = { steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple" };
 const RECIPES = {
   minimax_image: [
-    ["Fast 4 MP", 4, { ...MINIMAX_SAMPLING, second_stage: false }, 1],
-    ["Two stage 4\u219216", 4, { ...MINIMAX_SAMPLING, second_stage: true, refine_steps: 3, refine_denoise: 0.5, refine_sampler: "same as first pass", refine_scheduler: "same as first pass" }, 1],
-    ["Direct 16 MP", 16, { ...MINIMAX_SAMPLING, second_stage: false }, 1],
-    ["Sharp 16\u21924", 16, { ...MINIMAX_SAMPLING, second_stage: false }, 0.5],
+    ["Fast 4 MP", 4, 0, 1, "quickest; small background detail smears"],
+    ["Single 8 MP", 8, 0, 1],
+    ["Direct 16 MP", 16, 0, 1, "crispest at 100%"],
+    ["Direct 20 MP", 20, 0, 1],
+    ["Two stage 4\u219216", 4, 16, 1, "slightly soft at 100%"],
+    ["Two stage 8\u219216", 8, 16, 1],
+    ["Two stage 8\u219220", 8, 20, 1],
+    ["Two stage 10\u219220", 10, 20, 1],
+    ["Sharp 16\u21924", 16, 0, 0.5, "cleanest small detail at 4 MP"],
   ],
 };
-const SECOND_UPSCALE = { method: "auto", mode: "percent simplified", percent: 400 };
+const sampled = (second) => ({ steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple", denoise: 1, second_stage: second > 0,
+  ...(second && { refine_steps: 3, refine_denoise: 0.5, refine_sampler: "same as first pass", refine_scheduler: "same as first pass", refine_cfg: 0 }) });
+const enlarged = (first, second) => ({ method: "auto", mode: "percent simplified", percent: 100 * second / first });
+const passes = (first, second, scale) => second ? `2 passes: ${first} MP, then ${second} MP`
+  : `1 pass: ${first} MP${scale < 1 ? `, saved at ${first * scale * scale} MP` : ""}`;
 const SAMPLING = "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS";
 const LATENT_UPSCALE = "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE";
 const DECODE = "PROMPTFORGE_V2_IMAGE_DECODE";
@@ -196,7 +199,7 @@ const HINTS = {
   krea2: "Krea 2 works around 1 MP (1024x1024, 1152x864, 1344x768); the second stage doubles it. A tall frame suits one standing figure; a seated, lying or wide pose fills a tall frame and gets cropped, so use 1:1, 4:3 or landscape for it. A standing figure in a wide frame can come out doubled, as two pictures side by side.",
   anima: "Anima works around 1 MP (1024x1024, 864x1152, 832x1248, 1344x768); the second stage doubles it. A tall frame suits one standing character; wide poses need a square or landscape frame. A standing figure in a wide frame can come out doubled.",
   moss_image: "MOSS Image works around 1 MP (1024x1024, 1024x1536, 1536x1024, 1344x768); the second stage doubles it. A tall frame suits one standing figure; wide poses need a square or landscape frame. A standing figure in a wide frame can come out doubled.",
-  minimax_image: "MiniMax H3 Image is made for about 4 MP (2048x2048, 2368x1760, 2720x1536; up to 4096x4096) in 32 pixel steps. 1024x1024 is a quick draft. It reads long, detailed prompts and writes text well.",
+  minimax_image: "MiniMax H3 Image is made for large pictures, about 4 to 20 MP, in 32 pixel steps. 1024x1024 is a quick draft. It reads long, detailed prompts and writes text well.",
 };
 const H3_HINT = "MiniMax H3: 960x544 to 1344x768 for the first pass (multiples of 32); the second pass is 200% of the area. Long clips with a large second pass need a lot of VRAM: split them into parts.";
 
@@ -258,13 +261,14 @@ export function h3Size(node) {
 }
 
 // widgets here and downstream change the result, so the line is re-read on a short timer
-function sizeLine(node, text) {
+function sizeLine(node, text, repaint) {
   const line = element("div");
   line.style.cssText = "white-space:pre-line;line-height:1.35;opacity:.9";
   const update = () => {
     if (!node.graph) return;
     const next = text();
     if (line.textContent !== next) line.textContent = next;
+    repaint?.();
   };
   const timer = setInterval(update, 500);
   const removed = node.onRemoved;
@@ -356,7 +360,7 @@ function decodeUI(node) {
 function formatUI(node) {
   const sizing = widget(node, "sizing");
   const preset = widget(node, "preset");
-  const mode = () => (MODES.some(([value]) => value === sizing?.value) ? sizing.value : "megapixels");
+  const mode = () => (MODES.includes(sizing?.value) ? sizing.value : "megapixels");
   const family = () => {
     const model = upstreamNodes(node).find((entry) => typeOf(entry) === MODEL);
     const value = model && widget(model, "family")?.value;
@@ -376,20 +380,6 @@ function formatUI(node) {
     });
   };
 
-  // picking a size or a shape here always lands in the megapixels mode, where both are plain widgets
-  const quickSet = (values) => change(node, () => {
-    if (sizing) {
-      sizing.value = "megapixels";
-      sizing.callback?.(sizing.value);
-    }
-    for (const [name, next] of Object.entries(values)) {
-      const target = widget(node, name);
-      if (!target) continue;
-      target.value = next;
-      target.callback?.(next);
-    }
-    refresh();
-  });
   const assign = (target, values) => {
     for (const [name, next] of Object.entries(values)) {
       const entry = target && widget(target, name);
@@ -398,65 +388,86 @@ function formatUI(node) {
       entry.callback?.(next);
     }
   };
+  const holds = (target, values) => target && Object.entries(values).every(([name, wanted]) => value(target, name) === wanted);
   const currentRecipe = () => {
-    const sampling = downstream(node, SAMPLING), decode = downstream(node, DECODE);
-    if (mode() !== "megapixels" || !sampling) return "";
-    return RECIPES[family()]?.find(([, area, settings, scale]) => Number(value(node, "megapixels")) === area
-      && Object.entries(settings).every(([name, wanted]) => value(sampling, name) === wanted)
+    if (mode() !== "megapixels") return "";
+    const sampling = downstream(node, SAMPLING), upscale = downstream(node, LATENT_UPSCALE), decode = downstream(node, DECODE);
+    return RECIPES[family()]?.find(([, first, second, scale]) => Number(value(node, "megapixels")) === first
+      && holds(sampling, sampled(second)) && (!second || holds(upscale, enlarged(first, second)))
       && (!decode || Number(value(decode, "output_scale") ?? 1) === scale))?.[0] || "";
   };
-  const applyRecipe = (title) => change(node, () => {
-    const [, megapixels, settings, scale] = RECIPES[family()].find(([name]) => name === title);
-    quickSet({ megapixels });
-    assign(downstream(node, SAMPLING), settings);
-    if (settings.second_stage) assign(downstream(node, LATENT_UPSCALE), SECOND_UPSCALE);
+  const applyRecipe = ([, first, second, scale]) => change(node, () => {
+    // aspect "custom" would keep width and height in place of the recipe's area
+    assign(node, { sizing: "megapixels", ...(value(node, "aspect") === "custom" && { aspect: "1:1" }), megapixels: first });
+    assign(downstream(node, SAMPLING), sampled(second));
+    if (second) assign(downstream(node, LATENT_UPSCALE), enlarged(first, second));
     assign(downstream(node, DECODE), { output_scale: scale });
     refresh();
   });
-  const quick = element("div");
-  quick.style.cssText = "display:flex;flex-direction:column;gap:4px";
-  let recipes = null, tiers = null, shapes = null, shown = "";
-  function paintQuick() {
-    const current = family();
-    if (current !== shown) {
-      shown = current;
-      tiers = modeRow(TIERS[current].map((area) => [area, `${area} MP`]),
-        () => mode() === "megapixels" ? String(value(node, "megapixels")) : "", (area) => quickSet({ megapixels: area }));
-      shapes = modeRow(SHAPES.map(([title]) => [title, title]), () => mode() !== "megapixels" ? ""
-        : SHAPES.find(([, aspect, orientation]) => aspect === value(node, "aspect") && (!orientation || orientation === value(node, "orientation")))?.[0],
-      (title) => {
-        const [, aspect, orientation] = SHAPES.find(([name]) => name === title);
-        quickSet(orientation ? { aspect, orientation } : { aspect });
-      });
-      recipes = RECIPES[current] ? modeRow(RECIPES[current].map(([title]) => [title, title]), currentRecipe, applyRecipe) : null;
-      quick.replaceChildren(...[recipes?.row, tiers.row, shapes.row].filter(Boolean));
-    }
-    recipes?.paint();
-    tiers.paint();
-    shapes.paint();
-  }
-
-  const root = panel(node, "format_controls", 264);
-  const size = sizeLine(node, () => `${imageSize(node, mode(), family())}\n${HINTS[family()] || ""}`.trim());
-  const modes = modeRow(MODES, mode, (value) => {
-    if (!sizing) return;
-    // always write: a hidden combo can hold a stale or invalid value
-    change(node, () => {
-      sizing.value = value;
-      sizing.callback?.(value);
-      refresh();
-      if (value !== "presets" && value !== "generic") return;
-      if (preset && !options().includes(preset.value)) preset.value = options()[0];
-      apply(preset?.value);
-    });
+  const pickSize = (name) => change(node, () => {
+    if (!sizing || !preset) return;
+    preset.value = name;
+    assign(node, { sizing: mode() === "generic" ? "generic" : "presets" });
   });
 
+  const list = element("div", { role: "listbox" });
+  list.style.cssText = "position:relative;flex:1 1 0;min-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:3px;border:1px solid #65717c;border-radius:5px;background:#1b2025";
+  let rows = [], listed = "", lit = "";
+  const heading = (text) => {
+    const line = element("div", { textContent: text });
+    line.style.cssText = "flex:none;padding:3px 4px 1px;font-weight:600;opacity:.7";
+    return line;
+  };
+  const choice = (name, title, note, pick) => {
+    const control = button("", pick);
+    control.setAttribute("role", "option");
+    control.dataset.choice = name;
+    const detail = element("div", { textContent: note });
+    detail.style.cssText = "font-size:11px;opacity:.75";
+    control.append(element("div", { textContent: title }), detail);
+    rows.push(control);
+    return control;
+  };
+  function paintList() {
+    const current = family(), generic = mode() === "generic";
+    if (listed !== `${current} ${generic}`) {
+      listed = `${current} ${generic}`;
+      rows = [];
+      lit = "";
+      const recipes = (RECIPES[current] || []).map((recipe) => {
+        const [name, first, second, scale, note] = recipe;
+        return choice(name, name, [passes(first, second, scale), note].filter(Boolean).join(" \u00b7 "), () => applyRecipe(recipe));
+      });
+      const named = Object.entries(generic ? GENERIC : PRESETS).filter(([name]) => generic || name.startsWith(FAMILY_PREFIX[current]))
+        .map(([name, { width, height, aspect, orientation, megapixels }]) => choice(name, `${width}\u00d7${height}`,
+          `${aspect === "1:1" ? "square" : `${aspect} ${orientation}`} \u00b7 ${megapixels.toFixed(2)} MP`, () => pickSize(name)));
+      const hint = element("div", { textContent: HINTS[current] });
+      hint.style.cssText = "flex:none;padding:4px;line-height:1.35;opacity:.75";
+      list.replaceChildren(...(recipes.length ? [heading("Recipes: size and passes"), ...recipes] : []),
+        heading(generic ? "Generic sizes" : "Sizes: passes stay as they are"), ...named, hint);
+      list.scrollTop = 0;
+    }
+    const active = mode() === "presets" || generic ? preset?.value : currentRecipe();
+    for (const control of rows) {
+      const selected = control.dataset.choice === active;
+      if (control.getAttribute("aria-selected") === String(selected)) continue;
+      control.setAttribute("aria-selected", String(selected));
+      control.style.cssText = `flex:none;text-align:left;cursor:pointer;font:12px/1.35 sans-serif;padding:3px 7px;border:1px solid ${selected ? "#78c9ff" : "transparent"};border-radius:4px;background:${selected ? "#24445a" : "#252b31"};color:#eef5fa`;
+    }
+    // a newly lit choice is brought into view once the list has a size; scrollIntoView would move the canvas overlay too
+    const control = list.clientHeight && lit !== active && rows.find((entry) => entry.dataset.choice === active);
+    if (!control) return;
+    lit = active;
+    list.scrollTop = Math.max(Math.min(list.scrollTop, control.offsetTop), control.offsetTop + control.offsetHeight - list.clientHeight);
+  }
+
+  const root = panel(node, "format_controls", 240);
+  const size = sizeLine(node, () => imageSize(node, mode(), family()), paintList);
   let showSeed = () => {};
   function refresh() {
-    // heal a missing or stale sizing value so the row and the backend never disagree
-    if (sizing && !MODES.some(([value]) => value === sizing.value)) sizing.value = "megapixels";
+    // heal a missing or stale sizing value so the widget and the backend never disagree
+    if (sizing && !MODES.includes(sizing.value)) sizing.value = "megapixels";
     const active = mode();
-    hide(sizing, true);
     hide(preset, active !== "presets" && active !== "generic");
     hide(widget(node, "aspect"), active !== "megapixels");
     hide(widget(node, "megapixels"), active !== "megapixels");
@@ -466,8 +477,6 @@ function formatUI(node) {
     showSeed();
     // a family change only changes the list: the picked size stays until the user picks another
     if (preset?.options) preset.options.values = options();
-    modes.paint();
-    paintQuick();
     size.update();
     node.setDirtyCanvas?.(true, true);
   }
@@ -484,20 +493,33 @@ function formatUI(node) {
     };
   }
 
-  root.append(modes.row, quick, size.line);
+  root.append(size.line, list);
   showSeed = randomSeed(node, () => mode() === "megapixels" && Boolean(randomized(node)), refresh);
   const callback = preset?.callback;
   if (preset) preset.callback = function (value) {
     apply(value);
     return callback?.apply(this, arguments);
   };
+  if (sizing) {
+    const switched = sizing.callback;
+    sizing.callback = function (picked) {
+      const result = switched?.apply(this, arguments);
+      change(node, () => {
+        refresh();
+        if (picked !== "presets" && picked !== "generic") return;
+        if (preset && !options().includes(preset.value)) preset.value = options()[0];
+        apply(preset?.value);
+      });
+      return result;
+    };
+  }
   for (const name of ["aspect", "megapixels", "orientation"]) {
     const target = widget(node, name);
     if (!target) continue;
     const changed = target.callback;
     target.callback = function () {
       const result = changed?.apply(this, arguments);
-      paintQuick();
+      size.update();
       return result;
     };
   }
@@ -549,7 +571,7 @@ app.registerExtension({
     nodeType.prototype.onConfigure = function (info) {
       // workflows saved before the sizing widget hold [aspect, megapixels, orientation, width, height, batch_size]
       const values = info?.widgets_values;
-      const legacy = Array.isArray(values) && values.length === 6 && !MODES.some(([value]) => value === values[0]);
+      const legacy = Array.isArray(values) && values.length === 6 && !MODES.includes(values[0]);
       const result = configure?.apply(this, arguments);
       requestAnimationFrame(() => {
         if (legacy) {
