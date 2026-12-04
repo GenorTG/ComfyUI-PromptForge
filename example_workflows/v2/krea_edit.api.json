@@ -159,11 +159,11 @@
         1
       ],
       "grounding_px": 768,
-      "crop_to_mask": false,
+      "crop_to_mask": true,
       "fit_mode": "fit",
-      "position": "aligned",
+      "position": "beside",
       "position_a": "aligned",
-      "ref_boost": 4.0,
+      "ref_boost": 2.0,
       "ref_boost_a": 1.0,
       "pipe": [
         "4",
