@@ -262,7 +262,7 @@ class H3Director(io.ComfyNode):
             story = "\n".join(text for text in (story.strip(), plan_story) if text)
         pipe = H3Parts.execute(pipe, parts_json, saved.get("parts", {}).get("seed_policy", "increment"), story).args[0]
         if automatic:
-            pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], outline=True, about=auto.get("plan_about", "")))
+            pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], outline=True))
         pipe = H3Continuity.execute(pipe, **settings_for(H3Continuity, {"memory_frames": 3, **saved.get("continuity", {})})).args[0]
         lead_frames = 0 if lead is None else lead.shape[0]
         plan, held = pin_clips(pipe, clips, lead_frames, load, {"first_frame": first_frame, "last_frame": last_frame})
