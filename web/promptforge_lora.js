@@ -154,7 +154,7 @@ async function showInfo(name) {
   card.append(table);
 
   const gallery = el("ul", {}, { className: "pf-gallery" });
-  const shots = [...(info.preview ? [{ url: api.apiURL("/promptforge/lora_preview?name=" + encodeURIComponent(name)) }] : []), ...(info.images || [])];
+  const shots = [...(info.preview ? [{ url: api.apiURL("/promptforge/lora_preview?name=" + encodeURIComponent(name)), video: info.preview === "video" }] : []), ...(info.images || [])];
   for (const shot of shots) {
     const figure = el("figure");
     const media = shot.video
