@@ -620,11 +620,11 @@
       },
       "widgets_values": [
         768,
-        false,
+        true,
         "fit",
+        "beside",
         "aligned",
-        "aligned",
-        4.0,
+        2.0,
         1.0
       ],
       "color": "#8a3b3b",
