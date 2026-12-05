@@ -535,7 +535,7 @@ class ImagePrompt(io.ComfyNode):
             text += _camera_note(shot, angle)
             if label:
                 arrangement = _action_text(f"{'h3' if cls.H3 else 'image'}: {label}", ("", "", "") if cls.H3 else ("", ""), "", "auto")
-                text += "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it exactly; the idea's own details still apply:\n" + arrangement
+                text += "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it, except where the idea itself says otherwise: a facing, camera, hand or other detail the idea states wins over it:\n" + arrangement
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
         result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot, angle=angle,
@@ -843,8 +843,11 @@ def _clip_length_line(seconds):
 
 
 def _late_shots(text, seconds):
-    """Shot start times at or after the end of the clip."""
-    return [start for start in (int(minutes) * 60 + float(rest) for minutes, rest in re.findall(r"\[Shot \d+\]\s*At (\d{1,2}):(\d{2}(?:\.\d+)?)", text)) if start >= seconds]
+    """Shot start times at or after the end of the clip, and any other time written past it."""
+    stamp = lambda minutes, rest: int(minutes) * 60 + float(rest)
+    shots = [stamp(*found) for found in re.findall(r"\[Shot \d+\]\s*At (\d{1,2}):(\d{2}(?:\.\d+)?)", text)]
+    times = [stamp(*found) for found in re.findall(r"\b(?:At|By|Until|until) (\d{1,2}):(\d{2}(?:\.\d+)?)", text)]
+    return [start for start in shots if start >= seconds] + [time for time in times if time > seconds]
 
 
 def _missing_speech(lines, text):
@@ -872,7 +875,7 @@ def _h3_issues(text, mode, context):
             issues.append(f"unknown {label} reference label")
     seconds = float(context.get("duration") or 5)
     if _late_shots(text, seconds):
-        issues.append(f"a shot starts after the {seconds:.2f} second clip has ended")
+        issues.append(f"a shot or action is timed after the {seconds:.2f} second clip has ended")
     return issues
 
 
@@ -1304,8 +1307,10 @@ class ImagePromptWriter(io.ComfyNode):
             else:
                 # without this a small writer adds garments that then contradict the act
                 user_text += "\n\nA person the request gives no clothing is fully naked: write them as naked and mention no garment at all, not even to say it is absent."
-        if directions:
-            user_text += "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions."
+        # with its own sound call the picture writer never sees the sound: a small writer draws whatever it reads, a humming fridge included
+        sound_brief = "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions." if directions else ""
+        if not sound_sections:
+            user_text += sound_brief
         if prompt.get("origin") == "advanced":
             user_text = _advanced.INSTRUCTION + (_advanced.VIDEO_INSTRUCTION if cls.H3 else "") + "\n\n" + user_text
         if preset == "MOSS Image Edit":
@@ -1371,8 +1376,9 @@ class ImagePromptWriter(io.ComfyNode):
                     if prompt.get("source") == "action":
                         text = _grounded_h3(text, user_text)
                     if sound_sections:
-                        sound_user = ("Name the sound for this clip." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
-                                      + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text)
+                        # the video model draws every source the sound names: an invented fan or fridge hum shows up in the room
+                        sound_user = ("Name the sound for this clip. Every sound comes from a person, an action or a thing the clip already shows; add no other source such as a fan, fridge, traffic or rain." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
+                                      + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text + sound_brief)
                         for retry in range(2):
                             print("[PromptForge] H3 writer, call 2 of 2: the sound." if not retry else "[PromptForge] H3 writer: the sound only repeated the direction; writing it again.", flush=True)
                             audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,

@@ -20,6 +20,8 @@ Continuity:
 - A clip is CONTINUE when it carries straight on from the clip before as the same unbroken shot. Use CUT only when the prompt asks for a cut or the place or time changes.
 - Every clip begins exactly where the clip before ended: same people, positions, poses, objects in hands, clothes and camera view. "end" of one clip and "start" of the next describe the same instant.
 - Nothing appears, disappears or changes without an action that shows it. Keep track of what each person holds, wears and where they stand, and of how things changed in earlier clips.
+- Keep track of every person's posture (standing, sitting, kneeling, lying on the back or front, on all fours). "start" and "end" give each person's posture, and when it changes the action shows that person's own move into the new one. A position named by its name (cowgirl, doggy style, missionary and the like) is spelled out once where it begins: who lies, kneels or sits where, facing which way, and where each person's hands are, as the prompt gives them.
+- Pace the video: a move into a new position takes about three seconds and each position needs about five seconds of its own action. Give a clip at most one change of position; when the video prompt holds more changes than the clips can carry this way, start a clip with the change instead of cramming two into one, and give the ending its own seconds.
 - The camera only changes by moving: say how it moves and where it stops. After a close view, say what comes back into frame, naming the people, objects and background that were there before.
 - Each clip names every person by the same full description with woman, man, girl or boy in it ("the grey-haired woman baker", never just "the baker" or "she" alone). Everyone keeps the sex, age, looks and clothes the prompt gives them.
 
@@ -28,7 +30,7 @@ ABOUT: two or three sentences on what happens over the whole video, from beginni
 CHARACTERS: every person as woman, man, girl or boy with age, face, hair, body and clothes, one sentence or two each; name the reference that shows them
 PLACE: the place, its fixed objects and where they stand
 LOOK: the light, colours and visual style
-SOUNDSCAPE: the background sound that runs under the whole video
+SOUNDSCAPE: the background sound that runs under the whole video, only from things the prompt or PLACE already has
 MUSIC: the score, or N/A when the prompt asks for none
 REFERENCES:
 one line per reference as "name: what it shows, to keep the same", or N/A without references
@@ -116,16 +118,13 @@ def parse(reply, lengths, cuts=True):
 
 
 def left_out(script, planned):
-    """What of the video prompt no clip carries: a spoken line missing from the actions, or several of its words."""
+    """What of the video prompt no clip carries: (spoken lines missing from the actions, its words that are missing when several are)."""
     clips = "\n".join(part["text"] for part in planned["parts"])
-    faults = [f'the spoken line "{line}" is in no clip\'s action' for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', script)
-              if line.strip(" .,!?").lower() not in clips.lower()]
+    lines = [line for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', script) if line.strip(" .,!?").lower() not in clips.lower()]
     clips += "\n" + story_of(planned)
     # "pours" is carried by "pouring" and "rainy" by "rain"
     words = [word for word in _dropped_facts(script, clips) if not re.search(rf"(?i)\b{re.sub(r'(?:ing|ed|es|s|y)$', '', word)}", clips)]
-    if len(words) >= 3:
-        faults.append("no clip carries these parts of the video prompt: " + ", ".join(words))
-    return faults
+    return lines, words if len(words) >= 3 else []
 
 
 def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
@@ -155,9 +154,15 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                               options.get("thinking_tokens", 2048))
             # a small writer marks a cut where the camera only has to move, which is seen as a jump in the video
             planned = parse(reply, lengths, bool(_CUT_ASKED.search(auto["script"])))
-            faults = planned[1] + left_out(auto["script"], planned[0]) if planned else [f"it did not come back as {len(lengths)} clips"]
-            if planned and (best is None or len(faults) < len(best[1])):
-                best = planned[0], faults
+            faults = [f"it did not come back as {len(lengths)} clips"]
+            if planned:
+                lines, words = left_out(auto["script"], planned[0])
+                faults = planned[1] + [f'the spoken line "{line}" is in no clip\'s action' for line in lines] + (
+                    ["no clip carries these parts of the video prompt: " + ", ".join(words)] if words else [])
+                # every dropped word counts, so a plan that loses a whole act never beats one with two small faults
+                score = len(planned[1]) + len(lines) + len(words)
+                if best is None or score < best[2]:
+                    best = planned[0], faults, score
             if not faults:
                 break
             wrong = "\n\nYour last reply was not usable: " + "; ".join(faults) + "."
