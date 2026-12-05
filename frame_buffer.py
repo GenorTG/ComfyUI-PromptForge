@@ -34,11 +34,22 @@ def empty(shape, dtype, device="cpu"):
         model_management.free_pins(shortfall, evict_active=True)
     if size + HEADROOM <= psutil.virtual_memory().available:
         return torch.empty(shape, dtype=dtype)
+    buffer = on_disk(shape, dtype)
+    if buffer is None:
+        free = shutil.disk_usage(folder_paths.get_temp_directory()).free
+        raise ValueError(f"[PromptForge] a {size / 1024 ** 3:.1f} GB clip fits neither in free RAM nor on the disk of the temp folder ({free / 1024 ** 3:.1f} GB free).")
+    print(f"[PromptForge] low RAM: keeping a {size / 1024 ** 3:.1f} GB clip in the temp folder instead.")
+    return buffer
+
+
+def on_disk(shape, dtype):
+    """A CPU buffer kept in a file in the temp folder, paged in and out by the system; None when the disk has no room for it."""
+    count = math.prod(shape)
+    size = count * model_management.dtype_size(dtype)
     folder = folder_paths.get_temp_directory()
     os.makedirs(folder, exist_ok=True)
-    free = shutil.disk_usage(folder).free
-    if size + DISK_SPARE > free:
-        raise ValueError(f"[PromptForge] a {size / 1024 ** 3:.1f} GB clip fits neither in free RAM nor on the disk of the temp folder ({free / 1024 ** 3:.1f} GB free).")
+    if size + DISK_SPARE > shutil.disk_usage(folder).free:
+        return None
     path = os.path.join(folder, f"promptforge_frames_{uuid.uuid4().hex}.bin")
     with open(path, "wb") as file:
         if hasattr(os, "posix_fallocate"):
@@ -50,5 +61,4 @@ def empty(shape, dtype, device="cpu"):
         os.unlink(path)  # the mapping keeps the data and the space returns when the frames are dropped
     except OSError:
         pass  # Windows keeps mapped files; ComfyUI empties the temp folder when it starts
-    print(f"[PromptForge] low RAM: keeping a {size / 1024 ** 3:.1f} GB clip in the temp folder instead.")
     return buffer

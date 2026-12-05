@@ -7,7 +7,8 @@ import comfy.model_management
 from server import PromptServer
 
 from . import h3_runs
-from .prompting import _dropped_facts, _services, _write, writer_from_pipe
+from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _dropped_facts, _named_act, _services,
+                        _write, writer_from_pipe)
 
 SYSTEM = """You are the director of one long video that is filmed as consecutive clips by a video model. You write the shooting script: the user's video prompt split into exactly the number of clips asked for, in order. The model that films a clip reads only that clip's lines, so each clip must be complete and precise, and the clips must read as one continuous film.
 
@@ -28,8 +29,8 @@ Continuity:
 Reply in exactly this form and nothing else. CHARACTERS, PLACE and LOOK are added to every clip, so they hold only what never changes: no camera, framing or shot size, no actions, poses or momentary positions.
 ABOUT: two or three sentences on what happens over the whole video, from beginning to end
 CHARACTERS: every person as woman, man, girl or boy with age, face, hair, body and clothes, one sentence or two each; name the reference that shows them
-PLACE: the place, its fixed objects and where they stand
-LOOK: the light, colours and visual style
+PLACE: the place, its fixed objects and where they stand: the one the prompt names, never the plain backdrop a reference picture of a person was taken against
+LOOK: the light, colours and visual style of that place
 SOUNDSCAPE: the background sound that runs under the whole video, only from things the prompt or PLACE already has
 MUSIC: the score, or N/A when the prompt asks for none
 REFERENCES:
@@ -139,6 +140,12 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     if assets:
         request.append("Reference material, call people and things by these names:\n" + "\n".join(assets))
     request.append("Video prompt:\n" + auto["script"].strip())
+    # each act the prompt names, in its order: a small writer otherwise stages a blowjob like cunnilingus
+    acts = dict.fromkeys(label for clause in re.split(r"(?i)\bthen\b|[.;]", auto["script"]) if (label := _named_act(clause, "h3")))
+    if acts:
+        request.append(_POSITION_REFERENCE.strip() + "\n" + "\n\n".join(_action_text(f"h3: {label}", ("", "", ""), "", "auto") for label in acts))
+    if _CUMSHOT.search(auto["script"]):
+        request.append(_CUMSHOT_NOTE.strip())
     if rejected:
         request.append(rejected)
     service = _services()
@@ -171,9 +178,21 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     finally:
         encoder.release()
     if best:
+        planned, script = best[0], auto["script"]
         for name in ("characters", "place", "look"):
-            best[0][name] = without_views(best[0].get(name, ""))
-        return best[0]
+            planned[name] = without_views(planned.get(name, ""))
+        # the clip writer takes the plan as the request, so what the plan invents is cut here
+        if _EXPLICIT.search(script) and not images and not _GARMENT.search(script):
+            planned["characters"] = _drop_clauses(planned["characters"], _GARMENT)
+        heard = {word.lower() for word in _AMBIENT_SOURCE.findall(script + " " + planned["place"])}
+        invented = {word.lower() for word in _AMBIENT_SOURCE.findall(" ".join([planned.get("soundscape", "")] + [part.get("sound", "") for part in planned["parts"]]))} - heard
+        if invented:
+            sources = re.compile(r"(?i)\b(?:" + "|".join(map(re.escape, sorted(invented))) + r")\b")
+            planned["soundscape"] = _drop_clauses(planned.get("soundscape", ""), sources)
+            for part in planned["parts"]:
+                if part.get("sound"):
+                    part["sound"] = _drop_clauses(part["sound"], sources)
+        return planned
     raise ValueError(f"The writer model could not split the video into {len(lengths)} clips. Use a longer clip length, a stronger writer, or raise its max_tokens.")
 
 

@@ -21,7 +21,7 @@ from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio
 from .. import frame_buffer, minimax_decode, video_save, unified_loader as loader
 from ..h3_generate import chunk_attention, chunk_feed_forward
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
-from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input, snap
+from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_ALL, RANDOM_TRAINED, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input, snap
 from .shared import expand_tokens, free_vram, retry_unloaded
 from .upscale import find_h3_model
 # the sequence nodes use these same encode/sample/upscale/refine/decode/join services
@@ -93,7 +93,7 @@ class H3Format(io.ComfyNode):
         return schema("FORMAT", "Format", [Pipe.Input("pipe", optional=True), io.Int.Input("width", default=1344, min=32, max=16384, step=32),
             io.Int.Input("height", default=768, min=32, max=16384, step=32),
             io.Float.Input("seconds", default=5.0, min=0.01, max=3600, step=0.1),
-            io.Combo.Input("aspect", options=[*ASPECT_NAMES, CLOSEST, RANDOM, "custom"], default="custom",
+            io.Combo.Input("aspect", options=[*ASPECT_NAMES, CLOSEST, RANDOM_ALL, RANDOM_TRAINED, "custom"], default="custom",
                            tooltip="Width to height; orientation turns it upright. custom uses width and height. " + ASPECT_TOOLTIP + " " + RANDOM_TOOLTIP),
             io.Float.Input("megapixels", default=1.0, min=0.01, max=64, step=0.1),
             io.Combo.Input("orientation", options=["landscape", "portrait", RANDOM], default="landscape", tooltip=RANDOM_TOOLTIP), *reference_inputs(), seed_input(),
@@ -110,7 +110,7 @@ class H3Format(io.ComfyNode):
     def execute(cls, pipe=None, width=1344, height=768, seconds=5.0, aspect="custom", megapixels=1.0, orientation="landscape", image=None, mask=None, seed=0, divisible_by="32"):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         if aspect != "custom":
-            aspect, orientation = pick_random(aspect, orientation, seed)
+            aspect, orientation = pick_random(aspect, orientation, seed, pipe["family"])
         closest = aspect == CLOSEST
         if closest:
             aspect, orientation = closest_aspect(pipe, image, mask)
@@ -752,7 +752,8 @@ def join_audio(left, right, shared, rate):
     return fill_hole(blended, left.shape[-1], rate)
 
 
-def join(previous, current, overlap_frames=0, transition="crossfade", level=True):
+def join(previous, current, overlap_frames=0, transition="crossfade", level=True, out=None):
+    """previous and current as one clip; `out` is a buffer to write it into when it is long enough, and may already start with previous."""
     checked(previous)
     checked(current)
     left, la = require(previous, "images", "audio")
@@ -763,7 +764,9 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
         raise ValueError("Join requires matching decoded dimensions.")
     n = min(max(0, overlap_frames), left.shape[0], right.shape[0])
     kept = left.shape[0] - n
-    images = frame_buffer.empty((kept + right.shape[0], *left.shape[1:]), left.dtype, left.device)
+    total = kept + right.shape[0]
+    images = out[:total] if out is not None and out.shape[0] >= total and out.shape[1:] == left.shape[1:] and out.dtype == left.dtype \
+        else frame_buffer.empty((total, *left.shape[1:]), left.dtype, left.device)
     # only the start of the new part is ever corrected or blended, so only that is held a second time
     edge = n or min(4, left.shape[0], right.shape[0])
     fade = max(2 * edge, 24)
@@ -771,7 +774,8 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
     head = right[:changed].to(left, copy=True)
     if level:
         head = match_levels(left[-edge:], repair_stalls(deflicker(head, n + 36), n + 36), fade)
-    images[:kept] = left[:kept]
+    if images.data_ptr() != left.data_ptr():
+        images[:kept] = left[:kept]
     if n and transition == "crossfade":
         weight = torch.linspace(0, 1, n, device=left.device, dtype=left.dtype).view(-1, 1, 1, 1)
         images[kept:left.shape[0]] = left[kept:] * (1 - weight) + head[:n] * weight

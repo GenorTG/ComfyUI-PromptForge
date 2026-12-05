@@ -1933,6 +1933,9 @@ class PROMPTFORGE_Model:
                 settings.update(_auto_gguf_path_settings(path, quantization, mmproj))
             else:
                 settings.update(_auto_gguf_settings(entry, quantization, mmproj))
+                if quantization == "auto":
+                    # the quant is picked when the writer loads: only then are the pictures and the free VRAM known
+                    settings["quantization"] = "auto"
         elif source == "safetensors":
             settings.update(_auto_safetensors_settings(_resolve_model_entry(safetensors_model), _local_model_option(safetensors_model) or local))
         for key, value in (
@@ -1945,7 +1948,7 @@ class PROMPTFORGE_Model:
         if source == "GGUF":
             entry, _ = _gguf_target(gguf_model, settings.get("quantization", quantization))
             chosen = settings.get("quantization", quantization)
-            if entry is not None and _find_gguf(entry, chosen, download=False, exact=True) is None:
+            if entry is not None and _find_gguf(entry, chosen, download=False, exact=chosen != "auto") is None:
                 print(f"[PromptForge] {gguf_model} ({chosen}) is not local; it will download on first use.")
         elif source == "safetensors":
             resolved = _resolve_model_entry(safetensors_model)
@@ -2421,7 +2424,7 @@ class PROMPTFORGE_PromptEnhancer:
             if entry is None:
                 raise ValueError(f"[PromptForge] '{model_name}' is a safetensors catalog entry; pick a [gguf] option for the GGUF engine.")
             if entry is not None:
-                exact = _find_gguf(entry, quantization, download=False, exact=True)
+                exact = _find_gguf(entry, quantization, download=False, exact=quantization != "auto")
                 if exact is not None:
                     gguf_path = exact
                 else:
@@ -2452,6 +2455,22 @@ class PROMPTFORGE_PromptEnhancer:
         if estimated > n_ctx:
             n_ctx = -(-estimated // 1024) * 1024
             print(f"[PromptForge] this request needs about {estimated} tokens; context raised from {int(context_size)} to {n_ctx} so nothing is cut off.")
+
+        if entry is not None and quantization == "auto" and int(gpu_layers) < 0:
+            # a finer quant with layers on the CPU writes several times slower than a coarser one held whole (Q8 with pictures on 16 GB: 11 vs 135 tok/s)
+            try:
+                room = torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved()
+            except Exception:
+                room = 0
+            if room and _gguf_memory_estimate(gguf_path, n_ctx, -1, mmproj) > room:
+                # the coarsest local quant when none fits whole: it leaves the fewest layers on the CPU
+                qf = entry.get("quant_files") or {}
+                coarser = [path for key in GGUF_QUANT_ORDER[GGUF_QUANT_ORDER.index(next((k for k in qf if qf[k] == gguf_path.name), "q8")) + 1:]
+                           if (path := _find_gguf(entry, key, download=False, exact=True)) is not None]
+                if coarser:
+                    smaller = next((path for path in coarser if _gguf_memory_estimate(path, n_ctx, -1, mmproj) <= room), coarser[-1])
+                    print(f"[PromptForge] {gguf_path.name} does not fit the free VRAM whole; writing with {smaller.name}.")
+                    gguf_path = smaller
 
         kv_type = _kv_type_value(kv_cache_type)
         flash_types = {"auto": -1, "on": 1, "off": 0}
@@ -2517,7 +2536,8 @@ class PROMPTFORGE_PromptEnhancer:
                     fit = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj)
                     if llama_kwargs["n_gpu_layers"] < 0 or fit < llama_kwargs["n_gpu_layers"]:
                         llama_kwargs["n_gpu_layers"] = fit
-                        print(f"[PromptForge] a {n_ctx}-token context does not fit the free VRAM with every layer; using {fit} GPU layers.")
+                        print(f"[PromptForge] a {n_ctx}-token context does not fit the free VRAM with every layer; using {fit} GPU layers "
+                              f"({free_bytes / 2**30:.1f} GB free, {torch.cuda.memory_allocated() / 2**30:.1f} GB still held by ComfyUI tensors).")
                         # the CPU layers wait on their slowest thread: a quarter of the logical cores beat all of them (5900X: 35 vs 30 tok/s)
                         llama_kwargs["n_threads"] = llama_kwargs["n_threads_batch"] = max(4, (os.cpu_count() or 4) // 4)
 

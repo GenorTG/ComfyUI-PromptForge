@@ -147,9 +147,15 @@ def closest_aspect(pipe, image=None, mask=None):
     aspect = min(ASPECTS, key=lambda name: abs(math.log(ASPECTS[name] / ratio)))
     return aspect, "portrait" if height > width else "landscape"
 RANDOM = "randomize"
+RANDOM_ALL = "randomize (all)"
+RANDOM_TRAINED = "randomize (constrained)"
 # the wider banners are left to be picked by hand
 RANDOM_ASPECTS = ASPECT_NAMES[ASPECT_NAMES.index("21:9"):]
-RANDOM_TOOLTIP = "randomize picks one from this seed: the aspect from 21:9 to 1:1, the orientation from landscape and portrait."
+# the ratios each family was trained on, as in its presets; H3's from its model card
+TRAINED_ASPECTS = {"krea2": ("21:9", "16:9", "3:2", "4:3", "1:1"), "moss_image": ("21:9", "16:9", "3:2", "4:3", "1:1"),
+                   "anima": ("16:9", "3:2", "4:3", "1:1"), "minimax_image": ("16:9", "3:2", "4:3", "1:1"), "minimax_h3": ("21:9", "16:9", "4:3", "1:1")}
+RANDOM_TOOLTIP = ("randomize (all) picks the aspect from 21:9 to 1:1 from this seed; randomize (constrained) only from the ratios the model family "
+                  "was trained on. randomize on orientation picks landscape or portrait.")
 
 
 def seed_input():
@@ -157,11 +163,13 @@ def seed_input():
                         tooltip="Used by a randomize aspect or orientation.")
 
 
-def pick_random(aspect, orientation, seed):
-    """aspect and orientation with every 'randomize' replaced; the same seed gives the same picks."""
+def pick_random(aspect, orientation, seed, family):
+    """aspect and orientation with every randomize replaced; the same seed gives the same picks."""
     rng = random.Random(seed)
-    picked_aspect, picked_orientation = rng.choice(RANDOM_ASPECTS), rng.choice(("landscape", "portrait"))
-    return picked_aspect if aspect == RANDOM else aspect, picked_orientation if orientation == RANDOM else orientation
+    # a pipe of no model family has nothing to constrain to
+    pool = TRAINED_ASPECTS.get(family, RANDOM_ASPECTS) if aspect == RANDOM_TRAINED else RANDOM_ASPECTS
+    picked_aspect, picked_orientation = rng.choice(pool), rng.choice(("landscape", "portrait"))
+    return picked_aspect if aspect in (RANDOM_ALL, RANDOM_TRAINED) else aspect, picked_orientation if orientation == RANDOM else orientation
 
 
 DIVISIBLE = ["2", "4", "8", "16", "32", "64"]
@@ -187,7 +195,7 @@ class ImageFormat(io.ComfyNode):
                            tooltip="How the size is chosen: a family or generic resolution list, aspect ratio + megapixels, or exact width and height."),
             io.Combo.Input("preset", options=[*PRESETS, *GENERIC], default="krea square 1024x1024",
                            tooltip="Named size for the presets and generic modes. Family presets follow each model's own training sizes."),
-            io.Combo.Input("aspect", options=[*ASPECTS, CLOSEST, RANDOM, "custom"], default="1:1", tooltip=ASPECT_TOOLTIP + " " + RANDOM_TOOLTIP),
+            io.Combo.Input("aspect", options=[*ASPECTS, CLOSEST, RANDOM_ALL, RANDOM_TRAINED, "custom"], default="1:1", tooltip=ASPECT_TOOLTIP + " " + RANDOM_TOOLTIP),
             io.Float.Input("megapixels", default=1.0, min=0.01, max=64.0, step=0.1),
             io.Combo.Input("orientation", options=["landscape", "portrait", RANDOM], tooltip=RANDOM_TOOLTIP),
             io.Int.Input("width", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=8),
@@ -200,7 +208,7 @@ class ImageFormat(io.ComfyNode):
                 orientation="landscape", width=1024, height=1024, batch_size=1, model=None, image=None, mask=None, seed=0, divisible_by="32"):
         pipe = image_pipe(take(ensure_pipe(pipe, model=model), model=model))
         if sizing == "megapixels":
-            aspect, orientation = pick_random(aspect, orientation, seed)
+            aspect, orientation = pick_random(aspect, orientation, seed, pipe["family"])
         if sizing == "megapixels" and aspect == CLOSEST:
             aspect, orientation = closest_aspect(pipe, image, mask)
         entry = (GENERIC if sizing == "generic" else PRESETS).get(preset)

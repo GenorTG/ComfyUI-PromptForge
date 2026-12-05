@@ -260,7 +260,7 @@
   "15": {
     "class_type": "PROMPTFORGE_V2_PERFORMANCE",
     "inputs": {
-      "attention": "as loaded",
+      "attention": "comfy kitchen attention",
       "ffn_chunks": 2,
       "sparse_attention": false,
       "keep_percent": 10.0,
@@ -280,12 +280,12 @@
   "16": {
     "class_type": "PROMPTFORGE_V2_H3_SPEEDUP",
     "inputs": {
-      "sol_attention": true,
+      "sol_attention": false,
       "sol_tau": 1.3,
       "sol_start_percent": 0.2,
       "sol_end_percent": 1.0,
       "sol_extra_tokens": 256,
-      "attention_backend": "as loaded",
+      "attention_backend": "comfy kitchen int8",
       "keep_models_for_first_pass": false,
       "log_to_console": true,
       "pipe": [

@@ -10,7 +10,7 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py show ID                     nodes, safe settings and wiring
     python tools/workflows.py upgrade ID                  give older PromptForge nodes their new settings
     python tools/workflows.py director ID                 merge a multipart H3 chain into one Director node and arrange the workflow around it
-    python tools/workflows.py apply ID plan.json          edit: set, mode, move, size, title, add, connect, disconnect, remove
+    python tools/workflows.py apply ID plan.json          edit: set, director, mode, move, size, title, add, connect, disconnect, remove
     python tools/workflows.py tidy ID                     grow nodes to the height their settings need, push overlapping nodes apart and grow groups around them
     python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
     python tools/workflows.py guide ID                    add or refresh the how-to note on the left of a PromptForge workflow
@@ -645,6 +645,16 @@ class Editor:
         if isinstance(named, dict):
             named[name] = value
 
+    def director(self, node, section, key, value):
+        """One technical setting saved on a Director, the rest of what it saved left as it is."""
+        node = self.node(node)
+        if node.get("type") != DIRECTOR:
+            raise Refused(f"Node {node['id']} is not a Director.")
+        index, _ = self.widget(node, "settings")
+        saved = json.loads(node["widgets_values"][index] or "{}")
+        saved.setdefault(section, {})[key] = value
+        self.set(node["id"], "settings", json.dumps(saved, ensure_ascii=False), replace=True)
+
     def mode(self, node, mode):
         self.node(node)["mode"] = MODES[mode]
 
@@ -731,7 +741,7 @@ class Editor:
         for step, operation in enumerate(plan, 1):
             arguments = dict(operation)
             name = arguments.pop("op", None)
-            if name not in ("set", "mode", "move", "size", "title", "add", "connect", "disconnect", "remove"):
+            if name not in ("set", "director", "mode", "move", "size", "title", "add", "connect", "disconnect", "remove"):
                 raise Refused(f"Step {step}: unknown op.")
             if name == "add" and "as" in arguments:
                 arguments["name"] = arguments.pop("as")

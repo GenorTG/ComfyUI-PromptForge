@@ -18,7 +18,7 @@ from comfy_api.latest import io
 from server import PromptServer
 from comfy_extras import nodes_minimax_h3 as core
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
-from .. import video_save
+from .. import frame_buffer, video_save
 
 Pipe = io.Custom(PIPE)
 Writer = io.Custom("PROMPTFORGE_V2_WRITER_MODEL")
@@ -470,6 +470,10 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     keep_first = second_pass and save_first_pass
     runs = h3_runs.folder(run_name)
     rendered, abandoned = 0, False
+    # the joined video is written into one file the length of the whole plan: it does not grow in RAM with every part,
+    # and the parts before are not copied again at each join
+    capacity = sum(round(entry["seconds"] * fmt["fps"]) + 128 for entry in plan)
+    video_out = first_out = None
 
     def status(message):
         print(f"[PromptForge] {message}", flush=True)
@@ -478,6 +482,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
 
     # ComfyUI keeps the last run's frames until RAM runs out, and a long video then renders from swap: let go of everything this run does not reuse
     comfy.memory_management.extra_ram_release(psutil.virtual_memory().total)
+    dtype = None
     for index in range(len(clips), len(plan)):
         comfy.model_management.throw_exception_if_processing_interrupted()
         part = plan[index]
@@ -532,7 +537,10 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
             decoded = h3.decode(restore(working, record, tensors), **pipe["settings"].get("decode", {}))
             # Only decoded clips are retained for resume and continuity: a retained model patcher's refcount would pin
             # staged weights in VRAM, and two decoded clips on the card OOM a 16 GB GPU
-            decoded = evolve(decoded, artifacts={"images": decoded["artifacts"]["images"].to("cpu"), "take": record["take"]},
+            images = decoded["artifacts"]["images"]
+            # the joined video is copied whole at every join: in float32 a long one pushes the model weights out of RAM
+            dtype = dtype or frame_buffer.video_dtype(sum(entry["seconds"] for entry in plan) * fmt["fps"] * images[0].numel())
+            decoded = evolve(decoded, artifacts={"images": images.to("cpu", dtype), "take": record["take"]},
                              invalidate=("model", "clip", "vae", "audio_vae", "decode_vae", "latent", "positive", "negative", "first_pass_audio"))
             comfy.model_management.unload_all_models()
             comfy.model_management.soft_empty_cache()
@@ -590,11 +598,15 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         if keep_first and "first_video" in tensors and (index == 0 or first_pass is not None):
             first = h3.decode(restore(working, record, tensors, "first_video"), **pipe["settings"].get("decode", {}))
             first = {**first, "artifacts": {"images": first["artifacts"]["images"].to("cpu"), "audio": first["artifacts"]["audio"]}}
-            first_pass = h3.join(first_pass, first, join_overlap, transition, level) if first_pass is not None else first
+            if first_pass is not None and first_out is None:
+                first_out = frame_buffer.on_disk((capacity, *first_pass["artifacts"]["images"].shape[1:]), first_pass["artifacts"]["images"].dtype)
+            first_pass = h3.join(first_pass, first, join_overlap, transition, level, first_out) if first_pass is not None else first
             del first
         else:
             first_pass = None
-        assembled = h3.join(assembled, decoded, join_overlap, transition, level) if assembled is not None else decoded
+        if assembled is not None and video_out is None:
+            video_out = frame_buffer.on_disk((capacity, *assembled["artifacts"]["images"].shape[1:]), assembled["artifacts"]["images"].dtype)
+        assembled = h3.join(assembled, decoded, join_overlap, transition, level, video_out) if assembled is not None else decoded
         scene_color = decoded["artifacts"]["images"][::4].float().mean((0, 1, 2)) if cut or not clips else clips[-1]["artifacts"]["scene_color"]
         # only the ending is needed again, to go on from and to preview the join: whole parts held twice push a long video into swap
         ending = decoded["artifacts"]["images"][-(continuity.get("carried_frames", 22) + 48):].clone()

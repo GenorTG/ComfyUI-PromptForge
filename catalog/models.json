@@ -374,7 +374,8 @@
       "quant_files": {
         "q4": "Qwen3.8-9B-Distill-uncensored-heretic.Q4_K_M.gguf",
         "q5": "Qwen3.8-9B-Distill-uncensored-heretic.Q5_K_M.gguf",
-        "q6": "Qwen3.8-9B-Distill-uncensored-heretic.Q6_K.gguf"
+        "q6": "Qwen3.8-9B-Distill-uncensored-heretic.Q6_K.gguf",
+        "q8": "Qwen3.8-9B-Distill-uncensored-heretic.Q8_0.gguf"
       },
       "avail_match": ["Distill-uncensored-heretic"]
     },

@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw
 from comfy_api.latest import io, ui
 
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
+from . import lorebook as _lorebook
 
 
 Pipe = io.Custom(PIPE)
@@ -148,14 +149,16 @@ _NAMED_SHOTS = (("wide shot", re.compile(r"(?i)(?<!not a )(?<!no )\bwide[- ](?:a
 
 
 # a position or act named in an idea gets the arrangement the action library holds for it, so the bodies are placed right without spelling it out
+# the H3 library names its oral acts the other way round
+_H3_ACT_NAMES = {"kneeling blowjob": "blowjob, kneeling", "lying blowjob": "blowjob, lying between the legs"}
 _ACT_ALIASES = {"doggy style": ("doggy", "doggystyle"), "spooning": ("spoon position",), "69": ("sixty-nine", "sixty nine"), "prone bone": ("pronebone",)}
 
 
 # a pose told in plain words rather than by name gets the same arrangement, when the request is tagged explicit
 _PLAIN_ACTS = (("doggy style", re.compile(r"(?is)(?:on all fours|hands and knees).{0,100}behind her|behind her.{0,100}(?:on all fours|hands and knees)")),
                ("missionary", re.compile(r"(?is)(?:lies|lying|on) (?:flat )?on her back.{0,120}(?:on top of her|between her (?:legs|thighs))|on top of her.{0,120}between her (?:legs|thighs)")),
-               ("cunnilingus", re.compile(r"(?is)\b(?:cunnilingus|(?:face|mouth|tongue|head) between her (?:thighs|legs)|(?:licks|eats|kisses) her (?:pussy|vulva|clit\w*)|eating her out)\b")),
-               ("kneeling blowjob", re.compile(r"(?is)\b(?:blow ?job|fellatio|(?:takes|sucks|licks|has) (?:his )?(?:penis|cock|dick|shaft)|penis in her mouth)\b")),
+               ("cunnilingus", re.compile(r"(?is)\b(?:cunnilingus|(?:face|mouth|tongue|head) between her (?:thighs|legs)|(?:licks|eats|kisses) her (?:pussy|vulva|clit\w*)|eat(?:s|ing)? her out|ate her out|go(?:es|ing)? down on her)\b")),
+               ("kneeling blowjob", re.compile(r"(?is)\b(?:blow ?job|fellatio|deepthroat\w*|suck(?:s|ing|ed)? (?:him|his) off|go(?:es|ing)? down on him|(?:takes|sucks|licks|has) (?:his )?(?:penis|cock|dick|shaft)|penis in her mouth)\b")),
                ("cowgirl", re.compile(r"(?is)(?:he lies|lying|on) on his back.{0,100}(?:she (?:straddles|rides|sits on)|riding him|straddling him)|(?:straddles|riding|straddling) him.{0,100}on his back")))
 
 
@@ -166,6 +169,7 @@ def _named_act(text, kind):
         if _EXPLICIT.search(text) and pattern.search(text):
             if tail == "kneeling blowjob" and re.search(r"(?i)\b(?:lies|lying)\b", text):
                 tail = "lying blowjob"
+            tail = _H3_ACT_NAMES.get(tail, tail) if kind == "h3" else tail
             label = next((label for label in _store.labels(kind) if label.split(" - ", 1)[-1].lower() == tail), None)
             if label:
                 return label
@@ -220,6 +224,15 @@ def _low_position(request):
         return ""
     # a line of lettering or a sign that "sits" somewhere is no one's position
     return next((found.group(0) for found in _LOW_POSITION.finditer(request) if not _LETTERED.search(request, 0, found.start())), "")
+
+
+# a small writer has semen appear while he is still inside her, and the video model then lets it come from anywhere
+_CUMSHOT = re.compile(r"(?i)\b(?:cum(?:s|ming)?|ejaculat\w*|shoots? (?:his )?(?:load|semen)) (?:on|onto|over|all over|across)\b|\bcumshot\b")
+_CUMSHOT_NOTE = ("\n\nCumshot: first he pulls out and holds his penis in his hand pointed at the named place; then white semen leaves the tip of the penis in strands "
+                 "and lands there, thick, white and glossy, and stays where it lands. The act before it stops. Nothing comes from anywhere but the tip of the penis. "
+                 "The pull-out ends the penetration: any rule that the shaft stays inside her holds only until then. Afterwards there is one penis, in his hand, "
+                 "and nothing is inside her.")
+_POSITION_REFERENCE = "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it, except where the idea itself says otherwise: a facing, camera, hand or other detail the idea states wins over it:\n"
 
 
 def _position_note(request):
@@ -535,7 +548,7 @@ class ImagePrompt(io.ComfyNode):
             text += _camera_note(shot, angle)
             if label:
                 arrangement = _action_text(f"{'h3' if cls.H3 else 'image'}: {label}", ("", "", "") if cls.H3 else ("", ""), "", "auto")
-                text += "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it, except where the idea itself says otherwise: a facing, camera, hand or other detail the idea states wins over it:\n" + arrangement
+                text += _POSITION_REFERENCE + arrangement
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
         result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot, angle=angle,
@@ -700,9 +713,11 @@ _H3_EMPTY_REF = re.compile(r"\s*\((?:appears in|the first frame of|from)?\s*\)")
 
 _FACT_STOP = set("""that this with from into onto over under while being then than their there these those would could should about after before also just very some such only same exact
 exactly form provided image picture photo now but and the her his she for are was were has have had who whom which what when where each every other another like make made show shows
-showing scene style realistic more most much many them they your you its not never without within between through while during still again here keep keeps kept look looks looking""".split())
+showing scene style realistic more most much many them they your you its not never without within between through while during still again here keep keeps kept look looks looking
+gives give gave giving until gets get getting does doing""".split())
 _FACT_SYNONYMS = [{"naked", "nude", "bare", "unclothed", "undressed", "topless", "bottomless", "unclad"}, {"blushing", "blush", "flushed", "flush", "reddened", "crimson", "embarrassed", "embarrassment", "embarassment"},
-                  {"fucked", "fucking", "sex", "penetrating", "penetrated", "thrusting", "inside", "behind"}, {"students", "student", "classmates", "pupils", "classroom", "class"},
+                  {"fucks", "fuck", "fucked", "fucking", "sex", "penetrating", "penetrated", "thrusting", "inside", "behind"},
+                  {"blowjob", "fellatio", "sucks", "sucking", "deepthroat", "deepthroats", "oral"}, {"cums", "cum", "cumming", "orgasm", "orgasms", "climax", "climaxes", "ejaculates"}, {"students", "student", "classmates", "pupils", "classroom", "class"},
                   {"teacher", "professor", "lecturer", "instructor"}, {"breasts", "breast", "chest", "boobs"}, {"ass", "butt", "buttocks", "rear", "bottom"},
                   {"panting", "gasping", "breathless", "breathing"}, {"toes", "toe", "feet", "foot"}, {"staring", "stare", "watching", "looking", "gazing"}]
 
@@ -893,7 +908,9 @@ _PICTURE_EDIT = ("Begin with the instruction that edits <Picture 1>, calling eve
 _REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
 
 
-_EXPLICIT = re.compile(r"\b(?:nsfw|nude|naked|topless|bottomless|sex|sexual|explicit|erotic|porn\w*|fuck\w*|cock|dick|penis|pussy|vagina|vulva|clit\w*|cum|cumming|blowjob|handjob|anal|nipples?|breasts?|boobs?|tits|orgasm\w*|masturbat\w*|genitals?|penetrat\w*|intercourse|fellatio|cunnilingus|deepthroat|creampie|ejaculat\w*|erect|thrust\w*|doggy[- ]?style|prone bone|missionary(?= position| style)|(?<=in )missionary|(?:enter|enters|entering|inside) (?:her|him))\b", re.I)
+# a small writer turns cowgirl or doggy into anal sex on its own
+_ANAL = re.compile(r"(?i)\b(?:anal(?:ly)?|ass[- ]?fuck\w*|butt[- ]?fuck\w*|(?:in|into|inside) her (?:ass|anus|butt))\b")
+_EXPLICIT = re.compile(r"\b(?:nsfw|nude|naked|topless|bottomless|sex|sexual|explicit|erotic|porn\w*|fuck\w*|cock|dick|penis|pussy|vagina|vulva|clit\w*|cum|cumming|blowjob|handjob|anal|nipples?|breasts?|boobs?|tits|orgasm\w*|masturbat\w*|genitals?|penetrat\w*|intercourse|fellatio|cunnilingus|deepthroat\w*|suck(?:s|ing|ed)? (?:him|his) off|creampie|ejaculat\w*|erect|thrust\w*|doggy[- ]?style|prone bone|missionary(?= position| style)|(?<=in )missionary|(?<!\ba )(?<!\bthe )missionary(?! (?:man|woman|priest|nun|work|trip|school|church)\b)|reverse cowgirl|cowgirl(?= position| style)|(?:in|rides?|riding) (?:him )?cowgirl|(?:eats?|eating|ate) (?:her|him) out|eating out|go(?:es|ing)? down on|rid(?:es|ing) him|fingering|69 position|(?:they|do|doing|in a|into a) 69|sixty[- ]nine|spitroast\w*|threesome|scissoring|rim(?:ming|job)|tit(?:job|fuck\w*)|titty ?fuck\w*|squirt\w*|(?:enter|enters|entering|inside) (?:her|him))\b", re.I)
 
 
 # the template sections that only matter when the request is sexual; a small writer copies their example lists into any prompt
@@ -902,8 +919,12 @@ _EXPLICIT_SECTIONS = re.compile(r"(?ms)^# (?:NSFW|NSFW standard|NSFW audio \(man
 _ABSENCE_TAGS = {"no humans", "no panties", "no bra", "no pants", "no shirt", "no shoes", "no socks", "no legwear"}
 
 
+_CHILD_TAG = re.compile(r"(?i)\b(?:loli|shota|child|children|kid|kids|toddler|infant|chibi|elementary|grade school(?:er)?)\b")
+
+
 def _clean_tags(text):
-    tags = [tag.strip() for tag in text.split(",")]
+    # a writer that stops using commas runs one tag on for thousands of words and the model draws noise from it
+    tags = [" ".join(tag.split()[:60]) for tag in text.split(",")]
     tags = [tag for tag in tags if tag and (tag.lower() in _ABSENCE_TAGS or not re.match(r"(?i)(?:no|not|without|never)\b", tag))]
     # "solo" next to a second person makes the model draw one of them
     if sum(int(count) for tag in tags for count in _HEAD_COUNT.findall(tag.lower())) > 1:
@@ -969,8 +990,10 @@ def _positive(line):
     return " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", line) if not _NEGATIVE.search(sentence))
 
 
-_GARMENT = re.compile(r"(?i)\b(?:bras?|lingerie|panties|thongs?|briefs|boxers|underwear|lace|stockings|garters?)\b")
+_GARMENT = re.compile(r"(?i)\b(?:bras?|bralettes?|lingerie|panties|thongs?|briefs|boxers|underwear|lace|stockings|garters?|shorts|jeans|pants|trousers|t-shirts?|shirts?|tank tops?|dress|skirts?|robe)\b")
 _NEGATED = re.compile(r"(?i)\b(?:no|without|not wearing|free of|bare of)\b")
+# sources a writer invents for room tone; the video model then draws them into the room
+_AMBIENT_SOURCE = re.compile(r"(?i)\b(?:fans?|fridge|refrigerator|air[- ]condition\w*|traffic|rain|thunder|birds?|clock|radio|television|tv|sirens?|crickets|city|street|wind)\b")
 
 
 def _drop_unrequested_garments(text, request):
@@ -979,6 +1002,20 @@ def _drop_unrequested_garments(text, request):
         return text
     kept = [sentence for sentence in re.split(r"(?<=[.!?])\s+", text) if not _GARMENT.search(sentence) or _NEGATED.search(sentence)]
     return " ".join(kept) or text
+
+
+def _drop_clauses(text, pattern):
+    """text without the clauses the pattern finds, unless they deny it: a sentence often carries the action too, so only that clause goes."""
+    def line(text):
+        kept = []
+        for sentence in re.split(r"(?<=[.!?])\s+", text):
+            clauses = [clause for clause in re.split(r"(?<=[,;\u2014])\s*", sentence) if not pattern.search(clause) or _NEGATED.search(clause)]
+            sentence = " ".join(clauses).strip().rstrip(",;\u2014").strip()
+            if sentence:
+                kept.append(sentence if sentence[-1] in ".!?:\"'" else sentence + ".")
+        return " ".join(kept)
+    # line by line, so the section headings and the paragraph layout stay
+    return "\n".join(line(text) if pattern.search(text) else text for text in text.split("\n"))
 
 
 def _is_explicit(prompt):
@@ -1279,6 +1316,18 @@ class ImagePromptWriter(io.ComfyNode):
         sound_base = _system_text(service, preset, context, "", sound_sections, negative, explicit, male, sized, length=length_words) if sound_sections else ""
         user_text = prompt["text"]
         requested = prompt.get("facts") or prompt["text"]
+        lore = pipe["settings"].get("lorebook")
+        lore_entries = []
+        if lore:
+            idea = prompt["text"].split(_POSITION_REFERENCE)[0]
+            if lore["position_reference"] == "replace":
+                user_text = requested = idea
+            lore_entries = _lorebook.matched(lore["book"], idea, lore["max_entries"])
+            if lore_entries:
+                system_base += _lorebook.section(lore_entries)
+                print("[PromptForge] lorebook: " + ", ".join(entry.get("comment") or entry["key"][0] for entry in lore_entries), flush=True)
+        if _CUMSHOT.search(requested) and not lore_entries:
+            user_text += _CUMSHOT_NOTE
         # an idea's own Sound and Music fields; an action brief and Idea Advanced already carry theirs in the text
         directions = [f"{label} direction, binding: {value.strip()}" for label, value in (("Sound", prompt.get("soundscape", "")), ("Music", prompt.get("music", "")))
                       if cls.H3 and prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and value.strip() not in ("", "N/A")]
@@ -1354,7 +1403,8 @@ class ImagePromptWriter(io.ComfyNode):
                 text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
                                        attempt_seed, max_tokens, temperature, thinking == "on",
                                        top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens)
-                if thinking == "on" and _starved(text, prompt.get("text", "")):
+                # the position reference rides along with the idea; a full prompt need not outgrow it
+                if thinking == "on" and _starved(text, prompt.get("text", "").split(_POSITION_REFERENCE)[0]):
                     print(f"[PromptForge] thinking left a reply of only {len(text.split())} words; writing it again without thinking.", flush=True)
                     direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, temperature, False,
                                        top_p, top_k, repetition_penalty, presence_penalty)
@@ -1364,6 +1414,10 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _strip_notes_echo(text)
                 if pipe["family"] == "anima":
                     text = _clean_tags(text)
+                    if explicit:
+                        # an anime model draws a young look unless told otherwise: sexual tags always come with an adult
+                        tags = [tag for tag in text.split(", ") if not _CHILD_TAG.search(tag)]
+                        text = ", ".join(tags if any(tag.lower() == "adult" for tag in tags) else ["adult"] + tags)
                 elif not cls.H3:
                     text = _drop_negations(text)
                     if explicit:
@@ -1375,18 +1429,24 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _H3_EMPTY_REF.sub("", _H3_AGE_ECHO.sub("", _h3_headings(text, mode)))
                     if prompt.get("source") == "action":
                         text = _grounded_h3(text, user_text)
+                    if explicit and not images and not _GARMENT.search(prompt.get("text", "")):
+                        text = _drop_clauses(text, _GARMENT)
                     if sound_sections:
                         # the video model draws every source the sound names: an invented fan or fridge hum shows up in the room
                         sound_user = ("Name the sound for this clip. Every sound comes from a person, an action or a thing the clip already shows; add no other source such as a fan, fridge, traffic or rain." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
                                       + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text + sound_brief)
+                        # the picture call may have written a soundscape of its own: only its description counts as shown
+                        shown = {word.lower() for word in _AMBIENT_SOURCE.findall(re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0] + user_text)}
                         for retry in range(2):
-                            print("[PromptForge] H3 writer, call 2 of 2: the sound." if not retry else "[PromptForge] H3 writer: the sound only repeated the direction; writing it again.", flush=True)
+                            print("[PromptForge] H3 writer, call 2 of 2: the sound." if not retry else "[PromptForge] H3 writer: writing the sound again.", flush=True)
                             audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
                                                    [], None, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
                             audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
-                            if "overall_soundscape" in audio_text and not _sound_echoes(audio_text, prompt):
+                            invented = sorted({word.lower() for word in _AMBIENT_SOURCE.findall(audio_text)} - shown)
+                            if "overall_soundscape" in audio_text and not _sound_echoes(audio_text, prompt) and not invented:
                                 break
-                            sound_user += "\n\nWrite overall_soundscape as your own description of what is heard in this clip: room tone, voices, foley, effects. Use the direction as a guide and never repeat it word for word."
+                            sound_user += ("\n\nNothing in the clip makes these sounds, leave them out: " + ", ".join(invented) + "." if invented else
+                                           "\n\nWrite overall_soundscape as your own description of what is heard in this clip: room tone, voices, foley, effects. Use the direction as a guide and never repeat it word for word.")
                         if "overall_soundscape" in audio_text:
                             # the dedicated sound call wins over the audio sections the picture call wrote on the side
                             text = re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0].rstrip() + "\n\n" + audio_text.strip()
@@ -1402,6 +1462,8 @@ class ImagePromptWriter(io.ComfyNode):
                         found.append(f"a {prompt['shot']} was asked for: write no close-up or upper-body wording and keep the whole figure in frame")
                     found.extend(_camera_missing(value, prompt.get("shot"), prompt.get("angle")))
                     found.extend(_position_conflict(requested, value))
+                    if _ANAL.search(value) and not _ANAL.search(requested):
+                        found.append("anal sex the request does not have: write only the act it names")
                     if cls.H3:
                         found.extend(_h3_issues(value, mode, context))
                         if _SCROTUM_AS_VULVA.search(value):
@@ -1440,7 +1502,7 @@ class ImagePromptWriter(io.ComfyNode):
                             records[-1].update(draft=records[-1]["text"], text=text, validation=issues)
                             if records[-1].get("dropped_facts"):
                                 records[-1]["dropped_facts"] = _dropped_facts(prompt.get("facts") or prompt.get("text", ""), text)
-                    writer = {"status": "valid", "model": _model_label(writer_model), "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
+                    writer = {"status": "valid", "model": _model_label(writer_model), "lorebook": [entry.get("comment") or entry["key"][0] for entry in lore_entries], "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
                               "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
                     _WRITTEN[request_key] = {"text": text, "writer": writer}
                     while len(_WRITTEN) > KEPT_PROMPTS:

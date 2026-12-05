@@ -82,3 +82,7 @@ workflows/
 # saved per-model sampler profiles
 presets/model_profiles_user.json
 presets/writer_presets_user.json
+
+# Lorebooks: only the shipped starter book is tracked
+lorebooks/*
+!lorebooks/promptforge_positions.json

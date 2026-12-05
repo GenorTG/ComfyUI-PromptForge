@@ -976,7 +976,7 @@
         "Node name for S&R": "PROMPTFORGE_V2_PERFORMANCE"
       },
       "widgets_values": [
-        "as loaded",
+        "comfy kitchen attention",
         2,
         false,
         10.0,
@@ -1031,12 +1031,12 @@
         "Node name for S&R": "PROMPTFORGE_V2_H3_SPEEDUP"
       },
       "widgets_values": [
-        true,
+        false,
         1.3,
         0.2,
         1.0,
         256,
-        "as loaded",
+        "comfy kitchen int8",
         false,
         true
       ]

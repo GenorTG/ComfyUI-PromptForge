@@ -44,9 +44,9 @@
     "class_type": "PROMPTFORGE_V2_IMAGE_FORMAT",
     "inputs": {
       "sizing": "megapixels",
-      "preset": "krea square 1024x1024",
+      "preset": "anima portrait 4:3 864x1152",
       "aspect": "4:3",
-      "megapixels": 1.5,
+      "megapixels": 1.0,
       "orientation": "portrait",
       "width": 1024,
       "height": 1024,
