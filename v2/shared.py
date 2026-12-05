@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 import comfy.model_management
+import comfy.model_prefetch
 import comfy_aimdo.model_vbar
 import folder_paths
 from aiohttp import web
@@ -23,6 +24,9 @@ DATE_FORMATS = {"yyyy": "%Y", "MM": "%m", "dd": "%d", "HH": "%H", "mm": "%M", "s
 
 def free_vram():
     """Hard release: unload every model, then empty the CUDA allocator."""
+    # ComfyUI drops its sampling buffers only between nodes; a node that samples and then decodes would keep gigabytes of them
+    comfy.model_prefetch.cleanup_prefetch_queues()
+    comfy.model_management.reset_cast_buffers()
     comfy.model_management.unload_all_models()
     comfy.model_management.free_memory(1e30, comfy.model_management.get_torch_device(), for_dynamic=True)
     gc.collect()
