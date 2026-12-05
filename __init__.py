@@ -1292,7 +1292,9 @@ def _gguf_kv_profile(path):
         value_l = per_layer(value_len)
         if kv_heads_l is None or key_l is None or value_l is None:
             return None
-        kv_bytes = sum(kv_heads_l[i] * (key_l[i] + value_l[i]) * 2 for i in range(n_layers))
+        # hybrid models (qwen35) keep a KV cache only in every interval-th layer; the others are recurrent
+        interval = int(meta.get(f"{prefix}full_attention_interval", 1))
+        kv_bytes = sum(kv_heads_l[i] * (key_l[i] + value_l[i]) * 2 for i in range(n_layers) if (i + 1) % interval == 0)
         return n_layers, kv_bytes, int(swa) if swa is not None else None
     except Exception:
         return None
@@ -2516,6 +2518,8 @@ class PROMPTFORGE_PromptEnhancer:
                     if llama_kwargs["n_gpu_layers"] < 0 or fit < llama_kwargs["n_gpu_layers"]:
                         llama_kwargs["n_gpu_layers"] = fit
                         print(f"[PromptForge] a {n_ctx}-token context does not fit the free VRAM with every layer; using {fit} GPU layers.")
+                        # the CPU layers wait on their slowest thread: a quarter of the logical cores beat all of them (5900X: 35 vs 30 tok/s)
+                        llama_kwargs["n_threads"] = llama_kwargs["n_threads_batch"] = max(4, (os.cpu_count() or 4) // 4)
 
         fallbacks = []
         if kv_type != _kv_type_value("f16"):
