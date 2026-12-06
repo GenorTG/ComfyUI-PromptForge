@@ -1,0 +1,451 @@
+{
+  "1": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_MODEL",
+    "inputs": {
+      "family": "minimax_image",
+      "model": "<SELECT_DIFFUSION_MODEL>",
+      "clip": "<SELECT_TEXT_ENCODER>",
+      "vae": "<SELECT_IMAGE_VAE>",
+      "weight_dtype": "auto",
+      "optimize_for": "balanced",
+      "clip_device": "default"
+    },
+    "_meta": {
+      "title": "Model"
+    }
+  },
+  "2": {
+    "class_type": "PROMPTFORGE_V2_LORA_STACK",
+    "inputs": {
+      "loras": "{\"filter\":\"all\",\"items\":[]}",
+      "layer_controls": "auto",
+      "seed": 0,
+      "skip_mismatched": true,
+      "balance": false,
+      "balance_floor": 0.0,
+      "pipe": [
+        "23",
+        0
+      ],
+      "model": [
+        "23",
+        1
+      ],
+      "clip": [
+        "23",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "Loras"
+    }
+  },
+  "4": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+    "inputs": {
+      "sizing": "megapixels",
+      "preset": "krea square 1024x1024",
+      "aspect": "closest to input",
+      "megapixels": 4.0,
+      "orientation": "portrait",
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1,
+      "seed": 0,
+      "pipe": [
+        "27",
+        0
+      ],
+      "model": [
+        "2",
+        1
+      ],
+      "divisible_by": "32"
+    },
+    "_meta": {
+      "title": "Format"
+    }
+  },
+  "5": {
+    "class_type": "PROMPTFORGE_V2_LOAD_IMAGE",
+    "inputs": {
+      "filename": "<INPUT_REFERENCE_1.png>",
+      "role": "reference",
+      "index": 1,
+      "enabled": true,
+      "description": "",
+      "focus": "",
+      "focus_crop": true,
+      "focus_background": "keep",
+      "focus_padding": 0.15,
+      "focus_threshold": 0.5,
+      "focus_grow": 0,
+      "focus_feather": 2,
+      "sam3_checkpoint": "auto",
+      "pipe": [
+        "2",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Source picture"
+    }
+  },
+  "13": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_ENCODE",
+    "inputs": {
+      "task": "edit",
+      "clip_skip": -1,
+      "pipe_format": true,
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1,
+      "pipe": [
+        "4",
+        0
+      ],
+      "model": [
+        "2",
+        1
+      ],
+      "text": [
+        "27",
+        1
+      ],
+      "clip": [
+        "2",
+        2
+      ],
+      "vae": [
+        "1",
+        3
+      ],
+      "latent": [
+        "4",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Encode"
+    }
+  },
+  "14": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+    "inputs": {
+      "seed": 0,
+      "steps": 6,
+      "cfg": 1.0,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "refine_denoise": 0.5,
+      "refine_steps": 3,
+      "use_nag": false,
+      "nag_phi": 4.0,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "easycache": false,
+      "easycache_threshold": 0.2,
+      "second_stage": true,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "refine_cfg": 0.0,
+      "pipe": [
+        "13",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Sampling Settings"
+    }
+  },
+  "15": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLE",
+    "inputs": {
+      "pipe_settings": true,
+      "steps": 10,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "pipe": [
+        "14",
+        0
+      ],
+      "positive": [
+        "13",
+        1
+      ],
+      "negative": [
+        "13",
+        2
+      ],
+      "latent": [
+        "13",
+        3
+      ],
+      "model": [
+        "2",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Sample"
+    }
+  },
+  "16": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
+    "inputs": {
+      "method": "auto",
+      "scale": 1.41,
+      "mode": "percent simplified",
+      "percent": 400.0,
+      "megapixels": 2.0,
+      "pipe": [
+        "15",
+        0
+      ],
+      "latent": [
+        "15",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Latent Upscale"
+    }
+  },
+  "17": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_DECODE",
+    "inputs": {
+      "pipe": [
+        "21",
+        0
+      ],
+      "vae": [
+        "1",
+        3
+      ],
+      "latent": [
+        "21",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Decode"
+    }
+  },
+  "18": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAVE",
+    "inputs": {
+      "filename_prefix": "PromptForge/minimax_swap",
+      "save": true,
+      "pipe": [
+        "17",
+        0
+      ],
+      "images": [
+        "17",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Save Image"
+    }
+  },
+  "19": {
+    "class_type": "PROMPTFORGE_V2_PRESETS",
+    "inputs": {
+      "preset_name": "",
+      "presets": "{\"schema_version\":2,\"presets\":{}}",
+      "include_text": false,
+      "pipe": [
+        "18",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Presets"
+    }
+  },
+  "20": {
+    "class_type": "PROMPTFORGE_V2_RUN_INSPECT",
+    "inputs": {
+      "pipe": [
+        "19",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Run Inspect"
+    }
+  },
+  "21": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_REFINE",
+    "inputs": {
+      "pipe": [
+        "16",
+        0
+      ],
+      "latent": [
+        "16",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Refine"
+    }
+  },
+  "22": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+    "inputs": {
+      "pipe": [
+        "17",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Compare"
+    }
+  },
+  "23": {
+    "class_type": "PROMPTFORGE_V2_SINGLE_LORA",
+    "inputs": {
+      "lora_name": "minimax_h3_image_character_swap_multiple_by_color_fro_v0.1.safetensors",
+      "enabled": true,
+      "model_strength": 1.0,
+      "clip_strength": 1.0,
+      "mlp_only": false,
+      "max_rank": 0,
+      "pipe": [
+        "1",
+        0
+      ],
+      "model": [
+        "1",
+        1
+      ],
+      "clip": [
+        "1",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "Swap LoRA"
+    }
+  },
+  "24": {
+    "class_type": "PROMPTFORGE_V2_LOAD_IMAGE",
+    "inputs": {
+      "filename": "<INPUT_CHARACTER_1.png>",
+      "role": "reference",
+      "index": 1,
+      "enabled": true,
+      "description": "",
+      "focus": "",
+      "focus_crop": true,
+      "focus_background": "keep",
+      "focus_padding": 0.15,
+      "focus_threshold": 0.5,
+      "focus_grow": 0,
+      "focus_feather": 2,
+      "sam3_checkpoint": "auto"
+    },
+    "_meta": {
+      "title": "Character 1 (red)"
+    }
+  },
+  "25": {
+    "class_type": "PROMPTFORGE_V2_LOAD_IMAGE",
+    "inputs": {
+      "filename": "<INPUT_CHARACTER_2.png>",
+      "role": "reference",
+      "index": 1,
+      "enabled": false,
+      "description": "",
+      "focus": "",
+      "focus_crop": true,
+      "focus_background": "keep",
+      "focus_padding": 0.15,
+      "focus_threshold": 0.5,
+      "focus_grow": 0,
+      "focus_feather": 2,
+      "sam3_checkpoint": "auto"
+    },
+    "_meta": {
+      "title": "Character 2 (blue)"
+    }
+  },
+  "26": {
+    "class_type": "PROMPTFORGE_V2_LOAD_IMAGE",
+    "inputs": {
+      "filename": "<INPUT_CHARACTER_3.png>",
+      "role": "reference",
+      "index": 1,
+      "enabled": false,
+      "description": "",
+      "focus": "",
+      "focus_crop": true,
+      "focus_background": "keep",
+      "focus_padding": 0.15,
+      "focus_threshold": 0.5,
+      "focus_grow": 0,
+      "focus_feather": 2,
+      "sam3_checkpoint": "auto"
+    },
+    "_meta": {
+      "title": "Character 3 (green)"
+    }
+  },
+  "27": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_CHARACTER_SWAP",
+    "inputs": {
+      "find_1": "person",
+      "which_1": "leftmost",
+      "find_2": "person",
+      "which_2": "second from left",
+      "find_3": "person",
+      "which_3": "third from left",
+      "method": "colour marks (swap LoRA)",
+      "notes": "",
+      "sam3_checkpoint": "(select SAM3 checkpoint)",
+      "threshold": 0.4,
+      "pipe": [
+        "5",
+        0
+      ],
+      "image": [
+        "5",
+        1
+      ],
+      "character_1": [
+        "24",
+        1
+      ],
+      "character_2": [
+        "25",
+        1
+      ],
+      "character_3": [
+        "26",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Who to replace"
+    }
+  },
+  "28": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAVE",
+    "inputs": {
+      "filename_prefix": "PromptForgeV2",
+      "save": false,
+      "images": [
+        "27",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "Marked picture (check the colours)"
+    }
+  }
+}

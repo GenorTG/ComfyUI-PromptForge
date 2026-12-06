@@ -1,0 +1,536 @@
+{
+  "1": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_MODEL",
+    "inputs": {
+      "family": "krea2",
+      "model": "<SELECT_DIFFUSION_MODEL>",
+      "clip": "<SELECT_TEXT_ENCODER>",
+      "vae": "<SELECT_IMAGE_VAE>",
+      "weight_dtype": "auto",
+      "optimize_for": "balanced",
+      "clip_device": "default"
+    },
+    "_meta": {
+      "title": "Model"
+    }
+  },
+  "2": {
+    "class_type": "PROMPTFORGE_V2_LORA_STACK",
+    "inputs": {
+      "loras": "{\"filter\":\"all\",\"items\":[]}",
+      "layer_controls": "auto",
+      "seed": 0,
+      "skip_mismatched": true,
+      "balance": false,
+      "balance_floor": 0.0,
+      "pipe": [
+        "11",
+        0
+      ],
+      "model": [
+        "1",
+        1
+      ],
+      "clip": [
+        "1",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "Loras"
+    }
+  },
+  "3": {
+    "class_type": "PROMPTFORGE_V2_SINGLE_LORA",
+    "inputs": {
+      "lora_name": "Krea 2/tool/krea2_identity_edit_v2.safetensors",
+      "enabled": true,
+      "model_strength": 1.0,
+      "clip_strength": 1.0,
+      "pipe": [
+        "2",
+        0
+      ],
+      "model": [
+        "2",
+        1
+      ],
+      "clip": [
+        "2",
+        2
+      ],
+      "mlp_only": false,
+      "max_rank": 0
+    },
+    "_meta": {
+      "title": "Edit Lora"
+    }
+  },
+  "4": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+    "inputs": {
+      "sizing": "megapixels",
+      "preset": "krea square 1024x1024",
+      "aspect": "4:3",
+      "megapixels": 1.5,
+      "orientation": "portrait",
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1,
+      "pipe": [
+        "1",
+        0
+      ],
+      "model": [
+        "1",
+        1
+      ],
+      "divisible_by": "32"
+    },
+    "_meta": {
+      "title": "Format"
+    }
+  },
+  "5": {
+    "class_type": "PROMPTFORGE_V2_LOAD_IMAGE",
+    "inputs": {
+      "filename": "<INPUT_REFERENCE_1.png>",
+      "role": "reference",
+      "index": 1,
+      "enabled": true,
+      "description": "",
+      "pipe": [
+        "4",
+        0
+      ],
+      "focus": "",
+      "focus_crop": true,
+      "focus_background": "keep",
+      "focus_padding": 0.15,
+      "focus_threshold": 0.5,
+      "focus_grow": 0,
+      "focus_feather": 2,
+      "sam3_checkpoint": "auto"
+    },
+    "_meta": {
+      "title": "Reference 1"
+    }
+  },
+  "6": {
+    "class_type": "PROMPTFORGE_V2_LOAD_IMAGE",
+    "inputs": {
+      "filename": "<INPUT_REFERENCE_2.png>",
+      "role": "reference",
+      "index": 2,
+      "enabled": true,
+      "description": "",
+      "pipe": [
+        "5",
+        0
+      ],
+      "focus": "",
+      "focus_crop": true,
+      "focus_background": "keep",
+      "focus_padding": 0.15,
+      "focus_threshold": 0.5,
+      "focus_grow": 0,
+      "focus_feather": 2,
+      "sam3_checkpoint": "auto"
+    },
+    "_meta": {
+      "title": "Reference 2"
+    }
+  },
+  "7": {
+    "class_type": "PROMPTFORGE_V2_SUBJECT_MASK",
+    "inputs": {
+      "image": [
+        "5",
+        1
+      ],
+      "checkpoint": "<SELECT_SAM3_CHECKPOINT>",
+      "subject": "face, hair and neck",
+      "threshold": 0.5,
+      "refine_iterations": 2,
+      "pipe": [
+        "6",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Subject Mask 1"
+    }
+  },
+  "8": {
+    "class_type": "PROMPTFORGE_V2_MASK_PREPARE",
+    "inputs": {
+      "mask": [
+        "7",
+        1
+      ],
+      "invert": false,
+      "grow": 8,
+      "feather": 4
+    },
+    "_meta": {
+      "title": "Edit Mask 1"
+    }
+  },
+  "9": {
+    "class_type": "PROMPTFORGE_V2_SUBJECT_MASK",
+    "inputs": {
+      "image": [
+        "6",
+        1
+      ],
+      "checkpoint": "<SELECT_SAM3_CHECKPOINT>",
+      "subject": "face, hair and neck",
+      "threshold": 0.5,
+      "refine_iterations": 2,
+      "pipe": [
+        "7",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Subject Mask 2"
+    }
+  },
+  "10": {
+    "class_type": "PROMPTFORGE_V2_MASK_PREPARE",
+    "inputs": {
+      "mask": [
+        "9",
+        1
+      ],
+      "invert": false,
+      "grow": 8,
+      "feather": 4
+    },
+    "_meta": {
+      "title": "Edit Mask 2"
+    }
+  },
+  "11": {
+    "class_type": "PROMPTFORGE_V2_KREA_EDIT_PREPARE",
+    "inputs": {
+      "image": [
+        "5",
+        1
+      ],
+      "grounding_px": 768,
+      "crop_to_mask": true,
+      "fit_mode": "fit",
+      "position": "beside",
+      "position_a": "beside",
+      "ref_boost": 2.0,
+      "ref_boost_a": 2.0,
+      "pipe": [
+        "9",
+        0
+      ],
+      "image_b": [
+        "6",
+        1
+      ],
+      "mask": [
+        "8",
+        0
+      ],
+      "mask_b": [
+        "10",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Edit Prepare"
+    }
+  },
+  "13": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_PROMPT",
+    "inputs": {
+      "source": "raw",
+      "text": "",
+      "negative": "",
+      "action": "image: Portrait - neutral, facing camera",
+      "subject_1": "",
+      "subject_2": "",
+      "subject_3": "",
+      "camera": "auto",
+      "shot": "auto",
+      "angle": "auto",
+      "notes": "",
+      "soundscape": "",
+      "music": "N/A",
+      "generation": "image",
+      "pipe": [
+        "3",
+        0
+      ],
+      "idea_advanced": "",
+      "negative_goes_to": "writer and encoder"
+    },
+    "_meta": {
+      "title": "Prompt"
+    }
+  },
+  "14": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
+    "inputs": {
+      "writer_preset": "auto",
+      "seed": 1,
+      "max_tokens": 4096,
+      "style_prefix": "",
+      "temperature": 0.55,
+      "top_p": 0.9,
+      "top_k": 40,
+      "repetition_penalty": 1.05,
+      "presence_penalty": 0.4,
+      "thinking": "off",
+      "checks": "strict",
+      "retries": "1",
+      "pipe": [
+        "13",
+        0
+      ],
+      "text": [
+        "13",
+        1
+      ],
+      "length_words": 0,
+      "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+      "llm_quantization": "auto",
+      "llm_context_size": 0,
+      "llm_local_path": "",
+      "llm_mmproj_path": ""
+    },
+    "_meta": {
+      "title": "Prompt Writer"
+    }
+  },
+  "15": {
+    "class_type": "PROMPTFORGE_V2_PROMPT_INSPECT",
+    "inputs": {
+      "pipe": [
+        "14",
+        0
+      ],
+      "text": [
+        "14",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Prompt Review"
+    }
+  },
+  "16": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_ENCODE",
+    "inputs": {
+      "task": "edit",
+      "clip_skip": -1,
+      "pipe_format": true,
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1,
+      "pipe": [
+        "15",
+        0
+      ],
+      "model": [
+        "3",
+        1
+      ],
+      "text": [
+        "13",
+        1
+      ],
+      "clip": [
+        "3",
+        2
+      ],
+      "vae": [
+        "1",
+        3
+      ],
+      "latent": [
+        "4",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Encode"
+    }
+  },
+  "17": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+    "inputs": {
+      "seed": 0,
+      "steps": 10,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "refine_denoise": 0.25,
+      "refine_steps": 4,
+      "use_nag": false,
+      "nag_phi": 4.0,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "pipe": [
+        "16",
+        0
+      ],
+      "easycache": false,
+      "easycache_threshold": 0.2,
+      "second_stage": true
+    },
+    "_meta": {
+      "title": "Sampling First"
+    }
+  },
+  "18": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLE",
+    "inputs": {
+      "pipe_settings": true,
+      "steps": 10,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "pipe": [
+        "17",
+        0
+      ],
+      "positive": [
+        "16",
+        1
+      ],
+      "negative": [
+        "16",
+        2
+      ],
+      "latent": [
+        "16",
+        3
+      ],
+      "model": [
+        "3",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Sample First"
+    }
+  },
+  "19": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
+    "inputs": {
+      "method": "SesquiLSR Wan 2.1",
+      "scale": 1.41,
+      "pipe": [
+        "18",
+        0
+      ],
+      "latent": [
+        "18",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Latent Upscale"
+    }
+  },
+  "20": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_DECODE",
+    "inputs": {
+      "pipe": [
+        "24",
+        0
+      ],
+      "vae": [
+        "1",
+        3
+      ],
+      "latent": [
+        "24",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Decode"
+    }
+  },
+  "21": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAVE",
+    "inputs": {
+      "filename_prefix": "PromptForge/krea_ref2i_multi",
+      "pipe": [
+        "20",
+        0
+      ],
+      "images": [
+        "20",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Save Image"
+    }
+  },
+  "22": {
+    "class_type": "PROMPTFORGE_V2_PRESETS",
+    "inputs": {
+      "preset_name": "",
+      "presets": "{\"schema_version\":2,\"presets\":{}}",
+      "include_text": false,
+      "pipe": [
+        "21",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Presets"
+    }
+  },
+  "23": {
+    "class_type": "PROMPTFORGE_V2_RUN_INSPECT",
+    "inputs": {
+      "pipe": [
+        "22",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Run Inspect"
+    }
+  },
+  "24": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_REFINE",
+    "inputs": {
+      "pipe": [
+        "19",
+        0
+      ],
+      "latent": [
+        "19",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Refine"
+    }
+  },
+  "25": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+    "inputs": {
+      "pipe": [
+        "20",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Compare"
+    }
+  }
+}

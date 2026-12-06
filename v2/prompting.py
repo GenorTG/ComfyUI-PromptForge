@@ -1,0 +1,1645 @@
+"""V2 intent, local writer adapters and inspectable positive prompt output."""
+import importlib
+import json
+import math
+import re
+from collections import Counter, OrderedDict
+from pathlib import Path
+
+import gc
+import hashlib
+
+import folder_paths
+from aiohttp import web
+from server import PromptServer
+
+import comfy.model_management
+import numpy as np
+import torch
+from PIL import Image, ImageDraw
+
+from comfy_api.latest import io, ui
+
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
+from . import lorebook as _lorebook
+
+
+Pipe = io.Custom(PIPE)
+Writer = io.Custom("PROMPTFORGE_V2_WRITER_MODEL")
+INVALIDATE = ("text", "writer", "positive", "negative", "latent", "samples", "images", "video", "audio")
+
+
+def _services():
+    # The package owns the existing writer services; importing it here avoids its node import cycle.
+    return importlib.import_module(__package__.rsplit(".", 1)[0])
+
+
+def _library(name):
+    return importlib.import_module(f"{__package__.rsplit('.', 1)[0]}.{name}")
+
+
+_store = _library("v2.action_store")
+_advanced = _library("v2.idea_advanced")
+_library("v2.prompt_presets")  # registers the preset routes
+_agent = _library("v2.agent")
+_QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|(?<!\w)\'[^\'\n]*\'(?!\w)')
+_QUOTE_CONTEXT = re.compile(
+    r'(?:says?|speaks?|whispers?|shouts?|replies|asks?|reads?|reading|written|'
+    r'dialogue|lyrics?|sign|caption|title|named|called|text|sings?)\b[^.!?\n]{0,70}$', re.I)
+_NEGATIVE = re.compile(
+    r"\b(?:no|not|never|without|avoid(?:ing)?|exclude|excluding|omit|remove|"
+    r"do\s+not|don['’]t|mustn['’]t|shouldn['’]t|can['’]t|cannot|won['’]t)\b|"
+    r"\b(?:free\s+of|negative\s+prompt|negative\s+constraints?)\b|\b(?!(?:hands?|arms?|legs?|fingers?)\b)\w+[- ]free\b", re.I)
+_REASONING = re.compile(
+    r"</?(?:think|analysis|reasoning)>|<\|(?:analysis|assistant|im_start)\|>|"
+    r"(?:^|\n)\s*(?:analysis|reasoning|final answer|final prompt|here(?:'s| is) (?:the|your) prompt)\s*:|"
+    r"\b(?:I (?:need to|should|will|must)|let me (?:think|analy[sz]e)|"
+    r"the user (?:wants|asked|requests)|we need to|I cannot (?:help|assist))\b", re.I)
+
+
+_SHOT_TAGS = ("close-up", "portrait", "upper body", "cowboy shot", "full body", "wide shot")
+_HEAD_COUNT = re.compile(r"\b(\d+)(?:girls?|boys?|others?)\b")
+
+
+def _shot_conflict(text):
+    """Several shot sizes in one tag list: the model draws a mix of them."""
+    tags = [tag.strip().lower() for tag in text.split(",")]
+    shots = [shot for shot in _SHOT_TAGS if shot in tags]
+    return f"conflicting shot sizes ({', '.join(shots)}): keep only the one the brief names" if len(shots) > 1 else ""
+
+
+def validation_issues(text, family=None):
+    """Lint descriptive text, preserving quoted in-scene language and H3 sentinels."""
+    if not isinstance(text, str) or not text.strip():
+        return ["empty positive prompt"]
+    masked = text
+    for match in reversed(list(_QUOTED.finditer(text))):
+        context = text[max(0, match.start() - 100):match.start()]
+        if _QUOTE_CONTEXT.search(context):
+            masked = masked[:match.start()] + ' ' * len(match.group()) + masked[match.end():]
+    masked = re.sub(r'(?im)^\s*(?:non_diegetic_music|overall_soundscape)\s*:\s*(?:N/A|none)\s*$', '', masked)
+    issues = []
+    if _REASONING.search(masked):
+        issues.append("reasoning or instruction leakage")
+    negative_sentences = [s for s in re.split(r"(?<=[.!?])\s+", masked) if _NEGATIVE.search(s)]
+    words = len(re.findall(r"\w+", masked))
+    allowance = max(6, words // 50) if family == "minimax_h3" else max(1, words // 100)
+    if len(negative_sentences) > allowance:
+        issues.append(f"negative wording in positive description ({len(negative_sentences)} sentences)")
+    words_lower = re.findall(r'\w+', masked.lower())
+    if re.search(r'(\S)\1{15,}', masked) or (len(words_lower) > 30 and Counter(words_lower).most_common(1)[0][1] / len(words_lower) > .45):
+        issues.append("repetitive output")
+    lines = [line.strip() for line in masked.splitlines() if line.strip()]
+    if lines and Counter(lines).most_common(1)[0][1] >= 4:
+        issues.append("repeated lines")
+    if re.search(r"\b(?:as an AI|I'm sorry|I am sorry|I refuse|unable to (?:help|assist))\b", masked, re.I):
+        issues.append("refusal instead of prompt")
+    return issues
+
+
+def _strip_context_echo(text):
+    """Writers sometimes repeat the request's JSON context; it is not part of the prompt."""
+    stripped = text.lstrip()
+    if not stripped.startswith("{"):
+        return text
+    try:
+        data, end = json.JSONDecoder().raw_decode(stripped)
+    except ValueError:
+        return text
+    if not isinstance(data, dict) or "family" not in data:
+        return text
+    return stripped[end:].lstrip("\n ")
+
+
+# wording of the notes a long video's part is written with; a small writer sometimes copies those sentences into the prompt
+_NOTES_ECHO = re.compile(r"(?i)already filmed|this is part \d+ of|already made:|this part's request|never mention parts|one unbroken shot with the same camera"
+                         r"|open on exactly that moment|describing that ongoing action itself")
+_NOTES_HEAD = "Notes about the whole video, for you only. Follow them; none of their sentences belongs in your reply.\n"
+
+
+def _strip_notes_echo(text):
+    def clean(line):
+        shot = re.match(r"(?:\[Shot \d+\]\s*)?", line).group(0)
+        return shot + " ".join(part for part in re.split(r"(?<=[.!?])\s+", line[len(shot):]) if not _NOTES_ECHO.search(part))
+    return "\n".join(clean(line) if _NOTES_ECHO.search(line) else line for line in text.split("\n"))
+
+
+SHOTS = ["auto", "close up", "upper body", "cowboy shot", "full body", "wide shot"]
+# each camera setting: what it means, told to the writer, and the wording that shows a finished prompt kept it
+_SHOT_FRAMES = {"close up": ("close up: the face large in the frame", r"close[- ]?up"),
+                "upper body": ("upper body: framed from the waist up with the head well inside the frame", r"waist[- ]up|from the waist|upper[- ]body|half[- ]body"),
+                "cowboy shot": ("cowboy shot: framed from mid-thigh up with the whole head inside the frame", r"cowboy shot|mid[- ]thigh"),
+                "full body": ("full body: head to feet inside the frame, seen from far enough back to leave ground and space around, details written as parts of the whole figure and never as a close-up",
+                              r"full[- ](?:body|length|figure)|head[- ]to[- ](?:toe|feet|foot)|from head to|(?:whole|entire) (?:body|figure)"),
+                "wide shot": ("wide shot: taken from far away, the subject small in a large visible setting, details written as parts of the whole figure and never as a close-up",
+                              r"wide(?:[- ]angle)?[- ](?:\w+ )?(?:shot|view|photograph|frame|composition)|from far|small in the frame")}
+_ANGLE_FRAMES = {"front view": ("front view: seen from the front", r"front[- ](?:view|on)|from the front|frontal|head[- ]on|straight[- ]on|facing (?:the )?(?:camera|viewer|lens)"),
+                 "side view": ("side view: seen from the side, bodies in profile", r"side[- ](?:view|on)|from (?:the |one )?side|\bprofile\b"),
+                 "three-quarter view": ("three-quarter view: seen from between the front and the side", r"three[- ]quarter"),
+                 "from above": ("from above: the camera higher than the subject, looking down", r"from above|overhead|top[- ]down|high[- ]angle|bird'?s[- ]eye"),
+                 "from below": ("from below: the camera low, looking up", r"from below|low[- ]angle|from a low|looking up at|worm'?s[- ]eye|(?:ground|floor)[- ]level"),
+                 "from behind": ("from behind: the backs toward the camera", r"from behind|from the (?:back|rear)|rear view|backs? (?:is |are )?(?:turned )?(?:to|toward)s? the (?:camera|viewer)"),
+                 "pov": ("pov: first-person, through the eyes of someone in the scene", r"\bpov\b|point of view|first[- ]person|viewer'?s")}
+# a framing the idea names in its own words counts like the dropdown, wherever in the text it stands; the first that is not negated wins
+_NAMED_SHOTS = (("wide shot", re.compile(r"(?i)(?<!not a )(?<!no )\bwide[- ](?:angle )?shot\b")),
+                ("full body", re.compile(r"(?i)(?<!not a )(?<!no )\b(?:full[- ]body|full[- ]length|whole[- ]body|head to (?:toe|feet))\b")),
+                ("cowboy shot", re.compile(r"(?i)(?<!not a )(?<!no )\bcowboy shot\b")),
+                ("upper body", re.compile(r"(?i)(?<!not a )(?<!no )\b(?:upper[- ]body|waist[- ]up|half[- ]body)\b")),
+                ("close up", re.compile(r"(?i)(?<!not a )(?<!no )(?<!not )\bclose[- ]?up\b")))
+
+
+# a position or act named in an idea gets the arrangement the action library holds for it, so the bodies are placed right without spelling it out
+# the H3 library names its oral acts the other way round
+_H3_ACT_NAMES = {"kneeling blowjob": "blowjob, kneeling", "lying blowjob": "blowjob, lying between the legs"}
+_ACT_ALIASES = {"doggy style": ("doggy", "doggystyle"), "spooning": ("spoon position",), "69": ("sixty-nine", "sixty nine"), "prone bone": ("pronebone",)}
+
+
+# a pose told in plain words rather than by name gets the same arrangement, when the request is tagged explicit
+_PLAIN_ACTS = (("doggy style", re.compile(r"(?is)(?:on all fours|hands and knees).{0,100}behind her|behind her.{0,100}(?:on all fours|hands and knees)")),
+               ("missionary", re.compile(r"(?is)(?:lies|lying|on) (?:flat )?on her back.{0,120}(?:on top of her|between her (?:legs|thighs))|on top of her.{0,120}between her (?:legs|thighs)")),
+               ("cunnilingus", re.compile(r"(?is)\b(?:cunnilingus|(?:face|mouth|tongue|head) between her (?:thighs|legs)|(?:licks|eats|kisses) her (?:pussy|vulva|clit\w*)|eat(?:s|ing)? her out|ate her out|go(?:es|ing)? down on her)\b")),
+               ("kneeling blowjob", re.compile(r"(?is)\b(?:blow ?job|fellatio|deepthroat\w*|suck(?:s|ing|ed)? (?:him|his) off|go(?:es|ing)? down on him|(?:takes|sucks|licks|has) (?:his )?(?:penis|cock|dick|shaft)|penis in her mouth)\b")),
+               ("cowgirl", re.compile(r"(?is)(?:he lies|lying|on) on his back.{0,100}(?:she (?:straddles|rides|sits on)|riding him|straddling him)|(?:straddles|riding|straddling) him.{0,100}on his back")))
+
+
+def _named_act(text, kind):
+    lowered, best = text.lower(), None
+    # an oral act is told with the same body words as a position, so it is looked for first
+    for tail, pattern in sorted(_PLAIN_ACTS, key=lambda entry: entry[0] not in ("cunnilingus", "kneeling blowjob")):
+        if _EXPLICIT.search(text) and pattern.search(text):
+            if tail == "kneeling blowjob" and re.search(r"(?i)\b(?:lies|lying)\b", text):
+                tail = "lying blowjob"
+            tail = _H3_ACT_NAMES.get(tail, tail) if kind == "h3" else tail
+            label = next((label for label in _store.labels(kind) if label.split(" - ", 1)[-1].lower() == tail), None)
+            if label:
+                return label
+    for label in _store.labels(kind):
+        entry = _store.get(kind, label)
+        if len(entry.get("roles") or range(entry.get("people", 1))) < 2:
+            continue
+        tail = label.split(" - ", 1)[-1].lower()
+        for word in (tail, *_ACT_ALIASES.get(tail, ())):
+            if re.search(rf"(?<![\w-])(?<!not )(?<!no ){re.escape(word)}(?!\w)", lowered) and (best is None or len(word) > best[0]):
+                best = (len(word), label)
+    return best[1] if best else None
+
+
+def _named_shot(text):
+    return next((name for name, pattern in _NAMED_SHOTS if pattern.search(text)), "auto")
+
+
+ANGLES = ["auto", "front view", "side view", "three-quarter view", "from above", "from below", "from behind", "pov"]
+
+
+def _camera_picks(shot, angle):
+    return [(name, *frames[name]) for name, frames in ((shot, _SHOT_FRAMES), (angle, _ANGLE_FRAMES)) if name in frames]
+
+
+def _camera_note(shot, angle):
+    """What the writer is told about the camera the user picked; it words it into the prompt itself, to fit the scene."""
+    picks = _camera_picks(shot, angle)
+    if not picks:
+        return ""
+    return ("\nCamera, chosen by the user and part of the request: " + "; ".join(meaning for _, meaning, _ in picks) + ". Write it into the prompt yourself, in the opening sentence "
+            "together with who is there, in natural wording that fits this scene and the number of people in it. Keep pose, gaze and every visible detail consistent with it, "
+            "leaving out or rewording what could not be seen that way. It replaces any other camera wording.")
+
+
+def _camera_missing(text, shot, angle):
+    return [f"the camera asked for is missing: say in the opening sentence, worded to fit the scene, that it is {name}"
+            for name, _, shown in _camera_picks(shot, angle) if not re.search(shown, text, re.I)]
+
+
+# positions a small writer overwrites with "stands" when it introduces the person
+_LOW_POSITION = re.compile(r"(?i)\b(?:on all fours|on (?:her |his |their )?(?:hands and knees|knees|back|stomach|belly)|kneel(?:s|ing)?|lies|lying|sits|sitting|seated"
+                           r"|squats?|squatting|crouch(?:es|ed|ing)?|bent over|bend(?:s|ing) over|curled up)\b")
+_LETTERED = re.compile(r"(?i)\b(?:line|text|title|lettering|caption|sign|logo|banner|label)\b[^.!?,;]{0,40}\Z")
+_SAID_STANDING = re.compile(r"(?i)(?:\b(?:she|he|they|woman|man|girl|guy|person|the photo)\b[^.;:]{0,80}?\b(?:stands|standing)\b|(?:^|\.\s+)standing\b)")
+_NAMES_STANDING = re.compile(r"(?i)(?<!not )\bstand(?:s|ing)?\b")
+
+
+def _low_position(request):
+    """The sitting, kneeling or lying position a request gives, when nothing in it stands."""
+    if _NAMES_STANDING.search(request):
+        return ""
+    # a line of lettering or a sign that "sits" somewhere is no one's position
+    return next((found.group(0) for found in _LOW_POSITION.finditer(request) if not _LETTERED.search(request, 0, found.start())), "")
+
+
+# a small writer has semen appear while he is still inside her, and the video model then lets it come from anywhere
+_CUMSHOT = re.compile(r"(?i)\b(?:cum(?:s|ming)?|ejaculat\w*|shoots? (?:his )?(?:load|semen)) (?:on|onto|over|all over|across)\b|\bcumshot\b")
+_CUMSHOT_NOTE = ("\n\nCumshot: first he pulls out and holds his penis in his hand pointed at the named place; then white semen leaves the tip of the penis in strands "
+                 "and lands there, thick, white and glossy, and stays where it lands. The act before it stops. Nothing comes from anywhere but the tip of the penis. "
+                 "The pull-out ends the penetration: any rule that the shaft stays inside her holds only until then. Afterwards there is one penis, in his hand, "
+                 "and nothing is inside her.")
+_POSITION_REFERENCE = "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it, except where the idea itself says otherwise: a facing, camera, hand or other detail the idea states wins over it:\n"
+
+
+def _position_note(request):
+    position = _low_position(request)
+    return (f'\n\nPosition, binding: the request has "{position}". The very first sentence that places that person gives this position with its own verb, '
+            "also when a device, furniture or the photo suggests an upright body. Nobody is written as standing.") if position else ""
+
+
+def _position_conflict(request, text):
+    position = _low_position(request)
+    return [f'the position is contradicted: the request has "{position}", so write that position from the first sentence on and never that the person stands'] \
+        if position and _SAID_STANDING.search(text) else []
+
+
+def _prompt(pipe):
+    return pipe["settings"].get("prompt", {})
+
+
+# where a negative goes: the text encoder (the negative embedding a sampler with cfg above 1 uses), the prompt writer (what the scene must keep out), or both
+NEGATIVE_TARGETS = ["writer and encoder", "encoder only", "writer only"]
+
+
+def _store_prompt(pipe, source, text, negative, avoid=None, **extra):
+    if source not in ("raw", "idea", "action"):
+        raise ValueError(f"Unknown prompt source: {source}")
+    settings = {"source": source, "text": text, "negative": negative, "avoid": negative if avoid is None else avoid, **extra}
+    artifacts = {}
+    if source == "raw":
+        artifacts = {"text": text, "writer": {"status": "raw", "attempts": [], "validation": validation_issues(text, pipe["family"])}}
+    return evolve(pipe, section="prompt", settings=settings, artifacts=artifacts, invalidate=INVALIDATE)
+
+
+def _action_options():
+    return [f"image: {key}" for key in _store.labels("image")] + [f"h3: {key}" for key in _store.labels("h3")]
+
+
+def _action_genders(label, count, h3):
+    if h3:
+        return [role["gender"] for role in _library("h3_actions").role_info(label)]
+    # image briefs call subject 1 the female and subject 2 the male, except a two-female scissor scene
+    return ["female", "female"] if "scissor" in label.lower() else ["female", "male"] if count == 2 else ["female"]
+
+
+def _action_catalog():
+    """The picker's data: label, one-line description and metadata, split by generation."""
+    catalog = {"image": {}, "minimax": {}}
+    for family, h3 in (("image", False), ("h3", True)):
+        for label, entry in _store.merged(family).items():
+            arrangement = entry["brief"]
+            description = re.split(r"(?<=[.!?])\s", " ".join(arrangement.split()))[0]
+            catalog["minimax" if h3 else "image"][label] = {
+                "category": entry["category"],
+                "description": description if len(description) <= 180 else description[:177].rsplit(" ", 1)[0] + "…",
+                "brief": entry["brief"],
+                "gender": _action_genders(label, entry.get("people") or len(entry.get("roles", ())), h3),
+                "aspect": entry.get("aspect", ""),
+                "nsfw": _store.nsfw(family, label)}
+    return catalog
+
+
+@PromptServer.instance.routes.post("/promptforge/v2/idea-advanced")
+async def _advanced_preview(request):
+    body = await request.json()
+    try:
+        text = _advanced.compose(body.get("advanced", ""), bool(body.get("video")), "", str(body.get("soundscape", "")), str(body.get("music", "")))[0]
+    except ValueError as error:
+        return web.json_response({"error": str(error)}, status=400)
+    return web.json_response({"text": text})
+
+
+@PromptServer.instance.routes.get("/promptforge/v2/actions")
+async def _actions(request):
+    return web.json_response(_action_catalog())
+
+
+def _ref_subjects(pipe):
+    """Bind every picture to a subject: a cock picture belongs to the man above it, never a third body."""
+    described = pipe["settings"].get("references", {}).get("descriptions") or []
+    pictures = [entry for entry in described if entry.get("kind") == "image" and not entry.get("memory")]
+    earlier = [f"<Picture {entry['index']}> is {entry['description']}" for entry in described if entry.get("memory")]
+    if not pictures:
+        return "\n".join(["subject_definitions:", "<Subject 1> is the referenced person.", *earlier])
+    lines, index = [], 0
+    for entry in pictures:
+        detail = (entry.get("description") or "").strip()
+        number = entry.get("index")
+        if re.search(r"\b(penis|cock|shaft|dick)\b", detail, re.I):
+            if lines:
+                lines[-1] += (f" The shape, size and appearance of his erect penis come from <Picture {number}> "
+                              "and it stays attached at his pelvis, unchanged.")
+            else:
+                lines.append(f"<Picture {number}> is his cock: anatomy reference, not a third body.")
+            continue
+        index += 1
+        name = entry.get("name") or f"reference {number}"
+        line = f"<Subject {index}> is the person in <Picture {number}> ({name})"
+        line += f": {detail}. " if detail else ". "
+        line += f"Use <Picture {number}> only for face, hair and body."
+        lines.append(line)
+    return "subject_definitions:\n" + "\n".join(lines + earlier)
+
+
+def _ref_retention(pipe):
+    described = pipe["settings"].get("references", {}).get("descriptions") or []
+    lines, index = [], 0
+    for entry in described:
+        if entry.get("kind") != "image" or entry.get("memory"):
+            continue
+        detail = entry.get("description") or ""
+        if re.search(r"\b(penis|cock|shaft|dick)\b", detail, re.I):
+            lines.append(f"<Picture {entry.get('index')}> (penis appearance): fully_preserved - shape and attachment retained.")
+            continue
+        index += 1
+        lines.append(f"<Subject {index}>: fully_preserved - identity, hair and body kept.")
+    return "\n".join(lines) or "<Subject 1>: fully_preserved."
+
+
+def _default_sound(pipe, text):
+    """The sound used when none was written: breathing and moans only for an explicit video."""
+    prompt = _prompt(pipe)
+    explicit = _EXPLICIT.search(text) or (prompt.get("source") != "action" or "action" in prompt) and _is_explicit(prompt)
+    return "soft room tone, breathing and quiet moans" if explicit else "soft room tone"
+
+
+def _h3_sections(pipe, description, soundscape, music):
+    """Wrap a raw H3 prompt in the section headings the mode expects, so the syntax is always valid."""
+    mode = pipe["settings"].get("references", {}).get("mode", "t2v")
+    mode_key = {"t2v": "t2va", "i2v": "i2va", "l2v": "l2va", "fl2v": "fl2va",
+                "ref2v": "ref2va", "continue": "ref2va"}.get(str(mode).lower().split(" - ")[0], "t2va")
+    description = (description or "").strip() or "[Shot 1] the scene plays out."
+    if "[Shot 1]" not in description:
+        description = "[Shot 1] " + description
+    block = ""
+    if mode_key == "ref2va":
+        block += _ref_subjects(pipe) + "\n\n"
+        block += "summary:\nThe clip shows the requested action.\n\n"
+        block += "retention_analysis:\n" + _ref_retention(pipe) + "\n\n"
+        block += "detailed_description:\n" + description + "\n\n"
+    else:
+        block += "integrated_multimodal_description:\n" + description + "\n\n"
+    block += "overall_soundscape:\n" + ((soundscape or "").strip() or _default_sound(pipe, description)) + "\n\n"
+    block += "non_diegetic_music:\n" + ((music or "").strip() or "N/A")
+    return block
+
+
+_SUBJECT_LINE = re.compile(r"^Subject (\d) is (the [a-z0-9 ]+?) \((.+?)\):\s*(.*)$")
+
+
+def _action_text(action, subjects, notes, camera):
+    kind, label = action.split(": ", 1)
+    if kind == "h3":
+        library = _library("h3_actions")
+        text = library.brief(label, library.ANY_CAMERA if camera == "auto" else camera, subjects, notes)
+        names = library.subject_names(label)
+        # these lines restate the writer instruction; drop them so the brief is content only
+        drop = ("This action is exactly", "The act is already", "The join is the", "Recommended aspect",
+                "Motion beats", "Write ", "Its NOT", "Anatomy anchors", "His hips drive", "Action preset:")
+        kept, seen = [], set()
+        for line in text.splitlines():
+            line = line.strip()
+            if not line or line.startswith(drop):
+                continue
+            subject = _SUBJECT_LINE.match(line)
+            if subject:
+                name, role, who = subject.group(2), subject.group(3), subject.group(4)
+                if role == "solo" and not who:
+                    continue
+                line = name.capitalize() + ("" if role == "solo" else f" is {role}") + (f": {who}" if who else "") + "."
+            if line.startswith("Camera:"):
+                line = "Camera: " + line[len("Camera:"):].strip().rstrip(".") + "."
+            for number, name in enumerate(names, 1):
+                line = line.replace(f"Subject {number}", name)
+            line = line.replace("Subject 3", "the other person")
+            if line.startswith("Action: "):
+                line = line[len("Action: "):]
+            payload = line.split(": ", 1)[-1]
+            if len(payload) > 40 and payload in seen:
+                continue
+            seen.add(payload)
+            kept.append(line[:1].upper() + line[1:])
+        return " ".join(kept)
+    if kind != "image":
+        raise ValueError(f"Unknown action library: {kind}")
+    lines, seen = [], set()
+    for line in _library("image_actions").brief(label, subjects[:2], camera, "auto", "auto", "as in the image", "auto", notes, "", "text description", "").splitlines():
+        # the first states a pose the action may contradict (it keys on the label), the second invites invented hand and limb detail
+        if line.startswith(("Replace the source pose", "Both bodies are horizontal", "The pose is exactly this arrangement")):
+            continue
+        # the camera stage line talks about the join of the pelvises (wrong for oral, hands and every SFW pair) and the contact line makes the writer
+        # elaborate anatomy; the plain Camera line already carries the framing. The limb counts get quoted into the prompt and invite extra limbs
+        if line.startswith(("Camera stage:", "Show the point of contact")):
+            continue
+        line = line.replace("Two complete, separate bodies: two heads, two torsos, four arms and four legs.", "Write two separate bodies.")
+        line = _positive(line)
+        payload = line.split(": ", 1)[-1]
+        if not line or len(payload) > 40 and payload in seen:
+            continue
+        seen.add(payload)
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _writer_choice(model, quantization, context_size, local_path, mmproj_path):
+    """The writer model picked on a Prompt Writer node; empty means the default, found when the model is needed."""
+    return {"model": model or "", "quantization": quantization or "auto", "context_size": int(context_size or 0),
+            "local_model_path": local_path or "", "mmproj_path": mmproj_path or ""}
+
+
+def _model_label(config):
+    """What to call the writer model in a report: the picked entry without its status tags, or the connected encoder."""
+    name = config.get("local_model_path") or config.get("gguf_model" if config.get("source") == "GGUF" else "safetensors_model") or ""
+    name = re.sub(r"^(?:\[[^\]]*\]\s*)+", "", str(name)).strip()
+    return name or ("the connected text encoder" if config.get("clip") is not None else "unknown")
+
+
+def writer_from_pipe(pipe, clip=None):
+    """The writer model of the Prompt Writer node upstream, for a node that writes later (Sequence), or None."""
+    choice = pipe["settings"].get("writer_llm")
+    if not choice:
+        return None
+    config, _ = _services().PROMPTFORGE_Model().build(choice["model"] or _services()._DEFAULT_MODEL, choice["quantization"], choice["context_size"], choice["local_model_path"], choice["mmproj_path"],
+                                                      clip=clip if clip is not None else pipe["artifacts"].get("writer_clip"))
+    return config
+
+
+class WriterModel(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        service = _services()
+        return nodes_schema(
+            "WRITER_MODEL", "", "Writer Model (now in the Prompt Writer)", is_deprecated=True,
+            inputs=[io.Combo.Input("model", options=service.MODEL_OPTIONS, default=service._DEFAULT_MODEL),
+                    io.Combo.Input("quantization", options=service.QUANT_OPTIONS, default="auto"),
+                    io.Int.Input("context_size", default=0, min=0, max=262144),
+                    io.String.Input("local_model_path", default=""), io.String.Input("mmproj_path", default=""),
+                    io.Clip.Input("clip", optional=True)],
+            outputs=[Writer.Output("writer_model"), io.String.Output("report")])
+
+    @classmethod
+    def execute(cls, model, quantization="auto", context_size=0, local_model_path="", mmproj_path="", clip=None):
+        config, report = _services().PROMPTFORGE_Model().build(
+            model, quantization, context_size, local_model_path, mmproj_path, clip=clip)
+        return io.NodeOutput(config, report)
+
+
+class ImagePrompt(io.ComfyNode):
+    H3 = False
+    GENERATION = "image"
+
+    @classmethod
+    def define_schema(cls):
+        return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT", "H3 Prompt" if cls.H3 else "Image Prompt", inputs=[Pipe.Input("pipe", optional=True), io.Combo.Input("source", options=["raw", "idea", "action", "advanced"], default="raw"),
+                    io.String.Input("text", default="", multiline=True), io.String.Input("text_in", optional=True, force_input=True),
+                    io.String.Input("negative", default="", multiline=True),
+                    io.Combo.Input("action", options=_action_options()),
+                    io.String.Input("subject_1", default="", multiline=True),
+                    io.String.Input("subject_2", default="", multiline=True),
+                    io.String.Input("subject_3", default="", multiline=True),
+                    io.Combo.Input("camera", options=["auto"] + sorted(_services()._CAMERAS(cls.H3)), default="auto"),
+                    io.Combo.Input("shot", options=SHOTS, default="auto", tooltip="Distance. auto keeps the brief's framing."),
+                    io.Combo.Input("angle", options=ANGLES, default="auto", tooltip="Viewpoint. auto keeps the brief's angle."),
+                    io.String.Input("notes", default="", multiline=True),
+                    io.String.Input("soundscape", default="", multiline=True, tooltip="Minimax generation only, raw mode: overall_soundscape line (room tone, dialogue, effects)."),
+                    io.String.Input("music", default="N/A", tooltip="Minimax generation only, raw mode: non_diegetic_music. N/A when there is no score."),
+                    # last, so workflows saved before it existed keep their value positions; "" is the old empty slot
+                    io.Combo.Input("generation", options=["image", "minimax", ""], default=cls.GENERATION),
+                    # a required widget on purpose: the page loads an optional one in the wrong slot
+                    io.Combo.Input("negative_goes_to", options=NEGATIVE_TARGETS, default=NEGATIVE_TARGETS[0],
+                                   tooltip="Where the negative goes. Encoder only: it is encoded exactly as written into the negative embedding, which a sampler with cfg above 1 uses, "
+                                           "and the writer never sees it. Writer only: the writer keeps it out of the scene and nothing is encoded. Both: the writer gets it and so does the encoder. "
+                                           "At cfg 1 the encoded negative has no effect unless NAG is on."),
+                    io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu.")],
+            outputs=[Pipe.Output("pipe"), io.String.Output("text")])
+
+    @classmethod
+    def validate_inputs(cls, negative_goes_to=None, **kwargs):
+        # workflows saved before this setting can hold an empty value in its place
+        return True
+
+    @classmethod
+    def execute(cls, pipe=None, source="raw", text="", negative="", action="", subject_1="", subject_2="", subject_3="",
+                camera="auto", notes="", text_in=None, soundscape="", music="N/A", generation=None,
+                shot="auto", angle="auto", idea_advanced="", negative_goes_to=NEGATIVE_TARGETS[0]):
+        pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
+        target = negative_goes_to if negative_goes_to in NEGATIVE_TARGETS else NEGATIVE_TARGETS[0]
+        # the encoder reads "negative", the writer reads "avoid"
+        encoded, avoid = ("" if target == "writer only" else negative), ("" if target == "encoder only" else negative)
+        audio = (generation or cls.GENERATION) == "minimax"
+        if text_in:
+            text = text_in
+        if cls.H3 and pipe["family"] != "minimax_h3":
+            raise ValueError("H3 Prompt requires a minimax_h3 pipe.")
+        if source == "advanced":
+            # written out as a request, then handled by the writer like any idea
+            request, facts, speech = _advanced.compose(idea_advanced, audio, text_in or "", soundscape, music)
+            shot, angle = _advanced.camera(idea_advanced)
+            request += _camera_note(shot, angle)
+            result = _store_prompt(pipe, "idea", request, encoded, avoid, origin="advanced", facts=facts, speech=speech, shot=shot, angle=angle,
+                                   **({"soundscape": soundscape, "music": music} if audio else {}))
+            return io.NodeOutput(result, request)
+        if source == "action":
+            text = _action_text(action, (subject_1, subject_2, subject_3), notes, camera) + _camera_note(shot, angle)
+            if audio and soundscape.strip():
+                text += f"\nSound direction: {soundscape.strip()}"
+            if audio and music.strip() and music.strip() != "N/A":
+                text += f"\nMusic direction: {music.strip()}"
+        elif source == "idea":
+            shot = shot if shot != "auto" else _named_shot(text)
+            label = _named_act(text, "h3" if cls.H3 else "image")
+            # two bodies in one pose are cropped to a detail unless the framing is asked for: default to everyone in frame
+            if label and not cls.H3 and shot == "auto":
+                shot = "full body"
+            text += _camera_note(shot, angle)
+            if label:
+                arrangement = _action_text(f"{'h3' if cls.H3 else 'image'}: {label}", ("", "", "") if cls.H3 else ("", ""), "", "auto")
+                text += _POSITION_REFERENCE + arrangement
+        elif cls.H3 and source == "raw":
+            text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
+        result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot, angle=angle,
+                               **({"soundscape": soundscape, "music": music} if audio else {}))
+        return io.NodeOutput(result, text)
+
+
+class H3Prompt(ImagePrompt):
+    H3 = True
+    GENERATION = "minimax"
+
+
+H3_PRESETS = {"t2va": "MiniMax H3 T2VA", "i2va": "MiniMax H3 I2VA",
+              "l2va": "MiniMax H3 L2VA", "fl2va": "MiniMax H3 FL2VA", "ref2va": "MiniMax H3 Ref2VA"}
+
+
+KREA_TWO_PEOPLE = "Krea 2 Edit - Two People"
+
+
+def _preset_family(preset):
+    """Family a named template belongs to; the shared style presets belong to none."""
+    preset = preset.removesuffix(" (legacy)")
+    if preset in H3_PRESETS.values():
+        return "minimax_h3"
+    if preset == KREA_TWO_PEOPLE:
+        return "krea2"
+    for family, names in _services().FAMILY_PRESETS.items():
+        if preset in names:
+            return family
+    return None
+
+
+def _contact_sheet(images, mapping):
+    columns = math.ceil(math.sqrt(len(images)))
+    cell = 384
+    sheet = Image.new("RGB", (columns * cell, math.ceil(len(images) / columns) * (cell + 24)), "white")
+    draw = ImageDraw.Draw(sheet)
+    for index, tensor in enumerate(images):
+        pixels = tensor.detach().float().cpu().clamp(0, 1).numpy()
+        picture = Image.fromarray((pixels[..., :3] * 255).astype(np.uint8)).convert("RGB")
+        picture.thumbnail((cell, cell))
+        x, y = (index % columns) * cell, (index // columns) * (cell + 24)
+        sheet.paste(picture, (x + (cell - picture.width) // 2, y + 24))
+        draw.text((x + 4, y + 4), mapping[index].split(":", 1)[0], fill="black")
+        mapping[index] += f"; contact sheet row {index // columns + 1}, column {index % columns + 1}"
+    return torch.from_numpy(np.asarray(sheet).copy()).float().div(255).unsqueeze(0)
+
+
+def _writer_context(pipe, h3):
+    artifacts = pipe["artifacts"]
+    references = pipe["settings"].get("references", {})
+    fmt = pipe["settings"].get("format", {})
+    mode = references.get("mode", "t2v" if h3 else "text_to_image")
+    mode_key = str(mode).lower().split(" - ")[0]
+    mode_key = {"t2v": "t2va", "i2v": "i2va", "l2v": "l2va", "fl2v": "fl2va",
+                "ref2v": "ref2va", "continue": "ref2va", "continuation": "ref2va"}.get(mode_key, mode_key)
+    if h3 and mode_key not in H3_PRESETS:
+        raise ValueError(f"Unsupported H3 reference mode: {mode}")
+    if h3:
+        if mode_key == "ref2va":
+            inputs = [(f"reference_images[{i}]", image) for i, image in enumerate(artifacts.get("reference_images", []))]
+        else:
+            roles = {"i2va": ("first_frame",), "l2va": ("last_frame",), "fl2va": ("first_frame", "last_frame")}.get(mode_key, ())
+            inputs = [(key, artifacts[key]) for key in roles if artifacts.get(key) is not None]
+    else:
+        # the writer sees what the image model's text encoder sees: the masked identity on grey, so a photo's room, water and clothes cannot reach the prompt
+        key = "krea_text_references" if artifacts.get("krea_text_references") else "krea_references" if artifacts.get("krea_references") else "reference_images"
+        inputs = [(f"{key}[{i}]", image) for i, image in enumerate(artifacts.get(key, []))]
+        if not inputs and artifacts.get("source_image") is not None:
+            inputs = [("source_image", artifacts["source_image"])]
+    images, mapping = [], []
+    for name, tensor in inputs:
+        frames = tensor.unsqueeze(0) if tensor.ndim == 3 else tensor
+        if h3:
+            frames = frames[:1]
+        for index, frame in enumerate(frames):
+            images.append(frame)
+            mapping.append(f"Picture {len(images)}: {name}, image {index + 1}")
+    videos = list(artifacts.get("reference_videos") or [])
+    video = artifacts.get("reference_video")
+    if not videos and video is not None:
+        videos = [video]
+    if video is None and videos:
+        video = videos[0]
+    picture_count = len(images)
+    # Extra clips are represented by sampled frames, retaining their own video labels.
+    for index, frames in enumerate(videos[1:], 2):
+        for frame_index in sorted({round(i * (len(frames) - 1) / 3) for i in range(4)}):
+            images.append(frames[frame_index])
+            mapping.append(f"Video {index}: frame {frame_index}, visual context only")
+    contact_sheet = len(images) > 3
+    writer_images = [_contact_sheet(images, mapping)] if contact_sheet else [image.unsqueeze(0) for image in images]
+    audios = list(artifacts.get("reference_audios") or [])
+    audio = artifacts.get("reference_audio")
+    if not audios and audio is not None:
+        audios = [audio]
+    audio_context = []
+    for index, value in enumerate(audios, 1):
+        waveform = value.get("waveform") if isinstance(value, dict) else None
+        sample_rate = value.get("sample_rate") if isinstance(value, dict) else None
+        audio_context.append({"label": f"Audio {index}", "sample_rate": sample_rate,
+                              "duration": waveform.shape[-1] / sample_rate if waveform is not None and sample_rate else None,
+                              "semantics": "unavailable; use supplied user descriptions"})
+    width, height = fmt.get("width"), fmt.get("height")
+    orientation = fmt.get("orientation") or ("landscape" if width > height else "portrait" if height > width else "square") if width and height else fmt.get("orientation")
+    context = {"family": pipe["family"], "mode": mode, "writer_mode": mode_key,
+               "orientation": orientation, "width": width, "height": height,
+               "duration": fmt.get("duration", fmt.get("seconds")), "fps": fmt.get("fps"),
+               "references": mapping + [f"Video {i + 1}: reference video" for i in range(len(videos))],
+               "picture_count": picture_count, "video_count": len(videos), "contact_sheet": contact_sheet,
+               "audio": audio_context, "descriptions": references.get("descriptions", []),
+               "audio_semantics": "unavailable" if audios else "no audio reference",
+               "continuity": pipe["settings"].get("continuity", {}),
+               "media": pipe["settings"].get("media", {})}
+    return writer_images, video, mode_key, context
+
+
+def _write(encoder, service, config, system, text, images, video, seed, max_tokens, temperature, thinking=False,
+           top_p=.9, top_k=40, repetition_penalty=1.05, presence_penalty=.4, thinking_tokens=0, converse=None):
+    source = config.get("source", "safetensors")
+    model_name = config.get("gguf_model", "auto") if source == "GGUF" else config.get("safetensors_model", "auto")
+    # a resident video model starves the writer: the 9 GB encoder then streams from RAM at single-digit tok/s;
+    # once the writer is loaded for this run, the next calls reuse it
+    if not encoder.resident:
+        comfy.model_management.unload_all_models()
+        gc.collect()
+        comfy.model_management.soft_empty_cache()
+    result = encoder._generate(
+        full_prompt=system + "\n\n" + text, system_prompt=system, user_prompt=text,
+        mode="inputs" if images or video is not None else "text_only", engine="gguf" if source == "GGUF" else "text_encoder",
+        model_name=model_name, quantization=config.get("quantization", "auto"),
+        context_size=config.get("context_size", 16384), gpu_layers=config.get("gpu_layers", -1),
+        batch_size=config.get("batch_size", 2048), ubatch_size=config.get("ubatch_size", 512),
+        kv_cache_type=config.get("kv_cache_type", "f16"), offload_kqv=config.get("offload_kqv", True),
+        swa_full=config.get("swa_full", False), flash_attn=config.get("flash_attn", "auto"),
+        max_tokens=max_tokens, temperature=temperature, top_p=top_p, top_k=top_k, num_beams=1,
+        repetition_penalty=repetition_penalty, presence_penalty=presence_penalty,
+        image=images[0] if images else None, image2=images[1] if len(images) > 1 else None,
+        image3=images[2] if len(images) > 2 else None, video=video, frame_count=16, seed=seed,
+        clip=config.get("clip"), local_model_path=config.get("local_model_path", ""),
+        mmproj_path=config.get("mmproj_path", ""), disable_thinking=not thinking, auto_retry=False, thinking_budget=thinking_tokens, converse=converse)
+    if converse is not None:
+        return result
+    answer, thinking = service._split_thinking(result)
+    return service._clean_prompt_output(answer), thinking
+
+
+# female anatomy written onto the scrotum ("a slit down the middle of his sac"); the verbs of contact keep "his balls slap against her vulva" legal
+_SCROTUM_AS_VULVA = re.compile(r"(?i)\b(?:scrotum|balls|testicles|sac)\b(?:(?!\b(?:against|onto|on|between|slaps?|presses|press|swings?|hits?|touch\w*|brush\w*|rest\w*|rubs?|grind\w*|bounc\w*|her)\b)[^.,;]){0,40}?\b(?:labia|vulva|pussy|slit|cleft|folds|vagina\w*)\b")
+# a penetrative stroke that leaves the body gets drawn as the shaft falling out and landing back in
+_LEAVES_THE_BODY = re.compile(r"(?i)\b(?:pull(?:s|ed|ing)?|slid(?:es|ing)?|slip(?:s|ped|ping)?|pop(?:s|ped|ping)?|fall(?:s|ing)?|withdraw(?:s|n|ing)?)\s+(?:all the way |completely |fully |right |back )?out\b"
+                              r"|\bleaves? (?:her|the) (?:vagina|body|opening|entrance|anus)\b|\b(?:completely|fully) withdraw\w*")
+
+
+# "(appears in )" / "(the first frame of )": the template's placeholders written out with nothing in them
+_H3_EMPTY_REF = re.compile(r"\s*\((?:appears in|the first frame of|from)?\s*\)")
+
+
+_FACT_STOP = set("""that this with from into onto over under while being then than their there these those would could should about after before also just very some such only same exact
+exactly form provided image picture photo now but and the her his she for are was were has have had who whom which what when where each every other another like make made show shows
+showing scene style realistic more most much many them they your you its not never without within between through while during still again here keep keeps kept look looks looking
+gives give gave giving until gets get getting does doing""".split())
+_FACT_SYNONYMS = [{"naked", "nude", "bare", "unclothed", "undressed", "topless", "bottomless", "unclad"}, {"blushing", "blush", "flushed", "flush", "reddened", "crimson", "embarrassed", "embarrassment", "embarassment"},
+                  {"fucks", "fuck", "fucked", "fucking", "sex", "penetrating", "penetrated", "thrusting", "inside", "behind"},
+                  {"blowjob", "fellatio", "sucks", "sucking", "deepthroat", "deepthroats", "oral"}, {"cums", "cum", "cumming", "orgasm", "orgasms", "climax", "climaxes", "ejaculates"}, {"students", "student", "classmates", "pupils", "classroom", "class"},
+                  {"teacher", "professor", "lecturer", "instructor"}, {"breasts", "breast", "chest", "boobs"}, {"ass", "butt", "buttocks", "rear", "bottom"},
+                  {"panting", "gasping", "breathless", "breathing"}, {"toes", "toe", "feet", "foot"}, {"staring", "stare", "watching", "looking", "gazing"},
+                  {"girl", "woman", "female", "lady"}, {"boy", "man", "male", "guy"}, {"child", "kid", "teen", "teenager", "young"},
+                  {"adult", "grown", "mature", "man", "male", "woman", "female"}, {"reference", "ref", "picture", "image"},
+                  {"penis", "cock", "dick", "shaft", "erection"}, {"pussy", "vagina", "vulva", "labia", "clit", "clitoris"},
+                  {"big", "large", "huge", "enormous"}, {"small", "smaller", "little", "tiny", "petite", "size"},
+                  {"entire", "entirely", "full", "fully", "whole", "complete"}, {"moan", "moans", "moaning", "groan", "groans", "groaning", "whimper", "whimpers", "whimpering"},
+                  {"lie", "lies", "lying", "lay", "laying", "supine", "recline", "reclining"}, {"capture", "captures", "capturing", "frame", "framing", "framed"},
+                  {"exert", "exerting", "effort", "intensity", "intense", "steady", "vigorous", "vigorously"}]
+
+
+def _dropped_facts(idea, text):
+    """Content words of the idea that the finished prompt never mentions, synonyms and word stems allowed."""
+    have = {word[:5] for word in re.findall(r"[a-z]+", text.lower())}
+    have_words = set(re.findall(r"[a-z]+", text.lower()))
+    missing = []
+    for word in dict.fromkeys(re.findall(r"[a-z]{4,}", idea.lower())):
+        if word in _FACT_STOP or word[:5] in have:
+            continue
+        group = next((g for g in _FACT_SYNONYMS if word in g), None)
+        if group and (group & have_words or {w[:5] for w in group} & have):
+            continue
+        missing.append(word)
+    return missing
+
+
+def _h3_headings(text, mode):
+    """One heading per line, colon attached, content underneath: repair what the writer returns."""
+    for section in _h3_section_names(mode):
+        text = re.sub(rf"(?<=[^\n])({section}:)", r"\n\n\1", text)          # heading written mid-line
+        text = re.sub(rf"(?m)^({section}):?[ \t]*:?[ \t]*(?=\S)", r"\1:\n", text)  # content glued to it
+        text = re.sub(rf"(?m)^({section}):?[ \t]*:?[ \t]*$", r"\1:", text)     # bare heading, double colon
+    text = re.sub(r"(?m)^:[ \t]*$\n?", "", text)
+    return re.sub(r"(?<!\[)\bShot (\d+)\b(?!\])", r"[Shot \1]", text)
+
+
+def _h3_section_names(mode):
+    table = _services()._MINIMAX_SECTIONS
+    if mode in table:
+        return table[mode]
+    short = {"t2v": "t2va", "i2v": "i2va", "l2v": "l2va", "fl2v": "fl2va", "ref2v": "ref2va", "continue": "ref2va"}
+    return table[short.get(mode, "t2va")]
+
+
+_SHOT_LABEL = re.compile(r"(?i)\[\s*shot\s*#?\s*\d+[^\]\n]{0,40}\]")
+
+
+def shot_numbers(text):
+    """The shot labels of the description; retention lines only cite them."""
+    body = re.split(r"(?m)^(?:detailed_description|integrated_multimodal_description):", text)[-1]
+    return [int(number) for number in re.findall(r"(?<!from )\[Shot (\d+)\]", body)]
+
+
+def _number_shots(body):
+    """Shot labels belong to the description alone: drop repeats, number the rest from 1, and add [Shot 1] when the writer wrote none."""
+    seen, count = set(), [0]
+
+    def renumber(match):
+        if match.group(0) in seen:
+            # a frame line cites its shot ("from [Shot 1]"), which is not a second shot
+            return match.group(0) if match.string[:match.start()].endswith("from ") else ""
+        seen.add(match.group(0))
+        count[0] += 1
+        return f"[Shot {count[0]}]"
+
+    body = re.sub(r"[ \t]{2,}", " ", _SHOT_LABEL.sub(renumber, body))
+    return body if count[0] else "[Shot 1] " + body
+
+
+def _h3_repair_sections(text, pipe, mode):
+    """Rebuild missing sections in order and keep shot labels where the format has them: definitions, retention lines and description."""
+    text = re.sub(r"[ \t]{2,}", " ", text)
+
+    sections = _h3_section_names(mode)
+    blocks = {}
+    headings = list(re.finditer(r"(?m)^([a-z_]+):[ \t]*$", text))
+    for position, match in enumerate(headings):
+        name = match.group(1)
+        # a t2v style body written while the mode wants ref2v keeps its text, only the heading changes
+        if name not in sections and name == "integrated_multimodal_description" and "detailed_description" in sections:
+            name = "detailed_description"
+        # the model likes to write a section twice: the first one wins, a body ends at the next heading
+        if name in sections and name not in blocks:
+            blocks[name] = text[match.end():headings[position + 1].start() if position + 1 < len(headings) else len(text)].strip()
+    for name, body in blocks.items():
+        if name in ("integrated_multimodal_description", "detailed_description"):
+            blocks[name] = _number_shots(body) if body else body
+        elif name not in ("subject_definitions", "retention_analysis"):
+            blocks[name] = re.sub(r"[ \t]{2,}", " ", _SHOT_LABEL.sub("", body)).strip()
+    fallback = (pipe["settings"].get("prompt", {}).get("text") or "").strip() if blocks else text.strip()
+    rebuilt = []
+    for name in sections:
+        if name in blocks and blocks[name]:
+            body = blocks[name]
+        elif name in ("overall_soundscape", "non_diegetic_music"):
+            continue  # the audio repair adds those
+        elif name in ("detailed_description", "integrated_multimodal_description"):
+            body = _number_shots(fallback or "the requested action plays out.")
+        elif name == "summary":
+            body = "The clip shows the requested action."
+        elif name == "subject_definitions":
+            body = _ref_subjects(pipe)
+        elif name == "retention_analysis":
+            body = _ref_retention(pipe)
+        else:
+            continue
+        rebuilt.append(f"{name}:\n{body}")
+    return "\n\n".join(rebuilt)
+
+
+def _sound_echoes(audio_text, prompt):
+    """The sound section only repeats what the Sound field said: the writer was asked to write it, not to copy it."""
+    match = re.search(r"(?ms)^overall_soundscape:\s*(.*?)(?=^\w+:|\Z)", audio_text)
+    given = " ".join(str(prompt.get("soundscape") or "").lower().split())
+    if not match or len(given) < 8:
+        return False
+    written = " ".join(match.group(1).lower().split())
+    return given in written and len(written) < len(given) * 1.4
+
+
+def _h3_repair_audio(text, pipe, mode):
+    """Append the sound sections when the writer spends its budget on the description."""
+    sections = _h3_section_names(mode)
+    prompt = _prompt(pipe)
+    if "overall_soundscape" in sections and not re.search(r"(?m)^overall_soundscape:", text):
+        text += "\n\noverall_soundscape:\n" + (prompt.get("soundscape") or "").strip().replace("\n", " ")
+        if text.rstrip().endswith("overall_soundscape:"):
+            text += " " + _default_sound(pipe, text)
+    if "non_diegetic_music" in sections and not re.search(r"(?m)^non_diegetic_music:", text):
+        text += "\n\nnon_diegetic_music:\n" + ((prompt.get("music") or "").strip() or "N/A")
+    return text
+
+
+def _shot_budget(seconds):
+    """How many shots fit the clip; the same steps as the H3 templates."""
+    return 1 if seconds <= 5.5 else 2 if seconds <= 9.5 else 3 if seconds <= 13.5 else 5
+
+
+def _clip_length_line(seconds):
+    """A small writer overlooks a length stated only in the system prompt, so the request ends with it."""
+    shots = _shot_budget(seconds)
+    timing = "Write one continuous shot with no timestamp." if shots == 1 else \
+        f"Use at most {shots} shots; every later shot starts before {seconds - 1:.1f} seconds."
+    return f"The clip is exactly {seconds:.2f} seconds long. {timing} Every action, line of dialogue and camera move ends inside {seconds:.2f} seconds."
+
+
+def _late_shots(text, seconds):
+    """Shot start times past the end of the clip (half a second of slack for rounding), and any other time written past it."""
+    stamp = lambda minutes, rest: int(minutes) * 60 + float(rest)
+    shots = [stamp(*found) for found in re.findall(r"\[Shot \d+\]\s*At (\d{1,2}):(\d{2}(?:\.\d+)?)", text)]
+    times = [stamp(*found) for found in re.findall(r"\b(?:At|By|Until|until) (\d{1,2}):(\d{2}(?:\.\d+)?)", text)]
+    end = seconds + .5
+    return [start for start in shots if start >= end] + [time for time in times if time > end]
+
+
+def _missing_speech(lines, text):
+    """Spoken lines the prompt does not carry word for word; case and punctuation are free."""
+    def words(value):
+        return " " + " ".join(re.findall(r"\w+", value.lower())) + " "
+    written = words(text)
+    return [line for line in lines if words(line) not in written]
+
+
+def _h3_issues(text, mode, context):
+    sections = _services()._MINIMAX_SECTIONS[mode]
+    positions = []
+    for section in sections:
+        match = re.search(rf"^{section}:\s*", text, re.M | re.I)
+        if match is None:
+            return [f"missing section {section}"]
+        positions.append(match.start())
+    if positions != sorted(positions):
+        return ["sections out of order"]
+    shots = shot_numbers(text)
+    issues = [] if shots == list(range(1, len(shots) + 1)) and shots else ["shot labels must start at [Shot 1] and increase consecutively"]
+    for label, count in (("Picture", context["picture_count"]), ("Video", context["video_count"]), ("Audio", len(context["audio"]))):
+        if any(int(number) < 1 or int(number) > count for number in re.findall(rf"<{label}\s+(\d+)>", text)):
+            issues.append(f"unknown {label} reference label")
+    seconds = float(context.get("duration") or 5)
+    if _late_shots(text, seconds):
+        issues.append(f"a shot or action is timed after the {seconds:.2f} second clip has ended")
+    return issues
+
+
+def _starved(answer, request):
+    """A reply the reasoning left unfinished or cut to a stub: a prompt holding every fact is not much shorter than its request."""
+    return len(answer.split()) < max(25, len(request.split()) * .6)
+
+
+_ALL_FACTS = ("Write the whole prompt: every fact above, none summarized or skipped. Do not hand the request back as it is: describe each person, garment, object and surface "
+              "in it with its shape, material, texture, colour, light and position. Finish only when all of them are written, the framing and camera the request gives included.")
+_ALL_TAGS = ("Write the whole tag line: tags for every fact above, none merged or skipped, the framing and camera included. Then tag the visible details of each subject, "
+             "surface, background and light it names; even a short request needs at least 40 tags. Finish only when all of them are tagged.")
+_PICTURE_EDIT = ("Begin with the instruction that edits <Picture 1>, calling every picture by its tag, say what stays unchanged, "
+                 "then describe the finished picture.")
+_REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
+
+
+# a small writer turns cowgirl or doggy into anal sex on its own
+_ANAL = re.compile(r"(?i)\b(?:anal(?:ly)?|ass[- ]?fuck\w*|butt[- ]?fuck\w*|(?:in|into|inside) her (?:ass|anus|butt))\b")
+_EXPLICIT = re.compile(r"\b(?:nsfw|nude|naked|topless|bottomless|sex|sexual|explicit|erotic|porn\w*|fuck\w*|cock|dick|penis|pussy|vagina|vulva|clit\w*|cum|cumming|blowjob|handjob|anal|nipples?|breasts?|boobs?|tits|orgasm\w*|masturbat\w*|genitals?|penetrat\w*|intercourse|fellatio|cunnilingus|deepthroat\w*|suck(?:s|ing|ed)? (?:him|his) off|creampie|ejaculat\w*|erect|thrust\w*|doggy[- ]?style|prone bone|missionary(?= position| style)|(?<=in )missionary|(?<!\ba )(?<!\bthe )missionary(?! (?:man|woman|priest|nun|work|trip|school|church)\b)|reverse cowgirl|cowgirl(?= position| style)|(?:in|rides?|riding) (?:him )?cowgirl|(?:eats?|eating|ate) (?:her|him) out|eating out|go(?:es|ing)? down on|rid(?:es|ing) him|fingering|69 position|(?:they|do|doing|in a|into a) 69|sixty[- ]nine|spitroast\w*|threesome|scissoring|rim(?:ming|job)|tit(?:job|fuck\w*)|titty ?fuck\w*|squirt\w*|(?:enter|enters|entering|inside) (?:her|him))\b", re.I)
+
+
+# the template sections that only matter when the request is sexual; a small writer copies their example lists into any prompt
+_EXPLICIT_SECTIONS = re.compile(r"(?ms)^# (?:NSFW|NSFW standard|NSFW audio \(mandatory\)|Genital anatomy and penetration|Genitals)\n.*?(?=^# |\Z)")
+# booru tags that state an absence in the picture; every other "no X" tag is a copied instruction
+_ABSENCE_TAGS = {"no humans", "no panties", "no bra", "no pants", "no shirt", "no shoes", "no socks", "no legwear"}
+
+
+def _clean_tags(text):
+    # a writer that stops using commas runs one tag on for thousands of words and the model draws noise from it
+    tags = [" ".join(tag.split()[:60]) for tag in text.split(",")]
+    tags = [tag for tag in tags if tag and (tag.lower() in _ABSENCE_TAGS or not re.match(r"(?i)(?:no|not|without|never)\b", tag))]
+    # "solo" next to a second person makes the model draw one of them
+    if sum(int(count) for tag in tags for count in _HEAD_COUNT.findall(tag.lower())) > 1:
+        tags = [tag for tag in tags if tag.lower() != "solo"]
+    return ", ".join(tags)
+
+
+_NEGATION_START = re.compile(r"(?i)^\W*(?:no|not|never|without|avoid)\b")
+
+
+# a negated clause after a comma or dash ("..., no props"), or a trailing "without X" / "but not X"; a plain "is not moving" stays
+_NEGATION_CLAUSE = re.compile(r"(?i)(?:\s*[,;\u2014\u2013]\s*(?:(?:but|and|with|while)\s+)?(?:no|not|without|never)\b|\s+(?:but\s+not|without)\b)[^,;.!?\u2014\u2013]*")
+
+
+def _drop_negations(text):
+    """A prose prompt states what is there: negations the writer wrote are the brief's constraints echoed back, and an image model draws the noun."""
+    # paragraph by paragraph, so a prompt written in parts keeps them
+    paragraphs = ([sentence for sentence in re.split(r"(?<=[.!?])\s+", paragraph) if not _NEGATION_START.match(sentence)] for paragraph in re.split(r"\n\s*\n", text))
+    return "\n\n".join(" ".join(_NEGATION_CLAUSE.sub("", sentence) for sentence in sentences) for sentences in paragraphs if sentences)
+
+
+_GENITALS = {name: re.compile(rf"(?i)\b(?:{words})\b") for name, words in (
+    ("female", "vulva|labia|clitoris|clitoral|pussy|vagina|vaginal"), ("male", "penis|cock|scrotum|testicles|balls|glans|foreskin"), ("anal", "anus|anal|asshole"))}
+_CAMERA_SENTENCE = re.compile(r"(?i)^\W*(?:the )?camera\b")
+
+
+def _grounded(text, brief, tags=False):
+    """An action brief is the whole scene. A genital it never names, or a camera it never gives, is the writer's
+    invention from the template lists, and the image model draws it (a second set of genitals, a stranger's shoulder)."""
+    absent = [pattern for pattern in _GENITALS.values() if not pattern.search(brief)]
+    camera = bool(re.search(r"(?m)(?:^|[.!?]\s+)(?:The )?Camera\b", brief))
+    def unsupported(part):
+        return any(pattern.search(part) for pattern in absent)
+
+    if tags:
+        kept = [tag.strip() for tag in text.split(",") if not unsupported(tag)]
+        return ", ".join(kept) if kept else text
+    sentences = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if not camera and _CAMERA_SENTENCE.match(sentence):
+            continue
+        # only the clause that names the invented part goes: the act often shares its sentence
+        body, end = re.match(r"(.*?)([.!?]*)$", sentence, re.S).groups()
+        clauses = [clause for clause in re.split(r"\s*[,;]\s+", body) if not unsupported(clause)]
+        if clauses:
+            joined = re.sub(r"(?i)^(?:and|but|while|with)\s+", "", ", ".join(clauses))
+            sentences.append(joined[0].upper() + joined[1:] + end)
+    return " ".join(sentences) if sentences else text
+
+
+def _grounded_h3(text, brief):
+    """The same guard for the H3 description body; the brief's own 'never a vulva' constraints do not count as naming one."""
+    named = re.sub(r"(?i)\b(?:never|no) (?:(?:gets|grows|has|shows) )?(?:a |an |any )?(?:penis|vulva|vagina|pussy|cock)\b", "", brief)
+    parts = re.split(r"(?m)^([a-z_]+:)[ \t]*$", text)
+    for index in range(2, len(parts), 2):
+        if parts[index - 1] in ("integrated_multimodal_description:", "detailed_description:"):
+            parts[index] = "\n" + _grounded(parts[index].strip(), named) + "\n\n"
+    return "".join(parts)
+
+
+def _positive(line):
+    return " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", line) if not _NEGATIVE.search(sentence))
+
+
+_GARMENT = re.compile(r"(?i)\b(?:bras?|bralettes?|lingerie|panties|thongs?|briefs|boxers|underwear|lace|stockings|garters?|shorts|jeans|pants|trousers|t-shirts?|shirts?|tank tops?|crop tops?|camisoles?|rompers?|bodysuits?|leotards?|sweaters?|hoodies?|jackets?|coats?|dress|skirts?|robe)\b")
+_NEGATED = re.compile(r"(?i)\b(?:no|without|not wearing|free of|bare of)\b")
+# sources a writer invents for room tone; the video model then draws them into the room
+_AMBIENT_SOURCE = re.compile(r"(?i)\b(?:fans?|fridge|refrigerator|air[- ]condition\w*|traffic|rain|thunder|birds?|clock|radio|television|tv|sirens?|crickets|city|street|wind)\b")
+
+
+def _drop_unrequested_garments(text, request):
+    """A small writer dresses people in underwear that then fights the act: sentences about garments the request never named are cut."""
+    if _GARMENT.search(request):
+        return text
+    kept = [sentence for sentence in re.split(r"(?<=[.!?])\s+", text) if not _GARMENT.search(sentence) or _NEGATED.search(sentence)]
+    return " ".join(kept) or text
+
+
+def _drop_clauses(text, pattern):
+    """text without the clauses the pattern finds, unless they deny it: a sentence often carries the action too, so only that clause goes."""
+    def line(text):
+        kept = []
+        for sentence in re.split(r"(?<=[.!?])\s+", text):
+            clauses = [clause for clause in re.split(r"(?<=[,;\u2014])\s*", sentence) if not pattern.search(clause) or _NEGATED.search(clause)]
+            sentence = " ".join(clauses).strip().rstrip(",;\u2014").strip()
+            if sentence:
+                kept.append(sentence if sentence[-1] in ".!?:\"'" else sentence + ".")
+        return " ".join(kept)
+    # line by line, so the section headings and the paragraph layout stay
+    return "\n".join(line(text) if pattern.search(text) else text for text in text.split("\n"))
+
+
+def _is_explicit(prompt):
+    """Whether the request asks for nudity or sex: an action carries its own flag, an idea is read for the words."""
+    if prompt.get("source") == "action":
+        family, label = prompt["action"].split(": ", 1)
+        return _store.nsfw(family, label)
+    return bool(_EXPLICIT.search(prompt.get("text", "")))
+
+
+_SIZE_SECTION = re.compile(r"(?ms)^# Body size and scale\n.*?(?=^# |\Z)")
+_TIGHT_FRAMING = re.compile(r"(?i)(?<!not a )(?<!not )(?<!no )(?<!never )\b(?:close[- ]?up|headshot|portrait shot|upper[- ]body shot|waist[- ]up|bust shot|tight crop)\b")
+# a camera height the prompt's camera line gives must survive; "side-on" is a direction, not a height
+_HIGH_VIEW = re.compile(r"(?i)\b(?:overhead|from above|high above|from high|high[- ]angle|top[- ]down|bird'?s[- ]eye|looking down|over (?:his|her|their) head)\b")
+_EYE_VIEW = re.compile(r"(?i)\b(?:chest height|eye[- ]level|at eye level)\b")
+_MOTION_VIEW = re.compile(r"(?i)\b(?:orbit\w*|moving|camera moves?|moves? (?:around|along|with|in)|pans?|tracks?|tracking|arcs?|circles?|drift\w*|follows?|dolly|steadicam)\b")
+# a prompt that talks about panels or a collage gets drawn as two pictures in one
+_ONE_FRAME = "The result is one single undivided picture: no collage, diptych, split frame, panels, inset or comic layout."
+_PANELS = re.compile(r"(?i)\b(?:collage|diptych|triptych|split[- ]screen|split frame|comic|manga page|storyboard|picture[- ]in[- ]picture|(?:two|three|four|multiple) (?:panels|images|photos|pictures|views)|(?:photo|image|picture) panels?|inset (?:image|photo|picture|view))\b")
+_SIZE_WORDS = re.compile(r"(?i)\b(?:flat|small|narrow|skinny|slim|thick|curvy|petite|tiny|huge|plump|muscular|bigger|smaller|taller|shorter|larger|big (?:breasts|tits|ass)|large (?:breasts|tits))\b")
+_MALE_ANATOMY = re.compile(r"(?i)\b(?:penis|glans|foreskin|shaft|erect\w*|balls|scrotum)\b")
+_MALE_WORDS = re.compile(r"(?i)\b(?:man|men|male|boy|guy|he|his|him|husband|boyfriend|penis|cock|dick)\b")
+_CAPABLE = re.compile(r"(?:The preset is NSFW capable[^.\n]*\.|You are NSFW generation capable\.)\s*")
+_RATING = 'Rating: "safe" for a clothed everyday scene, "nsfw" for nudity or sex, "explicit" for hardcore.'
+
+
+def _male_present(prompt):
+    """Whether a man is in the scene: an action knows its cast, an idea is read for the words."""
+    if prompt.get("source") == "action":
+        family, label = prompt["action"].split(": ", 1)
+        entry = _store.get(family, label)
+        return any(role["gender"] == "male" for role in entry["roles"]) if "roles" in entry else entry.get("people", 1) > 1 and "scissor" not in label.lower()
+    return bool(_MALE_WORDS.search(prompt.get("text", "")))
+
+
+_CROWD = re.compile(r"(?i)\b(?:students|classmates|crowd|audience|onlookers|spectators|bystanders|everyone|other people|people watching|watching|staring)\b")
+
+
+_CAMERA_BULLETS = (("- POV means the camera IS", re.compile(r"(?i)\bpov\b|point of view|first person")),
+                   ("- Over-the-shoulder keeps the near shoulder", re.compile(r"(?i)over[- ]the[- ]shoulder|from behind|top[- ]down|low angle|high angle|dutch|close[- ]up")))
+
+
+def _drop_unused_camera_rules(text, request):
+    """The camera section describes every geometry; an idea that picked none spends its words on all of them."""
+    for start, wanted in _CAMERA_BULLETS:
+        if not wanted.search(request):
+            text = re.sub(rf"(?m)^{re.escape(start)}.*\n", "", text)
+    return text
+
+
+def _fit_to_idea(text, idea):
+    """Output limits are written for a short idea: a long one with many facts loses them to the word range or the two-body rule."""
+    words = len(idea.split())
+    need = min(450, round(words * 2.4)) if words > 40 else 0
+    text = re.sub(r"(# Output\n[^\n]*?)(\d+)-(\d+) words", lambda m: f"{m.group(1)}usually {m.group(2)}-{max(int(m.group(3)), need)} words, more when the request has more facts", text, count=1)
+    if _CROWD.search(idea):
+        text = text.replace("Keep two complete bodies: two heads, four arms, four legs.",
+                            "Keep every person's body complete and separate (count each head, arms and legs); the main pair's torsos meet only at the named contact. People the request places in the background stay in the picture as small whole figures.")
+    return text
+
+
+_PENETRATION_CUES = re.compile(r"(?i)\b(?:sex|fuck\w*|penetrat\w*|inside|enters?|vagina|anal|anus|pussy|thrust\w*|rides?|riding|missionary|doggy|cowgirl|intercourse|from behind)\b")
+_ORAL_HAND_CUES = re.compile(r"(?i)\b(?:blowjob|oral|suck\w*|lick\w*|cunnilingus|handjob|hand job|titfuck|fingering|masturbat\w*|jerk\w*)\b")
+
+
+def _drop_unused_acts(text, request):
+    """The two-people template lists a penetration rule and an oral/hand rule; a small writer applies whichever it sees, so each stays only when the request names such an act."""
+    penetration = bool(_PENETRATION_CUES.search(request))
+    oral_hand = bool(_ORAL_HAND_CUES.search(request))
+    keep = []
+    for line in text.split("\n"):
+        if line.startswith("- Penetration:") and not penetration:
+            continue
+        if line.startswith("- Oral and hand acts:") and not oral_hand:
+            continue
+        keep.append(line)
+    return "\n".join(keep)
+
+
+# a small writer writes one thin paragraph however long the template asks for; it follows what the request ends with
+_H3_DEPTH = ("Write the description of [Shot 1] as separate paragraphs, several sentences each: the opening frame and style; every person with face, hair, each garment and what each hand holds; "
+             "the place and its objects with their positions; the light and surface textures; the action step by step in time order; what the camera does; the last instant. "
+             "Keep every fact of the request and every spoken line word for word in its <d> tags, and describe only what this clip shows, adding no further event.")
+
+
+# the same for the long image templates; an edit template's own shape also loses to the general "write the whole prompt" line
+_CLOSING = {
+    "Krea 2 Edit": "In the Subject part, the sentence right after the clone line says what the person does and what each hand holds, with the request's own object words and its \"both hands\", left or right, before any clothing detail.",
+    "MOSS Image T2I": "Write separate paragraphs with an empty line between them, several sentences each: subject; pose and hands; clothing; setting and background; light and texture; camera and framing; mood. "
+                      "Quoted lettering is copied inside double quotes. Every held or counted object is written with its count and what is on it. A poster or other designed piece is written in paragraphs too, one per block from top to bottom.",
+    "MOSS Image Edit": "Reply as the edit instruction: the first words are \"Change only\", every requested change follows in full, and the last sentence is \"Keep ... unchanged.\" When the request asks for a poster or other designed piece, the first sentence names that kind in the request's words, as in \"Change only the picture into a travel poster\".",
+    "MiniMax Image T2I": "A scene is written as separate paragraphs with an empty line between them, several sentences each: medium and framing; each subject; the moment and contact; the setting from near to far; light and colour. "
+                         "A poster or other designed piece is called by its kind and described block by block from top to bottom, one paragraph per block. A reply in one single block is wrong. The place the request names keeps its own words. Quoted lettering is copied inside double quotes.",
+    "MiniMax Image Edit": "Write separate paragraphs with an empty line between them: first the edit instruction, then the finished picture. A new place replaces the old one, background included. "
+                          "When the request asks for a poster or other designed piece, the first sentence begins \"Turn <Picture 1> into a\" followed by that kind in the request's words. Quoted lettering is copied inside double quotes.",
+}
+
+
+# every word or tag count a template states; an uncapped call takes them out, a capped call states the user's number instead
+_LENGTH_RULES = (
+    (r"(?m)^One(?: short| English)? paragraph, \d+-\d+ words", "One paragraph, as long as the scene needs"),
+    (r" Total integrated_multimodal_description \d+-\d+ words[^.\n]*\.", ""),
+    (r"integrated_multimodal_description must be \d+-\d+ words[^.\n]*\. ", ""),
+    (r" Total detailed_description \d+-\d+ words; never compress\.", " Never compress."),
+    (r"(?m)^Main body, \d+-\d+ words for generation tasks", "Main body"),
+)
+
+
+def _without_length_rules(text, length=0):
+    if length:
+        text = re.sub(r"(?m)^- There is no (?:word|tag) limit\..*\n", "", text)
+    if length:
+        text = re.sub(r"[^.\n]*\b[Uu]sually \d+-\d+ words[^.\n]*\.", "", text)
+    for pattern, replacement in _LENGTH_RULES:
+        if length:
+            replacement = replacement.replace("as long as the scene needs", f"at most {length} words")
+        text = re.sub(pattern, replacement, text)
+    return text
+
+
+def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0):
+    """The writer's system prompt: the family template, then only the facts of this request."""
+    seconds = float(context.get("duration") or 5)
+    text = _without_length_rules(service.PROMPTFORGE_PRESETS[preset]["text"].replace("{video_seconds}", f"{seconds:.2f}"), length)
+    text = _fit_to_idea(text, idea)
+    if request is not None:
+        text = _drop_unused_camera_rules(text, request)
+        if preset.startswith(KREA_TWO_PEOPLE):
+            text = _drop_unused_acts(text, request)
+    if not explicit:
+        text = _EXPLICIT_SECTIONS.sub("", text).replace("Start with: nsfw, anime style, 2d, flat colors.", "Start with: anime style, 2d, flat colors.").replace(_RATING, 'Rating: "safe".')
+        # the Order list offers "open, pulled aside or off" for every garment; a small writer takes the offer
+        text = _CAPABLE.sub("", text.replace("whether it is worn, open, pulled aside or off", "and how it is worn"))
+    else:
+        text = text.replace(_RATING, 'Rating: "nsfw" for nudity, "explicit" for sex acts.')
+        if not male:
+            kept = [line for line in text.split("\n") if not _MALE_ANATOMY.search(line)]
+            if len(kept) < len(text.split("\n")):
+                text = "\n".join(kept) + "\n\nEveryone in this scene is female: name only the anatomy the camera shows, by its exact name."
+    if brief and explicit and context["family"] == "anima":
+        # an action brief already names the act; the template's act lists get copied into the tags whole
+        text = re.sub(r"(?m)^- (?:Acts|Choreography):.*\n", "", text)
+        text = re.sub(r"(?ms)^# Genitals\n.*?(?=^# |\Z)", "# Genitals\n- The brief names the act, positions, hands, gaze and framing. Tag those facts with the usual booru tag for each and add no other act, position, motion, sound or anatomy tag.\n\n", text)
+    if not sized:
+        text = _SIZE_SECTION.sub("", text)
+    parts = [text]
+    if not sections:
+        unit = "tags" if "tags" in preset.lower() else "words"
+        parts.append(f"# Output length\nAt most {length} {unit}, set by the user. Spend them on the stated facts first, and never drop, merge or soften one." if length else
+                     "# Output length\nThere is no length limit: describe everything the scene needs in full, and never drop, merge or soften a fact.")
+    if context.get("width") and context.get("height"):
+        shape = {"landscape": "wide: a standing figure is placed once with scenery either side, and the subject is never repeated or doubled to fill the width",
+                 "portrait": "tall: a wide pose (seated, lying, legs spread) is kept inside the width with space above and below, never cropped at the sides"}.get(context["orientation"], "square")
+        parts.append(f"# Target frame\nThe picture is {context['orientation']} ({shape}). Compose one scene to fit it. Never write the frame size.")
+    if context["picture_count"] or context["video_count"] or context["audio"]:
+        lines = [f"<{_REFERENCE_LABEL[item['kind']]} {item['index']}> {item['name']}" + (f": {item['description']}" if item["description"] else "")
+                 for item in context["descriptions"]] or list(context["references"])
+        if context["contact_sheet"]:
+            lines.append("The attached picture is a contact sheet: its cells are separate references, not the target composition.")
+        if context["audio"]:
+            lines.append("Audio references cannot be heard by you; use only what the user wrote about them.")
+        parts.append("# References\n" + "\n".join(lines))
+    if sections:
+        parts.append("# This call\nWrite only these sections, each with its heading: " + ", ".join(sections)
+                     + ". The other sections are written by a separate call; do not write them.")
+    if style_prefix:
+        parts.append(f"Always start with: {style_prefix}.")
+    if negative:
+        parts.append("# Negative constraints\nThe scene must not contain: " + negative + ". Write the scene so they are absent, "
+                     "describing the desired state instead; never name them inside the prompt.")
+    if not explicit:
+        parts.append("If a person appears, they are dressed: name every garment they wear, with colour and material.")
+    parts.append("Keep what the request states exactly: when it places the arms, hands, legs or camera, repeat that placement and give them no other position. "
+                 "Add nothing that covers a face or body (helmet, mask, hood, shadow) unless the request names it.")
+    if idea.strip():
+        parts.append("# Priority\nEvery fact the request states appears in the prompt: each person and how many, the place, body state, expression, posture and each detail it names. "
+                     "Keep the noun the request uses for each person (girl, boy, teen, woman, man) as it is; never swap it for another. "
+                     + ("Nudity is stated in plain words: when the request says naked, nude, topless or bare, the prompt says so and names the bare skin; clothing is never invented, and a photo's clothes are replaced. " if explicit else "") +
+                     "The rules above for size, camera and anatomy shape how those facts are written; they never replace one."
+                     + (" When words run short, shorten the rule-driven detail, never the request." if length else ""))
+    if explicit and context["family"] != "minimax_h3":
+        parts.append("Describe only the anatomy the pose and camera show: a part the pose hides or turns away from the lens is left out, and nothing is shown twice.")
+    parts.append("The lists and examples in this template show the format: write only what this request needs, never a whole list.")
+    parts.append(service.OUTPUT_GUARD + " Do not output chain-of-thought or reasoning; start with the final prompt.")
+    return "\n\n".join(parts)
+
+
+# finished prompts by everything the writer model was given. ComfyUI reruns the writer whenever anything upstream changes,
+# a LoRA seed or a performance switch included; the same request with the same seed keeps its prompt without loading the model.
+_WRITTEN = OrderedDict()
+KEPT_PROMPTS = 16
+
+
+def _request_key(*parts):
+    digest = hashlib.sha256()
+    for part in parts:
+        if torch.is_tensor(part):
+            digest.update(f"{tuple(part.shape)} {part.dtype}".encode())
+            digest.update(part.detach().cpu().contiguous().float().numpy().tobytes())
+        else:
+            # loaded objects such as a wired text encoder count by identity
+            digest.update(json.dumps(part, sort_keys=True, default=lambda value: f"{type(value).__name__} {id(value)}").encode())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+class ImagePromptWriter(io.ComfyNode):
+    H3 = False
+
+    @classmethod
+    def define_schema(cls):
+        return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT_WRITER", "H3 Prompt Writer" if cls.H3 else "Image Prompt Writer",
+            inputs=[Pipe.Input("pipe", optional=True), Writer.Input("writer_model", optional=True),
+                    io.Combo.Input("writer_preset", options=["auto", *_services().PROMPTFORGE_PRESETS], default="auto",
+                           tooltip="Template for this writer call. Auto follows the pipe family and its references; a pick is used for this call only and leaves the pipe settings alone."),
+                    io.Int.Input("seed", default=1, min=0, max=2**32-1),
+                    io.Int.Input("max_tokens", default=4096, min=128, max=32768,
+                           tooltip="The most tokens one writer reply may generate, thinking included."),
+                    io.String.Input("text", optional=True, force_input=True, tooltip="Prompt text from a Prompt or Prompt Library node when no pipe is used."),
+                    io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt. Empty uses the family default (Anima gets its anime quality tags)."),
+                    io.Float.Input("temperature", default=.55, min=0, max=2, step=0.05),
+                    io.Float.Input("top_p", default=.9, min=0, max=1, step=.01),
+                    io.Int.Input("top_k", default=40, min=0, max=200),
+                    io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),
+                    io.Float.Input("presence_penalty", default=.4, min=0, max=2, step=.05),
+                    io.Combo.Input("thinking", options=["off", "on"], default="off",
+                           tooltip="On lets the enhancer think before writing. Slower, sometimes better on dense scenes."),
+                    io.Combo.Input("checks", options=["strict", "off"], default="strict",
+                           tooltip="Strict runs the prompt lint and the H3 section syntax. Off keeps whatever came back."),
+                    io.Combo.Input("retries", options=["off", "1", "2", "3"], default="1",
+                           tooltip="Extra tries when the written prompt fails the checks. The first try that passes is kept, no further copy is written."),
+                    io.Int.Input("length_words", default=0, min=0, max=4000, step=20, optional=True, display_mode=io.NumberDisplay.slider,
+                                 tooltip="Longest prompt in words (tags for Anima). 0 = uncapped: no word ranges are given to the writer; max_tokens still limits the reply."),
+                    io.Int.Input("thinking_tokens", default=2048, min=256, max=16384, step=256, optional=True,
+                                 tooltip="With thinking on: the most of max_tokens the writer may spend thinking; the answer gets the rest, so keep this well below max_tokens. A GGUF or model-folder writer is made to answer when it is spent; a single-file or connected text encoder cannot be interrupted."),
+                    io.Boolean.Input("agentic", default=False, optional=True,
+                                     tooltip="Beta. The prompt is written as usual, then checked against your request: only sentences that contradict it, miss something or add something uninvited are rewritten. Adds a few seconds. Needs a GGUF writer model."),
+                    io.Int.Input("revisions", default=1, min=0, max=3, optional=True, tooltip="With agentic on: the most check-and-fix rounds. A round that finds nothing ends them. 0 keeps the draft."),
+                    io.Combo.Input("writer_llm", options=_services().MODEL_OPTIONS, default=_services()._DEFAULT_MODEL, optional=True, display_name="writer model",
+                                   tooltip="The language model that writes idea and action prompts. Local models are listed first; one that is not on disk is downloaded the first time it is used. Raw prompts never load it."),
+                    io.Combo.Input("llm_quantization", options=_services().QUANT_OPTIONS, default="auto", optional=True, display_name="writer quantization"),
+                    io.Int.Input("llm_context_size", default=0, min=0, max=262144, optional=True, display_name="writer context size", tooltip="0 picks the largest that fits."),
+                    io.String.Input("llm_local_path", default="", optional=True, display_name="writer model path", tooltip="A model file or folder outside the list."),
+                    io.String.Input("llm_mmproj_path", default="", optional=True, display_name="writer vision file", tooltip="The mmproj file for a vision GGUF outside the list."),
+                    io.Clip.Input("clip", optional=True, tooltip="Write with this connected text encoder instead of the picked model.")],
+            outputs=[Pipe.Output("pipe"), io.String.Output("text")])
+
+    @classmethod
+    def validate_inputs(cls, **kwargs):
+        # workflows saved before the picker existed can hold an empty value in its place
+        return True
+
+    @classmethod
+    def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.55, top_p=.9, top_k=40, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks="strict", thinking="off",
+                style_prefix="", text=None, length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
+                writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None):
+        pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
+        choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path)
+        # kept for nodes further on that write too (Sequence); the model itself loads only when an idea or action is written
+        pipe = evolve(pipe, section="writer_llm", settings=choice, artifacts={"writer_clip": clip} if clip is not None else None)
+        if text and not _prompt(pipe).get("text"):
+            pipe = _store_prompt(pipe, "raw", text, "")
+        prompt = _prompt(pipe)
+        if prompt.get("source") == "raw":
+            text = prompt["text"]
+            result = evolve(pipe, artifacts={"text": text, "writer": {
+                "status": "raw", "attempts": [], "validation": validation_issues(text, pipe["family"])}},
+                invalidate=("positive", "negative"))
+            return io.NodeOutput(result, text)
+        if prompt.get("source") not in ("idea", "action"):
+            raise ValueError("Connect a Prompt node and select raw, idea or action before writing.")
+        if writer_model is None:
+            writer_model = writer_from_pipe(pipe)
+        if cls.H3 and pipe["family"] != "minimax_h3":
+            raise ValueError("H3 Prompt Writer requires a minimax_h3 pipe.")
+        if agentic and writer_model.get("source") != "GGUF":
+            raise ValueError("Agentic writing (beta) needs a GGUF writer model: only llama.cpp can hold a reply to its format. Pick one or turn agentic off.")
+        attempts = (int(retries) if retries not in (None, "", "off") else 0) + 1
+        images, video, mode, context = _writer_context(pipe, cls.H3)
+        service = _services()
+        override = bool(writer_preset) and writer_preset != "auto"
+        preset = writer_preset if override else (H3_PRESETS[mode] if cls.H3 else
+                  KREA_TWO_PEOPLE if pipe["family"] == "krea2" and len(pipe["artifacts"].get("krea_references") or ()) == 2 else
+                  service._family_preset(pipe["family"], bool(images), video is not None))
+        if preset not in service.PROMPTFORGE_PRESETS:
+            raise ValueError(f"Writer template is unavailable: {preset}")
+        # a picked template from another family still writes; the report says why it may read wrong
+        preset_family = _preset_family(preset) if override else None
+        mismatch = (f"{preset} is a {preset_family} template, the pipe is {pipe['family']}"
+                    if preset_family and preset_family != pipe["family"] else "")
+        encoder = service.PROMPTFORGE_PromptEnhancer()
+        # H3 writes the picture and the sound in separate calls: one long output tends to
+        # run past every section and lose the audio, so each call gets its own stop.
+        sections = _services()._MINIMAX_SECTIONS[mode] if cls.H3 else None
+        sound_sections = [name for name in sections or () if name in ("overall_soundscape", "non_diegetic_music")]
+        picture_sections = [name for name in sections or () if name not in sound_sections]
+        negative = (prompt.get("avoid") or "").strip()
+        explicit, male = _is_explicit(prompt), _male_present(prompt)
+        sized = bool(_SIZE_WORDS.search(prompt.get("text", "")))
+        system_base = _system_text(service, preset, context, style_prefix, picture_sections if cls.H3 else None, negative, explicit, male, sized, length=length_words,
+                                   brief=prompt.get("source") == "action", idea=prompt.get("text", "") if prompt.get("source") == "idea" else "",
+                                   request=" ".join(str(prompt.get(key, "")) for key in ("text", "camera", "shot", "angle")) if prompt.get("source") == "idea" and not cls.H3 else None)
+        sound_base = _system_text(service, preset, context, "", sound_sections, negative, explicit, male, sized, length=length_words) if sound_sections else ""
+        user_text = prompt["text"]
+        requested = prompt.get("facts") or prompt["text"]
+        lore = pipe["settings"].get("lorebooks") or ([pipe["settings"]["lorebook"]] if pipe["settings"].get("lorebook") else [])
+        lore_entries = []
+        if lore:
+            idea = prompt["text"].split(_POSITION_REFERENCE)[0]
+            if any(entry.get("position_reference") == "replace" for entry in lore):
+                user_text = requested = idea
+            budget = 5  # entries across books: more makes the part prompts long and the encoder slow
+            for entry in lore:
+                if budget <= 0:
+                    break
+                found = _lorebook.matched(entry["book"], idea, min(entry["max_entries"], budget), entry.get("semantic", False), entry.get("threshold", .45))
+                lore_entries += found
+                budget -= len(found)
+            lore_entries = list({(entry.get("comment") or entry["key"][0]): entry for entry in lore_entries}.values())
+            if lore_entries:
+                system_base += _lorebook.section(lore_entries)
+                print("[PromptForge] lorebook: " + ", ".join(entry.get("comment") or entry["key"][0] for entry in lore_entries), flush=True)
+        if _CUMSHOT.search(requested) and not lore_entries:
+            user_text += _CUMSHOT_NOTE
+        # an idea's own Sound and Music fields; an action brief and Idea Advanced already carry theirs in the text
+        directions = [f"{label} direction, binding: {value.strip()}" for label, value in (("Sound", prompt.get("soundscape", "")), ("Music", prompt.get("music", "")))
+                      if cls.H3 and prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and value.strip() not in ("", "N/A")]
+        if prompt.get("source") == "action" and cls.H3:
+            size = f"at most {length_words} words of continuous shot prose only" if length_words else "continuous shot prose only, as long as it needs"
+            user_text = (user_text + f"\n\nWrite this as {size}: expand every "
+                         "position, contact, angle and reaction into visible detail and start with `[Shot 1]`.")
+        elif prompt.get("source") == "action" and pipe["family"] == "anima":
+            user_text = ("Turn this brief into booru tags. Keep every position, contact and camera fact. Lines with NOT, never, "
+                         "without or no are constraints: tag the state they ask for and leave those words out. "
+                         "Camera facts become framing and angle tags (full body, from side); never a camera tag, the model draws the object."
+                         + ("" if explicit else " Tag every garment each person wears.") + "\n\n" + user_text)
+        elif prompt.get("source") == "action":
+            user_text = ("Write this brief out in full as affirmative scene description. Keep every fact, each position, contact and camera "
+                         "detail included. Lines with NOT, never, without or no are constraints: describe the state they ask for and "
+                         "leave those words out. Write a camera only when the brief gives one." + ("" if explicit else " Name what each person wears, with colour and material.") + "\n\n" + user_text)
+        elif prompt.get("source") == "idea":
+            if not cls.H3:
+                what = "tags" if pipe["family"] == "anima" else "prompt"
+                user_text = (f"Write the {what} for this request. Every fact it states belongs in the {what}, in plain words. Build on it with fitting detail, never changing or contradicting it, and add no new main subject or action. "
+                             "Where the request names an act or a pose but leaves out what a real photograph of it needs (who faces which way, what supports each body, where the hands and legs go, how high the camera stands and where, the light), "
+                             "decide those with the natural arrangement for that act and state them as plain facts. "
+                             "Where it says to keep something unchanged, keep it.\n\nRequest:\n" + user_text)
+            if not explicit:
+                user_text += "\n\nName what each person wears, with colour and material." if pipe["family"] != "anima" else "\n\nTag every garment each person wears."
+            else:
+                # without this a small writer adds garments that then contradict the act
+                user_text += "\n\nA person the request gives no clothing is fully naked: write them as naked and mention no garment at all, not even to say it is absent."
+        # with its own sound call the picture writer never sees the sound: a small writer draws whatever it reads, a humming fridge included
+        sound_brief = "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions." if directions else ""
+        if not sound_sections:
+            user_text += sound_brief
+        if prompt.get("origin") == "advanced":
+            user_text = _advanced.INSTRUCTION + (_advanced.VIDEO_INSTRUCTION if cls.H3 else "") + "\n\n" + user_text
+        if preset == "MOSS Image Edit":
+            pass
+        elif pipe["family"] == "minimax_image":
+            # it draws posters and pages too, so no "one photograph" line; its edits address pictures by tag
+            user_text += "\n\n" + _PICTURE_EDIT if images else ""
+        elif not cls.H3 and pipe["family"] != "anima":
+            user_text += "\n\n" + _ONE_FRAME
+        if prompt.get("brief"):
+            user_text += "\n\n" + _NOTES_HEAD + prompt["brief"]
+        user_text += _position_note(requested)
+        if cls.H3:
+            if not length_words and not preset.endswith("(legacy)"):
+                user_text += "\n\n" + _H3_DEPTH
+            user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))
+        elif not length_words:
+            # as with the clip length, a small writer follows what the request ends with
+            if preset != "MOSS Image Edit":
+                user_text += "\n\n" + (_ALL_TAGS if pipe["family"] == "anima" else _ALL_FACTS)
+            if preset in _CLOSING:
+                user_text += "\n\n" + _CLOSING[preset]
+        request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
+                                   context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, repetition_penalty, presence_penalty, max_tokens, thinking,
+                                   checks, thinking_tokens, agentic, revisions, video, *images)
+        if request_key in _WRITTEN:
+            _WRITTEN.move_to_end(request_key)
+            saved = _WRITTEN[request_key]
+            result = evolve(pipe, artifacts={"text": saved["text"], "writer": {**saved["writer"], "context": context, "reused": True}},
+                            invalidate=("positive", "negative"))
+            return io.NodeOutput(result, saved["text"])
+        encoder.resident = {}
+        try:
+            records = []
+            feedback = ""
+            for index in range(attempts):
+                attempt_seed = (int(seed) + index) % (2**32 - 1) or 1
+                system = system_base + ("\n\n" + feedback if feedback else "")
+                # the structure is known after the first reply; a retry only has to repair it
+                thinking_on = thinking == "on" and index == 0
+                if cls.H3:
+                    print("[PromptForge] H3 writer, call 1 of 2: the picture." if sound_sections else "[PromptForge] H3 writer: the picture.", flush=True)
+                text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
+                                       attempt_seed, max_tokens, temperature, thinking_on,
+                                       top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens)
+                # the position reference rides along with the idea; a full prompt need not outgrow it
+                if thinking_on and _starved(text, prompt.get("text", "").split(_POSITION_REFERENCE)[0]):
+                    print(f"[PromptForge] thinking left a reply of only {len(text.split())} words; writing it again without thinking.", flush=True)
+                    direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, temperature, False,
+                                       top_p, top_k, repetition_penalty, presence_penalty)
+                    text = max(text, direct, key=lambda reply: len(reply.split()))
+                text = _strip_context_echo(text)
+                if prompt.get("brief"):
+                    text = _strip_notes_echo(text)
+                if pipe["family"] == "anima":
+                    text = _clean_tags(text)
+                elif not cls.H3:
+                    text = _drop_negations(text)
+                    if explicit:
+                        text = _drop_unrequested_garments(text, prompt.get("text", ""))
+                if prompt.get("source") == "action" and not cls.H3:
+                    text = _grounded(text, user_text, tags=pipe["family"] == "anima")
+                audio_text = ""
+                if cls.H3 and text.strip():
+                    text = _H3_EMPTY_REF.sub("", _h3_headings(text, mode))
+                    if prompt.get("source") == "action":
+                        text = _grounded_h3(text, user_text)
+                    if explicit and not _GARMENT.search(prompt.get("text", "")):
+                        text = _drop_clauses(text, _GARMENT)
+                    if sound_sections:
+                        # the video model draws every source the sound names: an invented fan or fridge hum shows up in the room
+                        sound_user = ("Name the sound for this clip. Every sound comes from a person, an action or a thing the clip already shows; add no other source such as a fan, fridge, traffic or rain." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
+                                      + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text + sound_brief)
+                        # the picture call may have written a soundscape of its own: only its description counts as shown
+                        shown = {word.lower() for word in _AMBIENT_SOURCE.findall(re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0] + user_text)}
+                        for retry in range(2):
+                            print("[PromptForge] H3 writer, call 2 of 2: the sound." if not retry else "[PromptForge] H3 writer: writing the sound again.", flush=True)
+                            audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
+                                                   [], None, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
+                            audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
+                            invented = sorted({word.lower() for word in _AMBIENT_SOURCE.findall(audio_text)} - shown)
+                            # an invented fan or fridge is a note, not a fault: only a missing or pasted soundscape is written again
+                            if "overall_soundscape" in audio_text and not _sound_echoes(audio_text, prompt):
+                                break
+                            sound_user += ("\n\nNothing in the clip makes these sounds, leave them out: " + ", ".join(invented) + "." if invented else
+                                           "\n\nWrite overall_soundscape as your own description of what is heard in this clip: room tone, voices, foley, effects. Use the direction as a guide and never repeat it word for word.")
+                        if "overall_soundscape" in audio_text:
+                            # the dedicated sound call wins over the audio sections the picture call wrote on the side
+                            text = re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0].rstrip() + "\n\n" + audio_text.strip()
+                    text = _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
+                request = json.dumps({"system": system, "user": user_text, "context": context}, ensure_ascii=False)
+                def check(value):
+                    if checks == "off":
+                        return []
+                    found = validation_issues(value, pipe["family"])
+                    if not cls.H3 and pipe["family"] != "anima" and _PANELS.search(value) and not _PANELS.search(prompt.get("text", "")):
+                        found.append("write one single photograph: no collage, panels, split frame, inset or comic layout")
+                    if prompt.get("shot") in ("full body", "wide shot") and _TIGHT_FRAMING.search(value):
+                        found.append(f"a {prompt['shot']} was asked for: write no close-up or upper-body wording and keep the whole figure in frame")
+                    found.extend(_camera_missing(value, prompt.get("shot"), prompt.get("angle")))
+                    camera_line = next((line for line in requested.splitlines() if line.strip().lower().startswith("camera:")), "")
+                    if _HIGH_VIEW.search(camera_line) and not _HIGH_VIEW.search(value):
+                        found.append("the camera height asked for is missing: write it as overhead or from above")
+                    elif _EYE_VIEW.search(camera_line) and not _EYE_VIEW.search(value):
+                        found.append("the camera height asked for is missing: write it at chest or eye height")
+                    if _MOTION_VIEW.search(camera_line) and not _MOTION_VIEW.search(value):
+                        found.append("the moving camera asked for is missing: keep the camera moving")
+                    found.extend(_position_conflict(requested, value))
+                    if _ANAL.search(value) and not _ANAL.search(requested):
+                        found.append("anal sex the request does not have: write only the act it names")
+                    if cls.H3:
+                        found.extend(_h3_issues(value, mode, context))
+                        if _SCROTUM_AS_VULVA.search(value):
+                            found.append("female anatomy written onto the man's scrotum: write it as a loose rounded pouch hanging below the shaft")
+                        if prompt.get("source") == "action" and _LEAVES_THE_BODY.search(value) and _library("h3_actions").penetration_modes(str(prompt.get("action", "")).split(": ", 1)[-1]):
+                            found.append("the shaft leaves the body during the stroke: keep it inside through the whole stroke")
+                        found.extend(f'spoken line missing, write it word for word: "{line}"' for line in _missing_speech(prompt.get("speech") or (), value))
+                        if prompt.get("source") == "idea":
+                            quoted = [line for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', requested) if line not in (prompt.get("speech") or ())]
+                            found.extend(f'quoted text missing, write it word for word: "{line}"' for line in _missing_speech(quoted, value))
+                    return found
+
+                issues = check(text)
+                # an action brief is full of constraints and library wording, so only a typed idea shows that a draft went astray
+                if agentic and revisions and prompt.get("source") == "idea" and index < attempts - 1 and _agent.leaves_out_most(prompt["text"], text):
+                    issues.append("the prompt leaves out most of the request: write every fact of it")
+                records.append({"seed": attempt_seed, "text": text, "validation": issues, "request": request, "thinking": thought})
+                if prompt.get("source") == "idea" and checks != "off":
+                    # measured, never enforced: the report lists what the prompt left out so a weak template shows up instead of costing retries
+                    dropped = _dropped_facts(prompt.get("facts") or prompt.get("text", ""), text)
+                    if len(dropped) >= 3:
+                        records[-1]["dropped_facts"] = dropped
+                conflict = _shot_conflict(text) if pipe["family"] == "anima" and checks != "off" else ""
+                # negative wording alone is a blemish, not a failure: after the last retry the text is used and the warning stays in the report
+                last = index == attempts - 1
+                blemish = all(issue.startswith(("negative wording", "write one single photograph", "the shaft leaves", "female anatomy written", "a shot or action is timed after", "spoken line missing", "quoted text missing", "the camera asked for", "the camera height asked for", "the moving camera asked for", "the position is contradicted")) for issue in issues)
+                if (not issues or last and blemish) and (not conflict or last):
+                    if agentic and revisions:
+                        print("[PromptForge] writer: agentic review of the draft.", flush=True)
+                        reviewed, records[-1]["steps"] = _write(
+                            encoder, service, writer_model, _agent.SYSTEM, prompt["text"] + "\n\n" + text, [], None, attempt_seed, min(max_tokens, 1024), 0,
+                            top_p=.95, top_k=20, repetition_penalty=1.0,
+                            converse=lambda turn: _agent.review(turn, prompt["text"], text, pipe["family"] == "anima", bool(images), check, revisions, attempt_seed))
+                        if reviewed != text:
+                            text, issues = reviewed, check(reviewed)
+                            records[-1].update(draft=records[-1]["text"], text=text, validation=issues)
+                            if records[-1].get("dropped_facts"):
+                                records[-1]["dropped_facts"] = _dropped_facts(prompt.get("facts") or prompt.get("text", ""), text)
+                    writer = {"status": "valid", "model": _model_label(writer_model), "lorebook": [entry.get("comment") or entry["key"][0] for entry in lore_entries], "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
+                              "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
+                    _WRITTEN[request_key] = {"text": text, "writer": writer}
+                    while len(_WRITTEN) > KEPT_PROMPTS:
+                        _WRITTEN.popitem(last=False)
+                    result = evolve(pipe, artifacts={"text": text, "writer": writer}, invalidate=("positive", "negative"))
+                    return io.NodeOutput(result, text)
+                if not last:
+                    print(f"[PromptForge] writer: attempt {index + 1} of {attempts} failed a check ({'; '.join(issue.split(':')[0] for issue in issues) or 'shot conflict'}); writing it again.", flush=True)
+                feedback = ("Rewrite affirmatively: drop these words and replace each with what is visible in the scene: "
+                            "no, not, never, without, avoid. Failures: " + "; ".join(issues + [conflict] if conflict else issues))
+                feedback += "".join("\n" + issue for issue in issues if issue.startswith(("spoken line missing", "quoted text missing")))
+                if any(issue.startswith(("a shot starts after", "a shot or action is timed after")) for issue in issues):
+                    feedback += "\n" + _clip_length_line(float(context.get("duration") or 5))
+            dump = Path(folder_paths.get_user_directory()) / "promptforge" / "PromptForge_writer_failed.json"
+            dump.parent.mkdir(parents=True, exist_ok=True)
+            dump.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
+            reasons = "; ".join(f"attempt {index + 1}: {', '.join(record['validation'])}" for index, record in enumerate(records))
+            raise ValueError(f"Prompt writer exhausted {attempts} validation attempts, encoding blocked. {reasons}. "
+                             f"The attempts are in {dump}.")
+        finally:
+            encoder.release()
+
+
+class H3PromptWriter(ImagePromptWriter):
+    H3 = True
+
+
+# writer options the Director passes to its writer; the node keeps them off the Director
+WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "temperature", "top_p", "top_k", "repetition_penalty", "presence_penalty",
+                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "agentic", "revisions")
+
+
+class H3WriterSettings(io.ComfyNode):
+    """The Director's writer settings as a pipe node, so the Director node does not repeat them."""
+
+    @classmethod
+    def define_schema(cls):
+        service = _services()
+        return nodes_schema("H3", "WRITER_SETTINGS", "Writer Settings",
+                            description="How the Director's writer writes: template, model, sampling, retries and review.",
+                            inputs=[Pipe.Input("pipe", optional=True),
+                                    io.Combo.Input("writer_preset", options=["auto", *service.PROMPTFORGE_PRESETS], default="auto",
+                                                   tooltip="Template for the writer call. Auto follows the pipe family and its references."),
+                                    io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt."),
+                                    io.Int.Input("max_tokens", default=4096, min=128, max=32768, tooltip="The most tokens one writer reply may generate, thinking included."),
+                                    io.Float.Input("temperature", default=.55, min=0, max=2, step=.05),
+                                    io.Float.Input("top_p", default=.9, min=0, max=1, step=.01),
+                                    io.Int.Input("top_k", default=40, min=0, max=200),
+                                    io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),
+                                    io.Float.Input("presence_penalty", default=.4, min=0, max=2, step=.05),
+                                    io.Combo.Input("thinking", options=["off", "on"], default="off", tooltip="On lets the enhancer think before writing. Retries never think."),
+                                    io.Combo.Input("checks", options=["strict", "off"], default="strict"),
+                                    io.Combo.Input("retries", options=["off", "1", "2", "3"], default="1"),
+                                    io.Int.Input("length_words", default=0, min=0, max=4000, step=20, optional=True),
+                                    io.Int.Input("thinking_tokens", default=2048, min=256, max=16384, step=256, optional=True),
+                                    io.Boolean.Input("agentic", default=False, optional=True, tooltip="Beta. Only a GGUF writer can do it."),
+                                    io.Int.Input("revisions", default=1, min=0, max=3, optional=True),
+                                    io.Combo.Input("writer_llm", options=service.MODEL_OPTIONS, default=service._DEFAULT_MODEL, optional=True, display_name="writer model"),
+                                    io.Combo.Input("llm_quantization", options=service.QUANT_OPTIONS, default="q4", optional=True),
+                                    io.Int.Input("llm_context_size", default=20480, min=0, max=262144, optional=True),
+                                    io.String.Input("llm_local_path", default="", optional=True),
+                                    io.String.Input("llm_mmproj_path", default="", optional=True),
+                                    io.Clip.Input("clip", optional=True)],
+                            outputs=[Pipe.Output("pipe")])
+
+    @classmethod
+    def execute(cls, pipe=None, writer_preset="auto", style_prefix="", max_tokens=4096, temperature=.55, top_p=.9, top_k=40, repetition_penalty=1.05,
+                presence_penalty=.4, thinking="off", checks="strict", retries="1", length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
+                writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None):
+        pipe = ensure_pipe(pipe, family="minimax_h3")
+        pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path),
+                      artifacts={"writer_clip": clip} if clip is not None else None)
+        options = dict(zip(WRITER_OPTIONS, (writer_preset, style_prefix, max_tokens, temperature, top_p, top_k, repetition_penalty, presence_penalty,
+                                            thinking, checks, retries, length_words, thinking_tokens, agentic, revisions)))
+        return io.NodeOutput(evolve(pipe, section="writer_options", settings=options))
+
+
+class PromptInspect(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return nodes_schema("PROMPT", "INSPECT", "Prompt Inspect",
+                            inputs=[Pipe.Input("pipe", optional=True), io.String.Input("text", optional=True, force_input=True)],
+                            outputs=[Pipe.Output("pipe"), io.String.Output("report")], output=True)
+
+    @classmethod
+    def execute(cls, pipe=None, text=None):
+        pipe = ensure_pipe(pipe, family="image")
+        if text:
+            pipe = evolve(pipe, artifacts={"text": text})
+        require(pipe, "text")
+        text = pipe["artifacts"]["text"]
+        writer = pipe["artifacts"].get("writer", {})
+        counts = {}
+        clip = pipe["artifacts"].get("clip")
+        if clip is not None:
+            tokens = clip.tokenize(text)
+            if isinstance(tokens, dict):
+                for name, chunks in tokens.items():
+                    if isinstance(chunks, list) and all(isinstance(chunk, list) for chunk in chunks):
+                        counts[name] = sum(len(chunk) for chunk in chunks)
+        report = json.dumps({"family": pipe["family"], "prompt": _prompt(pipe), "text": text,
+                             "validation": validation_issues(text, pipe["family"]), "writer": writer,
+                             "token_counts": counts, "token_count_status": "generation text tokenizer, including padding; multimodal conditioning may add tokens" if counts else "tokenizer count unavailable",
+                             "sections": dict(re.findall(r'(?m)^([a-z_]+):\s*(.*(?:\n(?![a-z_]+:).*)*)', text))},
+                            ensure_ascii=False, indent=2)
+        return io.NodeOutput(pipe, report, ui=ui.PreviewText(report))
+
+
+NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter, H3WriterSettings, PromptInspect]
+NODE_CLASS_MAPPINGS = {
+    "PROMPTFORGE_V2_WRITER_MODEL": WriterModel,
+    "PROMPTFORGE_V2_IMAGE_PROMPT": ImagePrompt,
+    "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER": ImagePromptWriter,
+    "PROMPTFORGE_V2_H3_PROMPT": H3Prompt,
+    "PROMPTFORGE_V2_H3_PROMPT_WRITER": H3PromptWriter,
+    "PROMPTFORGE_V2_H3_WRITER_SETTINGS": H3WriterSettings,
+    "PROMPTFORGE_V2_PROMPT_INSPECT": PromptInspect,
+}
+NODE_DISPLAY_NAME_MAPPINGS = {
+    key: "PromptForge V2 · " + name for key, name in zip(NODE_CLASS_MAPPINGS,
+        ("Writer Model", "Image Prompt", "Image Prompt Writer", "H3 Prompt", "H3 Prompt Writer", "Writer Settings", "Prompt Inspect"), strict=True)
+}

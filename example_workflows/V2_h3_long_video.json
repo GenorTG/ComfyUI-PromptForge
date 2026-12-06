@@ -1,0 +1,1271 @@
+{
+  "last_node_id": 16,
+  "last_link_id": 19,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "PROMPTFORGE_V2_H3_MODEL",
+      "pos": [
+        16,
+        76
+      ],
+      "size": [
+        352,
+        382
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            2
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [
+            3
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "audio_vae",
+          "type": "VAE",
+          "links": [],
+          "slot_index": 4
+        },
+        {
+          "name": "decode_vae",
+          "type": "VAE",
+          "links": [],
+          "slot_index": 5
+        }
+      ],
+      "title": "Model",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_H3_MODEL",
+        "promptforge_role": "model",
+        "promptforge_v2_widget_values": {
+          "model_name": "<SELECT_H3_DIFFUSION_MODEL>",
+          "clip_name": "<SELECT_H3_TEXT_ENCODER>",
+          "vae_name": "<SELECT_H3_VIDEO_VAE>",
+          "audio_vae_name": "<SELECT_H3_AUDIO_VAE>",
+          "decode_vae_name": "same",
+          "weight_dtype": "default",
+          "optimize_for": "balanced",
+          "family": "minimax_h3"
+        }
+      },
+      "widgets_values": [
+        "<SELECT_H3_DIFFUSION_MODEL>",
+        "<SELECT_H3_TEXT_ENCODER>",
+        "<SELECT_H3_VIDEO_VAE>",
+        "<SELECT_H3_AUDIO_VAE>",
+        "same",
+        "default",
+        "balanced",
+        "minimax_h3"
+      ],
+      "color": "#2b5278",
+      "bgcolor": "#1d3347"
+    },
+    {
+      "id": 2,
+      "type": "PROMPTFORGE_V2_LORA_STACK",
+      "pos": [
+        16,
+        584
+      ],
+      "size": [
+        959,
+        636
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 1,
+          "shape": 7
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2,
+          "shape": 7
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 3,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "triggers",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 4
+        }
+      ],
+      "title": "Loras",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_LORA_STACK",
+        "promptforge_role": "loras",
+        "promptforge_v2_widget_values": {
+          "loras": "{\"filter\":\"all\",\"items\":[]}",
+          "layer_controls": "auto",
+          "seed": 0,
+          "skip_mismatched": true,
+          "balance": false,
+          "balance_floor": 0.0
+        }
+      },
+      "widgets_values": [
+        "{\"filter\":\"all\",\"items\":[]}",
+        "auto",
+        0,
+        "randomize",
+        true,
+        false,
+        0.0
+      ],
+      "color": "#2b5278",
+      "bgcolor": "#1d3347"
+    },
+    {
+      "id": 3,
+      "type": "PROMPTFORGE_V2_PREVIEW_SETTINGS",
+      "pos": [
+        388,
+        76
+      ],
+      "size": [
+        420,
+        458
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 4,
+          "shape": 7
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            14
+          ],
+          "slot_index": 0
+        }
+      ],
+      "title": "Preview",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_PREVIEW_SETTINGS",
+        "promptforge_role": "preview",
+        "promptforge_v2_widget_values": {
+          "enabled": true,
+          "max_resolution": 512,
+          "preview_frames": 4,
+          "preview_fps": 12,
+          "preview_quality": 80,
+          "tiny_vae": "taeh3-approx.safetensors"
+        }
+      },
+      "widgets_values": [
+        true,
+        512,
+        4,
+        12,
+        80,
+        "taeh3-approx.safetensors"
+      ],
+      "color": "#2b5278",
+      "bgcolor": "#1d3347"
+    },
+    {
+      "id": 4,
+      "type": "PROMPTFORGE_V2_H3_DIRECTOR",
+      "pos": [
+        1927,
+        76
+      ],
+      "size": [
+        1720,
+        1120
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 19,
+          "shape": 7
+        },
+        {
+          "name": "writer_model",
+          "type": "PROMPTFORGE_V2_WRITER_MODEL",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "first_frame",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "last_frame",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "source_video",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "source_audio",
+          "type": "AUDIO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "resume",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 3
+        }
+      ],
+      "title": "Director",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_H3_DIRECTOR",
+        "promptforge_role": "director",
+        "promptforge_v2_widget_values": {
+          "seed": 0,
+          "parts_json": "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
+          "story": "",
+          "settings": "{\"references\": {\"mode\": \"t2v\"}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}}",
+          "notes": "{}",
+          "items": "[]",
+          "sam3_checkpoint": "auto"
+        }
+      },
+      "widgets_values": [
+        0,
+        "randomize",
+        "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
+        "",
+        "{\"references\": {\"mode\": \"t2v\"}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}}",
+        "{}",
+        "[]",
+        "auto"
+      ],
+      "color": "#2a6b5f",
+      "bgcolor": "#1b403a"
+    },
+    {
+      "id": 5,
+      "type": "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW",
+      "pos": [
+        3699,
+        76
+      ],
+      "size": [
+        620,
+        574
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 6,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            7
+          ],
+          "slot_index": 0
+        }
+      ],
+      "title": "First Pass Preview",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW",
+        "promptforge_role": "first_pass_preview",
+        "promptforge_v2_widget_values": {
+          "enabled": true,
+          "save": true,
+          "filename_prefix": "video/PromptForge/h3_long_video_first_pass",
+          "decode_with": "decode vae",
+          "show_preview": true,
+          "loop_preview": true,
+          "autoplay_preview": true
+        }
+      },
+      "widgets_values": [
+        true,
+        true,
+        "video/PromptForge/h3_long_video_first_pass",
+        "decode vae",
+        true,
+        true,
+        true
+      ],
+      "color": "#7a3b8a",
+      "bgcolor": "#3d2248"
+    },
+    {
+      "id": 6,
+      "type": "PROMPTFORGE_V2_FRAME_INTERPOLATE",
+      "pos": [
+        3699,
+        700
+      ],
+      "size": [
+        620,
+        242
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 7,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            8
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "links": [
+            9
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "title": "Optional Rife",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_FRAME_INTERPOLATE",
+        "promptforge_role": "optional_rife",
+        "promptforge_v2_widget_values": {
+          "enabled": true,
+          "multiplier": 2,
+          "model_name": "rife_v4.26.safetensors",
+          "batch_size": 0,
+          "overlap": 2,
+          "scale": 1.0,
+          "auto": true
+        }
+      },
+      "widgets_values": [
+        true,
+        2,
+        "rife_v4.26.safetensors",
+        0,
+        2,
+        1.0,
+        true
+      ],
+      "color": "#7a3b8a",
+      "bgcolor": "#3d2248"
+    },
+    {
+      "id": 7,
+      "type": "PROMPTFORGE_V2_VIDEO_CLEANUP",
+      "pos": [
+        3699,
+        992
+      ],
+      "size": [
+        620,
+        190
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 8,
+          "shape": 7
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 9,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            10
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "links": [
+            11
+          ],
+          "slot_index": 1
+        }
+      ],
+      "title": "Optional Cleanup",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_VIDEO_CLEANUP",
+        "promptforge_role": "optional_cleanup",
+        "promptforge_v2_widget_values": {
+          "enabled": false,
+          "denoise": false,
+          "denoise_quality": "Ultra",
+          "deblur": false,
+          "deblur_quality": "Low"
+        }
+      },
+      "widgets_values": [
+        false,
+        false,
+        "Ultra",
+        false,
+        "Low"
+      ],
+      "color": "#7a3b8a",
+      "bgcolor": "#3d2248"
+    },
+    {
+      "id": 8,
+      "type": "PROMPTFORGE_V2_H3_PREVIEW_SAVE",
+      "pos": [
+        4371,
+        76
+      ],
+      "size": [
+        760,
+        1028
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 10,
+          "shape": 7
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 11,
+          "shape": 7
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            12
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "title": "Save Video",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_H3_PREVIEW_SAVE",
+        "promptforge_role": "save_video",
+        "promptforge_v2_widget_values": {
+          "save": true,
+          "filename_prefix": "video/PromptForge/h3_long_video_second_pass",
+          "encoder_preset": "high quality",
+          "codec": "h265 (cpu x265)",
+          "speed": "slow",
+          "rate_control": "quality",
+          "quality": 17,
+          "bitrate_mbit": 40,
+          "bit_depth": "10",
+          "audio_bitrate_kbps": 320,
+          "film_grain": 0.0,
+          "pingpong": false,
+          "save_metadata": true,
+          "show_preview": true,
+          "loop_preview": true,
+          "autoplay_preview": true
+        }
+      },
+      "widgets_values": [
+        true,
+        "video/PromptForge/h3_long_video_second_pass",
+        "high quality",
+        "h265 (cpu x265)",
+        "slow",
+        "quality",
+        17,
+        40,
+        "10",
+        320,
+        0.0,
+        false,
+        true,
+        true,
+        true,
+        true
+      ],
+      "color": "#3b7a8a",
+      "bgcolor": "#223d48"
+    },
+    {
+      "id": 9,
+      "type": "PROMPTFORGE_V2_PRESETS",
+      "pos": [
+        5151,
+        76
+      ],
+      "size": [
+        440,
+        396
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 12,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            13
+          ],
+          "slot_index": 0
+        }
+      ],
+      "title": "Presets",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_PRESETS",
+        "promptforge_role": "presets",
+        "promptforge_v2_widget_values": {
+          "preset_name": "",
+          "presets": "{\"schema_version\":2,\"presets\":{}}",
+          "include_text": false
+        }
+      },
+      "widgets_values": [
+        "",
+        "{\"schema_version\":2,\"presets\":{}}",
+        false
+      ],
+      "color": "#3b7a8a",
+      "bgcolor": "#223d48"
+    },
+    {
+      "id": 10,
+      "type": "PROMPTFORGE_V2_RUN_INSPECT",
+      "pos": [
+        5151,
+        522
+      ],
+      "size": [
+        440,
+        518
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 13,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [],
+          "slot_index": 0
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "title": "Run Inspect",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_RUN_INSPECT",
+        "promptforge_role": "run_inspect",
+        "promptforge_v2_widget_values": {}
+      },
+      "widgets_values": [],
+      "color": "#3b7a8a",
+      "bgcolor": "#223d48"
+    },
+    {
+      "id": 11,
+      "type": "MarkdownNote",
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "How to use this workflow",
+      "properties": {
+        "promptforge_guide": true
+      },
+      "color": "#432",
+      "bgcolor": "#653",
+      "pos": [
+        -800,
+        30
+      ],
+      "size": [
+        760,
+        781
+      ],
+      "widgets_values": [
+        "# MiniMax H3: the Director\n## One prompt (the default)\n1. Write the **whole video** in the box: everything that happens, in order, with who, where, what is said and heard.\n2. Set **Video length** and **Clip length**. The number of clips follows.\n3. **Generate video**. The writer splits your prompt into clips and shows you **the plan**: edit it, accept it, or have it split again.\n4. Before each clip renders you see **its prompt**: generate it, have it written again (say what should differ), or stop.\n5. After it renders you **judge the clip**: approve, try another seed, change the prompt, or stop. The clips are then joined into one video.\n\nUntick what you do not want to be asked. **Plan again** splits the prompt anew. Finished clips are kept under the run name.\nThe plan's **added to every clip** box holds who and where; camera views belong in the clips.\n\n## Settings\n- Size, sampling, second pass, performance and speed up are set on the nodes before the Director. Without such a node the Director's **Settings** tab holds them.\n- **Joining clips**: replayed frames (H3 takes 5, 22, 39 … 124) carry the motion over. **Also remember** hands the next clip still frames of the one before as extra references, which keeps a place after a close-up; it needs references.\n- **Prompt writer**: pick a writer preset or a model there.\n\n## References and pinned media\n- **Assets** (left): add pictures, videos and voices, name and describe them, and use those names in your prompt. The upper list holds **references** for the whole video (this needs the reference model on **Model**).\n- Drag an asset or a file onto **Pictures**, **Video** or **Audio** to pin it to a moment.\n\n## By hand\n**By hand** (top left) gives the timeline to you: write each block yourself, drag its right edge for length, **S** splits at the playhead, **Cut to a new scene** changes place. **Full screen** is top right.\n\n\n## Settings that work (MiniMax H3)\nChoosing a checkpoint on **Video Model** fills these in.\n\n| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |\n|---|---|---|---|---|\n| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |\n| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |\n| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |\n\n- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.\n- Check the first pass on **First Pass Preview** before paying for the second.\n- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.\n- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.\n\n\n## Writer, prompts and LoRAs\n- `parts are` under **Prompt and sound**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. A part card can differ.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+      ]
+    },
+    {
+      "id": 12,
+      "type": "PROMPTFORGE_V2_H3_FORMAT",
+      "pos": [
+        1027,
+        76
+      ],
+      "size": [
+        420,
+        520
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 14
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            15
+          ]
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": []
+        }
+      ],
+      "title": "Video size",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_H3_FORMAT"
+      },
+      "widgets_values": [
+        960,
+        544,
+        5.0,
+        "16:9",
+        0.5,
+        "landscape",
+        0,
+        "fixed",
+        "32"
+      ]
+    },
+    {
+      "id": 13,
+      "type": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
+      "pos": [
+        1027,
+        640
+      ],
+      "size": [
+        420,
+        420
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 15
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "title": "Sampling",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS"
+      },
+      "widgets_values": [
+        0,
+        "fixed",
+        8,
+        1.0,
+        "euler",
+        "beta57",
+        0.0,
+        0.0,
+        3,
+        1.0,
+        "er_sde",
+        "linear from start",
+        0.9035
+      ]
+    },
+    {
+      "id": 14,
+      "type": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS",
+      "pos": [
+        1465,
+        76
+      ],
+      "size": [
+        420,
+        260
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            17
+          ]
+        }
+      ],
+      "title": "Second pass",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS"
+      },
+      "widgets_values": [
+        "minimax_h3_latent_upscaler_3d_conv_v1_fp32.pth",
+        true,
+        "percent simplified",
+        200.0,
+        1.0
+      ]
+    },
+    {
+      "id": 15,
+      "type": "PROMPTFORGE_V2_PERFORMANCE",
+      "pos": [
+        1465,
+        380
+      ],
+      "size": [
+        420,
+        320
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 17
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            18
+          ]
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": []
+        }
+      ],
+      "title": "Performance",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_PERFORMANCE"
+      },
+      "widgets_values": [
+        "comfy kitchen attention",
+        2,
+        false,
+        10.0,
+        false,
+        "22",
+        0.0,
+        0.5
+      ]
+    },
+    {
+      "id": 16,
+      "type": "PROMPTFORGE_V2_H3_SPEEDUP",
+      "pos": [
+        1465,
+        744
+      ],
+      "size": [
+        420,
+        316
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 18
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "PROMPTFORGE_V2_PIPE",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            19
+          ]
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": []
+        }
+      ],
+      "title": "Speed up",
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_H3_SPEEDUP"
+      },
+      "widgets_values": [
+        false,
+        1.3,
+        0.2,
+        1.0,
+        256,
+        "comfy kitchen int8",
+        false,
+        true
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      2,
+      1,
+      1,
+      2,
+      1,
+      "MODEL"
+    ],
+    [
+      3,
+      1,
+      2,
+      2,
+      2,
+      "CLIP"
+    ],
+    [
+      4,
+      2,
+      0,
+      3,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      6,
+      4,
+      0,
+      5,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      7,
+      5,
+      0,
+      6,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      8,
+      6,
+      0,
+      7,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      9,
+      6,
+      1,
+      7,
+      1,
+      "IMAGE"
+    ],
+    [
+      10,
+      7,
+      0,
+      8,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      11,
+      7,
+      1,
+      8,
+      1,
+      "IMAGE"
+    ],
+    [
+      12,
+      8,
+      0,
+      9,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      13,
+      9,
+      0,
+      10,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      14,
+      3,
+      0,
+      12,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      15,
+      12,
+      0,
+      13,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      16,
+      13,
+      0,
+      14,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      17,
+      14,
+      0,
+      15,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      18,
+      15,
+      0,
+      16,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      19,
+      16,
+      0,
+      4,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "01 Models & LoRAs",
+      "bounding": [
+        0,
+        0,
+        991,
+        1236
+      ],
+      "color": "#2a4a6b",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "02 Director",
+      "bounding": [
+        1911,
+        0,
+        1752,
+        1212
+      ],
+      "color": "#27564f",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "07 First Pass & Finishing",
+      "bounding": [
+        3683,
+        0,
+        652,
+        1198
+      ],
+      "color": "#5a2f6b",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "09 Save & Inspect",
+      "bounding": [
+        4355,
+        0,
+        1252,
+        1120
+      ],
+      "color": "#2f5a6b",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "03 Generation settings",
+      "bounding": [
+        1011,
+        0,
+        890,
+        1212
+      ],
+      "color": "#27564f",
+      "font_size": 24,
+      "flags": {},
+      "id": 1
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.32,
+      "offset": [
+        30,
+        30
+      ]
+    },
+    "promptforge_v2": {
+      "template": "h3_long_video",
+      "blank": true,
+      "family": "h3",
+      "mode": "t2v"
+    }
+  },
+  "version": 0.4
+}

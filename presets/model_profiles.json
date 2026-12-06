@@ -1,0 +1,262 @@
+{
+ "krea2 turbo anime": {
+  "label": "Krea 2 Turbo anime",
+  "source": "Krea 2 Turbo INT8 ConvRot model cards: 8 steps, CFG 1, euler + simple, shift 1.15",
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "tested: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+ },
+ "muse by stable yogi krea2 v4.0 extended civ c86": {
+  "label": "Muse by Stable Yogi V4.0 Extended",
+  "source": "Stable Yogi guide: 16 steps, CFG 2 (range 8-20 steps, CFG 1-2.5), ER SDE + beta",
+  "settings": {
+   "steps": 16,
+   "cfg": 2.0,
+   "sampler_name": "er_sde",
+   "scheduler": "beta",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+ },
+ "fineporn v6.1": {
+  "label": "FinePorn V6.1",
+  "source": "baked on official Krea 2 Turbo, so Turbo settings; the author's own numbers were not found",
+  "assumed": true,
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "tested on FinePorn V7: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+ },
+ "dirty mossv2": {
+  "label": "Dirty-Moss V2",
+  "source": "author's Civitai page: 25 steps, CFG 2.5, shift 5, ER SDE + simple",
+  "settings": {
+   "steps": 25,
+   "cfg": 2.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 10,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
+ },
+ "jib mix moss v3 b 00001": {
+  "label": "Jib Mix Moss V3 B",
+  "source": "author's numbers not found; MOSS defaults at the 25 step draft count, CFG 3, shift 5",
+  "assumed": true,
+  "settings": {
+   "steps": 25,
+   "cfg": 3.0,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 10,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "tested: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
+ },
+ "animaika v51": {
+  "label": "AnimaIka v51",
+  "source": "v4.7 page (v51 not found): ER SDE + simple, 24 steps, CFG 3.5; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
+  "assumed": true,
+  "settings": {
+   "steps": 40,
+   "cfg": 3.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "tested on AnimaIka v52: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+ },
+ "mistoon anima": {
+  "label": "mistoon Anima",
+  "source": "base Anima guidance: ER SDE + simple, 30 steps, CFG 4.5; no creator page found; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
+  "assumed": true,
+  "settings": {
+   "steps": 40,
+   "cfg": 4.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+ },
+ "prism dmad pdmd w6a8 g32": {
+  "label": "PRISM DMAD (pack defaults)",
+  "source": "the pack's H3 template defaults, used in every H3 test so far",
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "beta57",
+   "shift_video": 0.0,
+   "shift_audio": 0.0,
+   "refine_steps": 3,
+   "refine_cfg": 1.0,
+   "refine_sampler": "er_sde",
+   "refine_scheduler": "linear from start",
+   "start_sigma": 0.9035
+  }
+ },
+ "10eros max 8stepturbo v1.0 hybrid activation learned hq": {
+  "label": "Eros Max 8-step Turbo v1.0",
+  "source": "maker's notes and workflow: LCM + simple, 8 steps, video shift 12 / audio shift 3, second pass 3 steps; second-pass values are an assumption, except the simple scheduler: linear_quadratic there left slanted bands in the video",
+  "assumed": true,
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "shift_video": 12.0,
+   "shift_audio": 3.0,
+   "refine_steps": 3,
+   "refine_cfg": 1.0,
+   "refine_sampler": "lcm",
+   "refine_scheduler": "simple",
+   "start_sigma": 0.9035
+  }
+ },
+ "10eros max 8stepturbo v1.0 hybrid hq": {
+  "label": "Eros Max 8-step Turbo v1.0 (int8 checkpoint)",
+  "source": "maker's notes and workflow: LCM + simple, 8 steps, video shift 12 / audio shift 3, second pass 3 steps; second-pass values are an assumption, except the simple scheduler: linear_quadratic there left slanted bands in the video",
+  "assumed": true,
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "shift_video": 12.0,
+   "shift_audio": 3.0,
+   "refine_steps": 3,
+   "refine_cfg": 1.0,
+   "refine_sampler": "lcm",
+   "refine_scheduler": "simple",
+   "start_sigma": 0.9035
+  }
+ },
+ "dasiwa minimax h3 ref2va v5xs pruned graviton turbo runtime mixed": {
+  "label": "DaSiWa MiniMax H3 Turbo (distilled)",
+  "source": "the maker's page: Turbo uses euler/simple or LCM/simple, shift video 6-12, shift audio 3-5, 8 steps for quality (4 is a degraded-audio preview); second-pass values are an assumption",
+  "assumed": true,
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "shift_video": 10.0,
+   "shift_audio": 4.0,
+   "refine_steps": 3,
+   "refine_cfg": 1.0,
+   "refine_sampler": "euler",
+   "refine_scheduler": "linear from start",
+   "start_sigma": 0.9035
+  }
+ },
+ "fineporn v7": {
+  "label": "FinePorn V7",
+  "source": "baked on Krea 2 Turbo like V6.1, tested at 10 steps, CFG 1, euler + simple; the author's own numbers were not found",
+  "assumed": true,
+  "settings": {
+   "steps": 10,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "tested: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+ },
+ "animaika v52": {
+  "label": "AnimaIka v52",
+  "source": "same as v51 (v4.7 page): ER SDE + simple, 24 steps, CFG 3.5, tested; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
+  "assumed": true,
+  "settings": {
+   "steps": 40,
+   "cfg": 3.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+ },
+ "minimaxh3 image w4a8 gptq": {
+  "label": "MiniMax H3 Image W4A8 (INT4)",
+  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+  "settings": {
+   "steps": 6,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "refine_steps": 3,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
+ },
+ "minimax h3 image pruned w4a8": {
+  "label": "MiniMax H3 Image W4A8 (INT4)",
+  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+  "settings": {
+   "steps": 6,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "refine_steps": 3,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
+ },
+ "minimax h3 image pruned": {
+  "label": "MiniMax H3 Image (INT8 / BF16)",
+  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+  "settings": {
+   "steps": 6,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "refine_steps": 3,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
+ },
+ "snofs krea v1 6 turbo": {
+  "label": "SNOFS Krea 2 Turbo v1.6",
+  "source": "maker's model page: CFG 1, 8 steps, euler + simple",
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "assumed from the other Krea 2 Turbo checkpoints: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+ },
+ "krea2 photographic turbo scaled": {
+  "label": "Krea 2 Realism Fusion (photographic turbo)",
+  "source": "a Krea 2 Turbo merge whose page gives no numbers, so Turbo settings",
+  "assumed": true,
+  "settings": {
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 4,
+   "refine_denoise": 0.25
+  },
+  "second_stage": "assumed from the other Krea 2 Turbo checkpoints: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+ }
+}

@@ -1,0 +1,121 @@
+{
+  "template": "minimax_t2i",
+  "family": "minimax_image",
+  "task": "t2i",
+  "ui": "minimax_t2i.json",
+  "api": "minimax_t2i.api.json",
+  "blank": true,
+  "native_template_menu": {
+    "file": "V2_minimax_t2i.json",
+    "intentional_ui_duplicate": true
+  },
+  "custom_packs": [
+    "ComfyUI-PromptForge"
+  ],
+  "node_types": [
+    "PROMPTFORGE_V2_IMAGE_COMPARE",
+    "PROMPTFORGE_V2_IMAGE_DECODE",
+    "PROMPTFORGE_V2_IMAGE_ENCODE",
+    "PROMPTFORGE_V2_IMAGE_FORMAT",
+    "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
+    "PROMPTFORGE_V2_IMAGE_MODEL",
+    "PROMPTFORGE_V2_IMAGE_PROMPT",
+    "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
+    "PROMPTFORGE_V2_IMAGE_REFINE",
+    "PROMPTFORGE_V2_IMAGE_SAMPLE",
+    "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+    "PROMPTFORGE_V2_IMAGE_SAVE",
+    "PROMPTFORGE_V2_LORA_STACK",
+    "PROMPTFORGE_V2_PRESETS",
+    "PROMPTFORGE_V2_PROMPT_INSPECT",
+    "PROMPTFORGE_V2_RUN_INSPECT"
+  ],
+  "roles": {
+    "model": "1",
+    "loras": "2",
+    "format": "3",
+    "writer_model": "4",
+    "prompt": "5",
+    "prompt_writer": "6",
+    "prompt_review": "7",
+    "encode": "8",
+    "sampling_first": "9",
+    "sample_first": "10",
+    "latent_upscale": "11",
+    "decode": "12",
+    "save_image": "13",
+    "presets": "14",
+    "run_inspect": "15",
+    "compare": "17"
+  },
+  "placeholders": [
+    {
+      "node": "1",
+      "role": "model",
+      "input": "model",
+      "value": "<SELECT_DIFFUSION_MODEL>"
+    },
+    {
+      "node": "1",
+      "role": "model",
+      "input": "clip",
+      "value": "<SELECT_TEXT_ENCODER>"
+    },
+    {
+      "node": "1",
+      "role": "model",
+      "input": "vae",
+      "value": "<SELECT_IMAGE_VAE>"
+    }
+  ],
+  "validation": {
+    "registration": "passed",
+    "links_and_types": "passed",
+    "preset_upstream_reach": "passed",
+    "ui_api_parity": "passed",
+    "blank_content": "passed",
+    "layout_overlap": "passed",
+    "execution": "not run: blank inputs and model artifacts required"
+  },
+  "artifacts": [
+    {
+      "role": "model",
+      "input": "model",
+      "placeholder": "<SELECT_DIFFUSION_MODEL>"
+    },
+    {
+      "role": "model",
+      "input": "clip",
+      "placeholder": "<SELECT_TEXT_ENCODER>"
+    },
+    {
+      "role": "model",
+      "input": "vae",
+      "placeholder": "<SELECT_IMAGE_VAE>"
+    }
+  ],
+  "notes": [
+    "Fill blank prompt text before queueing.",
+    "Raw mode skips writer execution; idea/action needs a writer model.",
+    "MiniMax H3 Image is made for large pictures: keep the first pass at 4 megapixels or more.",
+    "The checkpoint has six fixed sigma steps. Keep 6 steps and simple; refine with 3 steps at 0.50 (or 2 at 0.333), other values fall between the steps and smear."
+  ],
+  "schema_sha256": {
+    "PROMPTFORGE_V2_IMAGE_COMPARE": "206340c5a42e74604b12febc037885d46733400f4beed4730d00d0c2036e9835",
+    "PROMPTFORGE_V2_IMAGE_DECODE": "2b89eb46ea957c783386b4a03d8a5f3621a6c8a1c84ffd6f3536c8b551e99202",
+    "PROMPTFORGE_V2_IMAGE_ENCODE": "24016358a66701c7256dcd6cce6e3858eb102d123186e9b08480f96a2c773e5a",
+    "PROMPTFORGE_V2_IMAGE_FORMAT": "1eaac0cb8457b94b67677934fb8cb71aef21d776e96d82098f13c5c556ddb374",
+    "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE": "450d25294b37c35eb1a43de02fc9fd051a0ab297233093e0ec7bcff67962e9f7",
+    "PROMPTFORGE_V2_IMAGE_MODEL": "0e25e71f7d67362f08e50aec3e8507b9ab6e5978a74f32e2f93903559ce052f1",
+    "PROMPTFORGE_V2_IMAGE_PROMPT": "a7dfb348f6eebe2f30106432deb70073cad7e7db5993f33c43f6162268399953",
+    "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER": "f6845fa2254ae9ae8d30f4558545e5222da543e0738c23580b40806001821257",
+    "PROMPTFORGE_V2_IMAGE_REFINE": "2fb1dea5c247af1aea937d3fe3af209beb0961c75a392da695211f0e0ab9b129",
+    "PROMPTFORGE_V2_IMAGE_SAMPLE": "1ed2f585809626bd7b187b72466bb16fd70e4bbcc036eb0bb9faee83194b1742",
+    "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS": "e3306ad81666ecbf504088133fa53c01c5f2394fd50de54d241af9fde3e7ac43",
+    "PROMPTFORGE_V2_IMAGE_SAVE": "6028b1cbde107faca840a3ce13a620726319fbadca5733795ad693683606e6fb",
+    "PROMPTFORGE_V2_LORA_STACK": "174ff536638dc196caabfadab8e212b72080178987ca19ac34469f81e397bbb2",
+    "PROMPTFORGE_V2_PRESETS": "046808dbaed407846d58730ee3a374f7d395a85b4f3d5bae2cbf956ada1e82cc",
+    "PROMPTFORGE_V2_PROMPT_INSPECT": "bdbfc9ace17f018a5bd5b78a50962bcb3c65514f1f936fdeddc11de5a74d7646",
+    "PROMPTFORGE_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5"
+  }
+}
