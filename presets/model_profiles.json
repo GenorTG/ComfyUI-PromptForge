@@ -167,17 +167,20 @@
  },
  "fineporn v7": {
   "label": "FinePorn V7",
-  "source": "baked on Krea 2 Turbo like V6.1, tested at 10 steps, CFG 1, euler + simple; the author's own numbers were not found",
+  "source": "baked on Krea 2 Turbo like V6.1, tested at 10 steps CFG 1 euler + simple; retuned for the two stage refine mode to the tested lcm 8 + 8 recipe",
   "assumed": true,
   "settings": {
-   "steps": 10,
+   "steps": 8,
    "cfg": 1.0,
-   "sampler_name": "euler",
+   "sampler_name": "lcm",
    "scheduler": "simple",
-   "refine_steps": 4,
+   "refine_steps": 8,
+   "refine_cfg": 1.0,
+   "refine_sampler": "lcm",
+   "refine_scheduler": "simple",
    "refine_denoise": 0.25
   },
-  "second_stage": "tested: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+  "second_stage": "two stage: refine 8-step schedule, handoff at stage2_start 50, the same sampler, scheduler and cfg as the first pass"
  },
  "animaika v52": {
   "label": "AnimaIka v52",
