@@ -281,9 +281,13 @@ class ImageSamplingSettings(io.ComfyNode):
                            tooltip="Seed of the second stage: same as the first pass, its neighbour, a fresh random one, or the fixed seed below."),
             io.Int.Input("refine_seed", default=0, min=0, max=0xffffffffffffffff, optional=True,
                         tooltip="Used only when refine seed mode is fixed."),
-            io.Combo.Input("refine_mode", options=["re-noise", "continue schedule"], default="re-noise", optional=True,
+            io.Combo.Input("refine_mode", options=["re-noise", "continue schedule", "two stage"], default="re-noise", optional=True,
                            tooltip="re-noise (old behaviour): the first pass finishes fully and Refine denoises the enlarged latent again at the refine denoise strength. "
-                                   "continue schedule: the first pass stops early at full denoise and Refine continues the same sigma plan after the upscale, so steps + refine steps is the whole generation."),
+                                   "continue schedule: the first pass stops early at full denoise and Refine continues the same sigma plan after the upscale, so steps + refine steps is the whole generation. "
+                                   "two stage: the first pass finishes fully at the base size, and after the upscale stage 2 restarts from fresh noise at a sigma of its own schedule — the Krea two-model handoff. Use refine_model on Refine for a different finisher.",
+                           ),
+            io.Float.Input("stage2_start", default=50.0, min=1.0, max=90.0, step=1.0, optional=True,
+                           tooltip="two stage only: where in stage 2's own schedule the handoff begins, in percent. 50 matches the tested Krea recipe (stage 2 takes the last half of its schedule); lower gives stage 2 more work."),
             io.Boolean.Input("refine_noise_correct", default=True, optional=True,
                              tooltip="continue schedule only: after the upscale, treat the enlarged latent as a clean estimate and add fresh noise scaled to the split sigma, so Refine starts from a real x_t of the schedule. VAE and generative upscalers need this on; plain interpolation keeps its own noise and is better with it off.")])
 
@@ -292,7 +296,7 @@ class ImageSamplingSettings(io.ComfyNode):
                 refine_denoise=0.25, refine_steps=4, use_nag=False, nag_phi=4.0, nag_tau=2.5, nag_alpha=0.25, model=None,
                 easycache=False, easycache_threshold=0.2, second_stage=False,
                 refine_sampler=None, refine_scheduler=None, refine_cfg=0.0, refine_seed_mode="+1", refine_seed=0,
-                refine_mode="re-noise", refine_noise_correct=True):
+                refine_mode="re-noise", refine_noise_correct=True, stage2_start=50.0):
         pipe = image_pipe(ensure_pipe(pipe, model=model))
         if use_nag and (pipe["family"] != "krea2" or cfg != 1.0):
             raise ValueError("Krea NAG requires family krea2 and CFG 1.")
@@ -303,7 +307,9 @@ class ImageSamplingSettings(io.ComfyNode):
                         "refine_sampler": refine_sampler or SAME, "refine_scheduler": refine_scheduler or SAME, "refine_cfg": refine_cfg or 0.0,
                         "refine_seed_mode": refine_seed_mode or "+1", "refine_seed": int(refine_seed),
                         "refine_mode": refine_mode or "re-noise",
-                        "refine_noise_correct": refine_noise_correct}
+                        "refine_noise_correct": refine_noise_correct,
+                        "stage2_start": float(stage2_start)}
+                        
         settings.pop("refine_seed_used", None)
         return io.NodeOutput(evolve(pipe, section="sampling", settings=settings, invalidate=("images",)))
 
@@ -347,7 +353,35 @@ def refine(pipe, latent):
     # a random refine seed is drawn once per pipe, not on every retry of this call
     if "refine_seed_used" not in sampling:
         sampling = {**sampling, "refine_seed_used": refine_seed(sampling)}
-    if (sampling.get("refine_mode") or "re-noise") == "continue schedule":
+    if (sampling.get("refine_mode") or "re-noise") == "two stage":
+        # The first pass finished fully at the base size, so the upscaled latent is a
+        # clean estimate. Stage 2 restarts from fresh noise at a sigma of its own
+        # schedule, handed to the sampler the same way the standalone Two-Stage
+        # Sampler does it: noise at sigmas[0], no manual latent pre-noising.
+        import comfy.samplers as _samplers
+        total = int(sampling.get("refine_steps", 4))
+        index = min(max(1, round(total * float(sampling.get("stage2_start", 50.0)) / 100.0)), total - 1)
+        sigmas = _samplers.calculate_sigmas(model.get_model_object("model_sampling"),
+                                           pick(sampling, "refine_scheduler", "scheduler", "simple"), total)[index:].clone()
+        print(f"[PromptForge] two stage: stage 2 starts at sigma {float(sigmas[0]):.4f} (step {index}/{total}) with the "
+              f"{'refine model' if pipe['artifacts'].get('refine_model') else 'same model'}.", flush=True)
+        def _run_stage2():
+            samples_in = latent["samples"]
+            out = comfy.sample.sample(model, comfy.sample.prepare_noise(samples_in, sampling["refine_seed_used"], latent.get("batch_index")),
+                                       len(sigmas) - 1, sampling.get("refine_cfg") or sampling.get("cfg", 1.0),
+                                       pick(sampling, "refine_sampler", "sampler_name", "euler"),
+                                       pick(sampling, "refine_scheduler", "scheduler", "simple"),
+                                       positive, negative, samples_in, denoise=1.0, disable_noise=False,
+                                       sigmas=sigmas.to(comfy.model_management.get_torch_device()),
+                                       seed=sampling["refine_seed_used"])
+            print(f"[PromptForge] two stage: stage 2 in {tuple(samples_in.shape)} out {tuple(out.shape)} type {type(out).__name__}", flush=True)
+            result = latent.copy()
+            result.pop("downscale_ratio_spacial", None)
+            result.pop("downscale_ratio_temporal", None)
+            result["samples"] = out
+            return result
+        latent = retry_unloaded("refining", _run_stage2)
+    elif (sampling.get("refine_mode") or "re-noise") == "continue schedule":
         # The first pass stopped at `steps` of a steps + refine_steps schedule. The
         # upscaled latent is not a real x_t of that schedule: interpolation leaves
         # shrunken noise, VAE and generative upscalers return a clean estimate. With
