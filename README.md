@@ -358,6 +358,20 @@ Tested starting points at about 1.5 MP (identity tests used a source picture thr
 
 Without a DMD LoRA, 30 steps at cfg 4 hold identity best; a DMD LoRA trades some of it for speed. Keep the target size equal to the scaled source: a different aspect ratio makes the model reframe the person. Krea edit holds identity strongly at 8-10 steps, cfg 1. Presets with these names are already in the sampler list.
 
+### PromptForge Two-Stage Sampler (`PROMPTFORGE_TwoStageSampler`)
+
+Runs one generation through two models. Stage 1 denoises the first slice of its schedule and stops at a boundary sigma; stage 2 continues from exactly that sigma on its own schedule. The handoff is sigma-locked (stage 2's first sigma is rewritten to stage 1's handoff sigma), so the run reads as one continuous denoise — no noise is re-injected and no sigma is skipped. Adapted from Auryg's Krea-2-Two-Stage-Sampler (MIT).
+
+- **handoff_percent**: stage 1's share of the denoise, 0-100. 0% runs only stage 2, 100% only stage 1. In between, stage 1 runs `round(stage1_steps * percent / 100)` steps.
+- **Models**: the two stages usually share a checkpoint family but differ in LoRA stack or quant; e.g. a wide model with a stronger prompt response first and a detail/finish model last. Both stages get their own steps, cfg, sampler and scheduler.
+- **stage2_positive / stage2_negative**: optional separate conditioning for stage 2; unconnected inputs reuse the stage 1 conditioning.
+- **final_width / final_height**: dual-resolution mode. When set, stage 1 denoises fully at its input size, the latent is resized between the stages, and stage 2 starts from fresh noise at the handoff sigma at the final size. `upscale_method` picks the latent resampler (default `bislerp`). Leave both at 0 to keep the same size through the whole run.
+- **INFO** output reports the boundary sigma, the steps each stage ran, and whether the handoff resized.
+
+The typical Krea 2 experiment is a base-flavoured turbo model on stage 1 for seed variety and a finishing turbo on stage 2; start at 50% and sweep in steps of ~10% for one fixed seed before comparing across seeds.
+
+Measured on this machine (RTX 5080, 1024², seed 7 and 42, SNOFS Krea 2 Turbo int8 stage 1 → Krea 2 photographic turbo fp8 stage 2, both euler/simple cfg 1): two-stage 50% kept stage 1's composition and lighting but finished with the stage 2 model's skin, eye and rain detail, and ran faster than the stage 2 model alone (9 s vs 12 s; stage 1's int8 steps are cheaper). Dual-resolution (stage 1 at 1024², fresh noise at 1408²) rendered coherently and was faster than a direct 1408² run of stage 2 alone (12 s vs 15 s). Timings are machine- and model-specific; the quality blend is the point to verify for your models.
+
 ### PromptForge Quantize Text Encoder (`PROMPTFORGE_QuantizeTextEncoder`)
 Turns a Qwen3.5 model folder (shards plus, if present, a separate `model-mtp*.safetensors`) into one quantized ComfyUI text encoder in `models/text_encoders`, in under a minute. Format `mixed` (default) is NVFP4 for the MLP and INT8 ConvRot for the attention layers, which ComfyUI runs reliably for long prompts; an all-NVFP4 file fails on long prompts. The vision tower, embeddings, output layer and the multi-token-prediction (MTP) head stay in bf16. Pick the file as the prompt writer: ComfyUI then writes with speculative decoding from the MTP head. A 9B model: 18 GB -> 9.6 GB, a prompt written in 8 to 10 s, against 18 s from the folder with transformers. Run the node once per model and refresh the lists (r).
 
