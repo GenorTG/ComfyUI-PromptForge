@@ -17,7 +17,6 @@ import comfy.sample
 import comfy.samplers
 import comfy.utils
 import latent_preview
-import nodes
 
 UPSAMPLERS = ["nearest-exact", "bilinear", "area", "bicubic", "bislerp"]
 
@@ -73,17 +72,18 @@ def _sample_stage(model, seed, cfg, sampler_name, scheduler, positive, negative,
     return out_latent
 
 
-def _resize_latent(latent, model, final_width, final_height, upscale_method):
-    if final_width == 0 and final_height == 0:
+def _resize_latent(latent, model, final_megapixels, upscale_method):
+    if final_megapixels <= 0:
         return latent, False
     samples = latent["samples"]
     height, width = samples.shape[-2:]
     downscale = getattr(model.get_model_object("latent_format"), "spacial_downscale_ratio", 8)
-    if final_width == 0:
-        final_width = max(64, round(width * downscale * final_height / (height * downscale)))
-    elif final_height == 0:
-        final_height = max(64, round(height * downscale * final_width / (width * downscale)))
-    target = (max(1, round(final_width / downscale)), max(1, round(final_height / downscale)))
+    current = (width * downscale) * (height * downscale) / 1e6
+    factor = (final_megapixels / current) ** 0.5
+    round_to = 16
+    pixel_w = max(round_to, round(width * downscale * factor / round_to) * round_to)
+    pixel_h = max(round_to, round(height * downscale * factor / round_to) * round_to)
+    target = (pixel_w // downscale, pixel_h // downscale)
     if target == (width, height):
         return latent, False
     out = latent.copy()
@@ -112,9 +112,8 @@ class PROMPTFORGE_TwoStageSampler:
                 "stage2_cfg": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 100.0, "step": 0.1, "round": 0.01}),
                 "stage2_sampler_name": (comfy.samplers.KSampler.SAMPLERS, {"default": "euler"}),
                 "stage2_scheduler": (comfy.samplers.KSampler.SCHEDULERS, {"default": "simple"}),
-                "final_width": ("INT", {"default": 0, "min": 0, "max": nodes.MAX_RESOLUTION, "step": 8,
-                                        "tooltip": "Optional final resolution; the latent is resized between the stages and stage 2 starts from fresh noise at the handoff sigma. 0 keeps stage 1's size."}),
-                "final_height": ("INT", {"default": 0, "min": 0, "max": nodes.MAX_RESOLUTION, "step": 8}),
+                "final_megapixels": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 64.0, "step": 0.1,
+                                               "tooltip": "Dual-resolution toggle. 0 keeps stage 1's size; above 0 the latent is resized between the stages to this megapixel count (aspect kept) and stage 2 starts from fresh noise at the handoff sigma."}),
             },
             "optional": {
                 "upscale_method": (UPSAMPLERS, {"default": "bislerp", "advanced": True}),
@@ -127,12 +126,12 @@ class PROMPTFORGE_TwoStageSampler:
     RETURN_NAMES = ("LATENT", "INFO")
     FUNCTION = "sample"
     CATEGORY = "🔮 PromptForge/Sampling"
-    DESCRIPTION = "Runs two models on one denoise: stage 1 to a boundary sigma, stage 2 from exactly that sigma. Dual-resolution via final_width/height."
+    DESCRIPTION = "Runs two models on one denoise: stage 1 to a boundary sigma, stage 2 from exactly that sigma. Dual-resolution via final_megapixels."
 
     def sample(self, stage1_model, stage2_model, positive, negative, latent_image, seed, handoff_percent,
                stage1_steps, stage1_cfg, stage1_sampler_name, stage1_scheduler,
                stage2_steps, stage2_cfg, stage2_sampler_name, stage2_scheduler,
-               final_width, final_height, upscale_method="bislerp", stage2_positive=None, stage2_negative=None):
+               final_megapixels=0.0, upscale_method="bislerp", stage2_positive=None, stage2_negative=None):
         stage2_positive = positive if stage2_positive is None else stage2_positive
         stage2_negative = negative if stage2_negative is None else stage2_negative
         if handoff_percent >= 100.0:
@@ -142,7 +141,7 @@ class PROMPTFORGE_TwoStageSampler:
             return out, f"two-stage: stage1 only ({stage1_sampler_name}/{stage1_scheduler}, {stage1_steps} steps, cfg {stage1_cfg:g}), seed {seed}"
         if handoff_percent <= 0.0:
             sigmas = _sigma_schedule(stage2_model, stage2_steps, stage2_sampler_name, stage2_scheduler)
-            start, _ = _resize_latent(latent_image, stage2_model, final_width, final_height, upscale_method)
+            start, _ = _resize_latent(latent_image, stage2_model, final_megapixels, upscale_method)
             out = _sample_stage(stage2_model, seed, stage2_cfg, stage2_sampler_name, stage2_scheduler,
                                 stage2_positive, stage2_negative, start, sigmas, disable_noise=False)
             return out, f"two-stage: stage2 only ({stage2_sampler_name}/{stage2_scheduler}, {stage2_steps} steps, cfg {stage2_cfg:g}), seed {seed}"
@@ -150,7 +149,7 @@ class PROMPTFORGE_TwoStageSampler:
         stage1_sigmas, stage2_sigmas, end, start, boundary = _handoff_pair(
             stage1_model, stage2_model, stage1_steps, stage2_steps,
             stage1_sampler_name, stage1_scheduler, stage2_sampler_name, stage2_scheduler, handoff_percent)
-        growing = final_width > 0 or final_height > 0
+        growing = final_megapixels > 0
         stage1_run = stage1_sigmas
         if growing:
             # stage 1 denoises fully, the resize starts stage 2 over from noise at the boundary sigma
@@ -159,7 +158,7 @@ class PROMPTFORGE_TwoStageSampler:
 
         first = _sample_stage(stage1_model, seed, stage1_cfg, stage1_sampler_name, stage1_scheduler,
                               positive, negative, latent_image, stage1_run, disable_noise=False)
-        first, resized = _resize_latent(first, stage2_model, final_width, final_height, upscale_method)
+        first, resized = _resize_latent(first, stage2_model, final_megapixels, upscale_method)
         second = _sample_stage(stage2_model, seed if resized else (seed + 1) % (2 ** 64 - 1), stage2_cfg,
                                stage2_sampler_name, stage2_scheduler, stage2_positive, stage2_negative, first,
                                stage2_sigmas, disable_noise=not resized)

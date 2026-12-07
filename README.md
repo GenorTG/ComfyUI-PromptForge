@@ -370,6 +370,8 @@ Runs one generation through two models. Stage 1 denoises the first slice of its 
 
 The typical Krea 2 experiment is a base-flavoured turbo model on stage 1 for seed variety and a finishing turbo on stage 2; start at 50% and sweep in steps of ~10% for one fixed seed before comparing across seeds.
 
+In V2 workflows the same trick lives in the second-stage chain: Sampling Settings' `second_stage` + `refine_mode = continue schedule` is the sigma-locked handoff, and the Refine node's optional `refine_model` input takes a second checkpoint for the finishing pass. Keep one sampler family across the split — mixing a distilled sampler (lcm) first pass with an euler finisher breaks; when the first pass is distilled, give the second stage the bigger share (steps 4 + refine_steps 8 beats 8 + 4).
+
 Measured on this machine (RTX 5080, 1024², seed 7 and 42, SNOFS Krea 2 Turbo int8 stage 1 → Krea 2 photographic turbo fp8 stage 2, both euler/simple cfg 1): two-stage 50% kept stage 1's composition and lighting but finished with the stage 2 model's skin, eye and rain detail, and ran faster than the stage 2 model alone (9 s vs 12 s; stage 1's int8 steps are cheaper). Dual-resolution (stage 1 at 1024², fresh noise at 1408²) rendered coherently and was faster than a direct 1408² run of stage 2 alone (12 s vs 15 s). Timings are machine- and model-specific; the quality blend is the point to verify for your models.
 
 ### PromptForge Quantize Text Encoder (`PROMPTFORGE_QuantizeTextEncoder`)

@@ -10,17 +10,19 @@ import comfy.utils
 import nodes
 from comfy_api.latest import io
 from comfy import supported_models
-from comfy_extras import nodes_minimax_h3
+from comfy_extras import nodes_minimax_h3, nodes_moss_image
 from comfy_extras.nodes_easycache import EasyCacheNode
 
 from .. import unified_loader as loader
-from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
+from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, family_of_model, require, second_pass_model, take
 from .krea import _crop_to_mask, encode_grounded, patch_model
 from .shared import expand_tokens, retry_unloaded
 from .upscale import upscale_latent
 
 Pipe = io.Custom(PIPE)
 FAMILIES = {"krea2": "Krea 2", "moss_image": "MOSS Image", "anima": "Anima", "minimax_image": "MiniMax H3 Image"}
+# the layout the shipped edit LoRA (moss_image_edit_lora_rank_64_bf16) was trained with, per the official MOSS-Image edit template
+MOSS_EDIT_FORMAT = "Moss-Image-Edit"
 
 
 def image_pipe(pipe):
@@ -248,7 +250,8 @@ class ImageSamplingSettings(io.ComfyNode):
     def define_schema(cls):
         return schema("SAMPLING_SETTINGS", "Sampling Settings", [Pipe.Input("pipe", optional=True),
             io.Model.Input("model", optional=True), io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=True),
-            io.Int.Input("steps", default=10, min=1, max=10000),
+            io.Int.Input("steps", default=10, min=1, max=10000,
+                         tooltip="Steps of the first pass at the lower resolution. With the second stage on, Refine continues after the upscale; total steps = this + refine steps."),
             io.Float.Input("cfg", default=1.0, min=0.0, max=100.0, step=0.1),
             io.Combo.Input("sampler_name", options=comfy.samplers.KSampler.SAMPLERS, default="euler"),
             io.Combo.Input("scheduler", options=comfy.samplers.KSampler.SCHEDULERS, default="simple"),
@@ -256,7 +259,7 @@ class ImageSamplingSettings(io.ComfyNode):
             io.Float.Input("refine_denoise", default=0.25, min=0.0, max=1.0,
                            tooltip="Denoise of the Refine node's pass after Latent Upscale. 0.20 to 0.25 keeps the first pass; around 0.5 recovers a plain bicubic.", step=0.05),
             io.Int.Input("refine_steps", default=4, min=1, max=1000,
-                         tooltip="Steps of the second stage, which runs when the second stage switch below is on."),
+                         tooltip="Steps of the second stage after the upscale. The first pass stops after 'steps'; Refine continues from there, so the whole generation uses steps + refine_steps."),
             io.Boolean.Input("use_nag", default=False, tooltip="For models run at cfg 1, which ignore a negative: normalized attention guidance keeps it out anyway. A model with a real cfg above 1 uses the encoded negative directly, so leave this off."),
             io.Float.Input("nag_phi", default=4.0, min=0.0, max=20.0, step=0.1),
             io.Float.Input("nag_tau", default=2.5, min=0.01, max=20.0, step=0.1),
@@ -273,13 +276,23 @@ class ImageSamplingSettings(io.ComfyNode):
             io.Combo.Input("refine_scheduler", options=[SAME, *comfy.samplers.KSampler.SCHEDULERS], default=SAME, optional=True,
                            tooltip="Scheduler of the second stage. The same as the first pass unless you pick one."),
             io.Float.Input("refine_cfg", default=0.0, min=0.0, max=100.0, step=0.1, optional=True,
-                           tooltip="Cfg of the second stage. 0 uses the first pass cfg.")])
+                           tooltip="Cfg of the second stage. 0 uses the first pass cfg."),
+            io.Combo.Input("refine_seed_mode", options=["same", "+1", "-1", "random", "fixed"], default="+1", optional=True,
+                           tooltip="Seed of the second stage: same as the first pass, its neighbour, a fresh random one, or the fixed seed below."),
+            io.Int.Input("refine_seed", default=0, min=0, max=0xffffffffffffffff, optional=True,
+                        tooltip="Used only when refine seed mode is fixed."),
+            io.Combo.Input("refine_mode", options=["re-noise", "continue schedule"], default="re-noise", optional=True,
+                           tooltip="re-noise (old behaviour): the first pass finishes fully and Refine denoises the enlarged latent again at the refine denoise strength. "
+                                   "continue schedule: the first pass stops early at full denoise and Refine continues the same sigma plan after the upscale, so steps + refine steps is the whole generation."),
+            io.Boolean.Input("refine_noise_correct", default=True, optional=True,
+                             tooltip="continue schedule only: after the upscale, treat the enlarged latent as a clean estimate and add fresh noise scaled to the split sigma, so Refine starts from a real x_t of the schedule. VAE and generative upscalers need this on; plain interpolation keeps its own noise and is better with it off.")])
 
     @classmethod
     def execute(cls, pipe=None, seed=0, steps=10, cfg=1.0, sampler_name="euler", scheduler="simple", denoise=1.0,
                 refine_denoise=0.25, refine_steps=4, use_nag=False, nag_phi=4.0, nag_tau=2.5, nag_alpha=0.25, model=None,
                 easycache=False, easycache_threshold=0.2, second_stage=False,
-                refine_sampler=None, refine_scheduler=None, refine_cfg=0.0):
+                refine_sampler=None, refine_scheduler=None, refine_cfg=0.0, refine_seed_mode="+1", refine_seed=0,
+                refine_mode="re-noise", refine_noise_correct=True):
         pipe = image_pipe(ensure_pipe(pipe, model=model))
         if use_nag and (pipe["family"] != "krea2" or cfg != 1.0):
             raise ValueError("Krea NAG requires family krea2 and CFG 1.")
@@ -287,7 +300,11 @@ class ImageSamplingSettings(io.ComfyNode):
                         "denoise": denoise, "refine_denoise": refine_denoise, "refine_steps": refine_steps,
                         "use_nag": use_nag, "nag_phi": nag_phi, "nag_tau": nag_tau, "nag_alpha": nag_alpha,
                         "easycache": easycache, "easycache_threshold": easycache_threshold, "second_stage": second_stage,
-                        "refine_sampler": refine_sampler or SAME, "refine_scheduler": refine_scheduler or SAME, "refine_cfg": refine_cfg or 0.0}
+                        "refine_sampler": refine_sampler or SAME, "refine_scheduler": refine_scheduler or SAME, "refine_cfg": refine_cfg or 0.0,
+                        "refine_seed_mode": refine_seed_mode or "+1", "refine_seed": int(refine_seed),
+                        "refine_mode": refine_mode or "re-noise",
+                        "refine_noise_correct": refine_noise_correct}
+        settings.pop("refine_seed_used", None)
         return io.NodeOutput(evolve(pipe, section="sampling", settings=settings, invalidate=("images",)))
 
 
@@ -300,21 +317,64 @@ def pick(sampling, name, first, fallback):
     return sampling.get(first, fallback) if value in (None, SAME) else value
 
 
+def refine_seed(sampling):
+    """The second pass's seed, from its own mode instead of the first pass's +1."""
+    first = int(sampling.get("seed", 0))
+    mode = sampling.get("refine_seed_mode") or "+1"
+    if mode == "same":
+        return first
+    if mode == "+1":
+        return (first + 1) % 2**64
+    if mode == "-1":
+        return (first - 1) % 2**64
+    if mode == "fixed":
+        return int(sampling.get("refine_seed", 0)) % 2**64
+    import secrets
+    return secrets.randbits(64)
+
+
 def refine(pipe, latent):
     """Second pass: denoise the enlarged latent at the refine strength with the refine sampler settings."""
     sampling = pipe["settings"].get("sampling")
     if not sampling:
         raise ValueError("The second pass needs the Sampling Settings stage before Refine.")
     positive, negative = require(pipe, "positive", "negative")
-    model = second_pass_model(pipe)
+    model = pipe["artifacts"].get("refine_model") or second_pass_model(pipe)
     if pipe["family"] == "krea2" and (pipe["artifacts"].get("krea_source_latents") or sampling.get("use_nag")):
         model = patch_model(model, pipe["artifacts"]["negative"], pipe["artifacts"].get("krea_source_latents", []),
                             {**pipe["settings"].get("krea_edit", {}), "masks": pipe["artifacts"].get("krea_masks")}, sampling)
     first_pass = pipe["artifacts"].get("first_pass_latent", latent)
-    latent = retry_unloaded("refining", lambda: nodes.common_ksampler(model, (sampling.get("seed", 0) + 1) % 2**64, sampling.get("refine_steps", 4),
-                                   sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
-                                   pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, latent,
-                                   denoise=sampling.get("refine_denoise", 0.25))[0])
+    # a random refine seed is drawn once per pipe, not on every retry of this call
+    if "refine_seed_used" not in sampling:
+        sampling = {**sampling, "refine_seed_used": refine_seed(sampling)}
+    if (sampling.get("refine_mode") or "re-noise") == "continue schedule":
+        # The first pass stopped at `steps` of a steps + refine_steps schedule. The
+        # upscaled latent is not a real x_t of that schedule: interpolation leaves
+        # shrunken noise, VAE and generative upscalers return a clean estimate. With
+        # noise correction the enlarged latent counts as the clean part and fresh
+        # noise scaled to the split sigma makes it a true x_t again.
+        first = int(sampling.get("steps", 10))
+        total = first + int(sampling.get("refine_steps", 4))
+        if sampling.get("refine_noise_correct", True):
+            import torch as _torch
+            import comfy.samplers as _samplers
+            model_sampling = model.get_model_object("model_sampling")
+            sigmas = _samplers.calculate_sigmas(model_sampling,
+                                               pick(sampling, "refine_scheduler", "scheduler", "simple"), total)
+            sigma_t = float(sigmas[first])
+            generator = _torch.Generator(device="cpu").manual_seed(int(sampling["refine_seed_used"]) % 2**63 + 1)
+            noise = _torch.randn(latent["samples"].shape, generator=generator, dtype=_torch.float32)
+            latent = dict(latent, samples=(latent["samples"].float() + sigma_t * noise.to(latent["samples"].device)).to(latent["samples"].dtype))
+            print(f"[PromptForge] refine: noise corrected to sigma {sigma_t:.4f} at step {first}/{total}.", flush=True)
+        latent = retry_unloaded("refining", lambda: nodes.common_ksampler(model, sampling["refine_seed_used"], total,
+                                       sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
+                                       pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, latent,
+                                       start_step=first, disable_noise=True, force_full_denoise=True)[0])
+    else:
+        latent = retry_unloaded("refining", lambda: nodes.common_ksampler(model, sampling["refine_seed_used"], sampling.get("refine_steps", 4),
+                                       sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
+                                       pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, latent,
+                                       denoise=sampling.get("refine_denoise", 0.25))[0])
     return evolve(pipe, artifacts={"latent": latent, "first_pass_latent": first_pass}, invalidate=("images",))
 
 
@@ -337,6 +397,9 @@ class ImageEncode(io.ComfyNode):
     def execute(cls, pipe=None, task="t2i", clip=None, vae=None, latent=None, model=None, text=None,
                 pipe_format=True, width=1024, height=1024, batch_size=1, clip_skip=-1):
         pipe = image_pipe(ensure_pipe(pipe, model=model))
+        if pipe["family"] == "image" and model is not None:
+            # a chain that starts at Load Image carries a neutral pipe; Encode owns the family branch
+            pipe = {**pipe, "family": family_of_model(model)}
         pipe = take(pipe, model=model, clip=clip, vae=vae, latent=latent)
         if text and not pipe["artifacts"].get("text"):
             pipe = evolve(pipe, artifacts={"text": text})
@@ -358,6 +421,17 @@ class ImageEncode(io.ComfyNode):
             if not refs:
                 raise ValueError("Run Krea Edit Prepare before Krea edit encoding.")
             pos, neg = (encode_grounded(clip, text, artifacts["krea_text_references"], pipe["settings"]["krea_edit"]["grounding_px"]) for text in (positive, negative))
+        elif task == "edit" and pipe["family"] == "moss_image":
+            pictures = artifacts.get("reference_images") or [value for value in (artifacts.get("source_image"),) if value is not None]
+            if not pictures:
+                raise ValueError("MOSS Image editing needs a picture: chain a Load Image node ahead of Encode.")
+            size = (pipe["settings"].get("format") if pipe_format else None) or {"width": width, "height": height}
+            # the edit LoRA was trained with the reference at the generation size, so fit it before encoding
+            # pixel tensors are (B, H, W, C); common_upscale works channel-first on latents
+            images = {f"image_{index}": comfy.utils.common_upscale(picture.movedim(-1, 1), size["width"], size["height"], "lanczos", "disabled").movedim(1, -1)
+                      for index, picture in enumerate(pictures, 1)}
+            pos = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, positive, MOSS_EDIT_FORMAT, images, artifacts["vae"]).args[0]
+            neg = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, negative, MOSS_EDIT_FORMAT, images, artifacts["vae"]).args[0]
         elif pipe["family"] == "minimax_image":
             pictures = artifacts.get("reference_images") or [value for value in (artifacts.get("source_image"),) if value is not None]
             if task == "edit" and not pictures:
@@ -425,8 +499,16 @@ class ImageSample(io.ComfyNode):
         if pipe["family"] == "krea2" and (a.get("krea_source_latents") or s.get("use_nag")):
             model = patch_model(model, a["negative"], a.get("krea_source_latents", []),
                                 {**pipe["settings"].get("krea_edit", {}), "masks": a.get("krea_masks")}, s)
-        latent = retry_unloaded("sampling", lambda: nodes.common_ksampler(model, s["seed"], s["steps"], s["cfg"], s["sampler_name"],
-                                      s["scheduler"], a["positive"], a["negative"], a["latent"], denoise=s["denoise"])[0])
+        total = int(s["steps"])
+        continuing = bool(s.get("second_stage")) and (s.get("refine_mode") or "re-noise") == "continue schedule"
+        if continuing:
+            # the schedule spans both passes, so the first pass is a full-strength
+            # run that only stops early: refine_denoise does not apply here
+            total += int(s.get("refine_steps", 4))
+            s = {**s, "denoise": 1.0}
+        latent = retry_unloaded("sampling", lambda: nodes.common_ksampler(model, s["seed"], total, s["cfg"], s["sampler_name"],
+                                  s["scheduler"], a["positive"], a["negative"], a["latent"], denoise=s["denoise"],
+                                  **({"last_step": int(s["steps"])} if continuing else {}))[0])
         return io.NodeOutput(evolve(pipe, artifacts={"latent": latent}, invalidate=("images", "first_pass_latent")), latent)
 
 

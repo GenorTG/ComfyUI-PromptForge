@@ -1,4 +1,6 @@
 """Optional image second stage: the latent upscale (learned SesquiLSR or plain bicubic) and the Refine sampler after it."""
+import sys
+
 import comfy.model_management
 import comfy.model_patcher
 import comfy.utils
@@ -10,7 +12,7 @@ from comfy_extras import nodes_hunyuan, nodes_minimax_h3
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require, take
 
 Pipe = io.Custom(PIPE)
-METHODS = ["auto", "SesquiLSR Wan 2.1", "SesquiLSR Flux 2", "MiniMax H3", "bicubic"]
+METHODS = ["auto", "SesquiLSR Wan 2.1", "SesquiLSR Flux 2", "MiniMax H3", "bicubic", "nearest-exact", "area", "bislerp", "bilinear", "vae", "Steppe", "NN"]
 SIZE_MODES = ["percent simplified", "megapixels", "scale per side"]
 # format: (weight prefix, external latent channels, model channels)
 FORMATS = {"Wan 2.1": ("upscaler_Wan21", 16, 16), "Flux 2": ("upscaler_Flux2", 128, 32)}
@@ -94,6 +96,34 @@ def upscale_latent(pipe, latent, method, scale):
     if scale < 1:
         # the learned upscalers only enlarge; area averaging shrinks a latent without aliasing
         method = "area"
+    plain = method in ("bicubic", "area", "nearest-exact", "bislerp", "bilinear")
+    if method == "NN":
+        # the vendored neural latent upscaler: a small trained network per architecture,
+        # no VAE round-trip. Krea 2 and Anima use 16-channel Wan-family latents.
+        from .. import nn_latent_upscale
+        version = {"krea2": "Wan2.2", "anima": "Wan2.2"}.get(pipe["family"])
+        if version is None:
+            raise ValueError("NN latent upscaling has trained weights for the Wan-family latents (Krea 2, Anima) only.")
+        return nn_latent_upscale.upscale(latent, version, scale if 1.0 <= scale <= 2.0 else min(2.0, max(1.0, scale)))
+    if method == "Steppe":
+        # the generative latent upscaler vendored into this pack: un-normalizes with
+        # the VAE's own channel statistics, so the enlarged latent stays on the manifold
+        from .. import steppe_upscale
+        model_name = {"krea2": "steppe_wan_2_1_200M_1step.safetensors",
+                      "anima": "steppe_wan_2_1_200M_1step.safetensors",
+                      "moss_image": "steppe_flux_2_200M_1step.safetensors"}.get(pipe["family"])
+        if model_name is None:
+            raise ValueError("Steppe latent upscaling supports the Krea 2 and MOSS families.")
+        return steppe_upscale.upscale(model_name, latent)
+    if method == "vae":
+        # decode, enlarge in pixel space, encode again: the cleanest enlargement,
+        # at the cost of two VAE passes
+        vae = require(pipe, "vae")
+        import nodes as _nodes
+        images = _nodes.VAEDecode().decode(vae, {"samples": samples})[0]
+        ratio = max(1, round(images.shape[2] / samples.shape[-2]))
+        pixels = comfy.utils.common_upscale(images.movedim(-1, 1), width * ratio, height * ratio, "lanczos", "disabled").movedim(1, -1)
+        return dict(latent, samples=_nodes.VAEEncode().encode(vae, pixels)[0]["samples"])
     if method == "MiniMax H3":
         if pipe["family"] != "minimax_image" or samples.shape[1] != 24:
             raise ValueError("The MiniMax H3 upscaler works on MiniMax H3 Image latents only.")
@@ -101,7 +131,7 @@ def upscale_latent(pipe, latent, method, scale):
         if name is not None:
             return dict(latent, samples=h3_upscale(latent, height, width, name))
         print("[PromptForge] no minimax_h3_latent_upscaler* model in latent_upscale_models; using bicubic", flush=True)
-    elif method not in ("bicubic", "area"):
+    elif not plain:
         format = "Flux 2" if method.endswith("Flux 2") else "Wan 2.1"
         prefix, channels, _ = FORMATS[format]
         expected = FAMILY_FORMAT.get(pipe["family"])
@@ -114,7 +144,7 @@ def upscale_latent(pipe, latent, method, scale):
             format = None
     result = dict(latent)
     if format is None:
-        result["samples"] = comfy.utils.common_upscale(samples, width, height, method if method == "area" else "bicubic", "disabled")
+        result["samples"] = comfy.utils.common_upscale(samples, width, height, method if plain else "bicubic", "disabled")
     elif samples.ndim == 5:
         # Anima keeps a length-1 temporal axis; the learned upscaler works per frame
         batch, channels, frames, old_height, old_width = samples.shape
@@ -172,13 +202,16 @@ class ImageRefine(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return nodes_schema("IMAGE", "REFINE", "Refine",
-                            [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True), io.Latent.Input("latent", optional=True)],
+                            [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
+                             io.Model.Input("refine_model", optional=True,
+                                            tooltip="A second model for the refine pass, for example a different Krea 2 turbo checkpoint: the first pass runs the pipe's model, this one finishes it. The schedule still spans both passes."),
+                             io.Latent.Input("latent", optional=True)],
                             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
     @classmethod
-    def execute(cls, pipe=None, model=None, latent=None):
+    def execute(cls, pipe=None, model=None, refine_model=None, latent=None):
         from .image import image_pipe, refine  # image imports this module
-        pipe = take(image_pipe(ensure_pipe(pipe)), model=model, latent=latent)
+        pipe = take(image_pipe(ensure_pipe(pipe)), model=model, refine_model=refine_model, latent=latent)
         if not pipe["settings"].get("sampling", {}).get("second_stage", False):
             return io.NodeOutput(pipe, require(pipe, "latent"))
         result = refine(pipe, require(pipe, "latent"))
