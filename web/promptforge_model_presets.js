@@ -26,7 +26,8 @@ const CSS = `
 `;
 
 const AUTO_KEY = "promptforge.modelProfileAuto";
-const autoOn = () => { try { return localStorage.getItem(AUTO_KEY) !== "0"; } catch { return true; } };
+// auto-apply is opt-in: nothing touches your sampling settings unless you turn it on here
+const autoOn = () => { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch { return false; } };
 const typeOf = (node) => node.comfyClass || node.type;
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const tagless = (value) => String(value || "").replace(TAG, "").trim();

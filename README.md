@@ -132,7 +132,7 @@ compare. On a GPU without the kernel, attention stays dense.
   replaces the pipe's model, so the LoRA, Performance, speedup and live preview settings are silently skipped.
 - **Order matters for the writer:** Format and References come before the Prompt Writer, so it knows the output
   shape, clip length and what each reference is.
-- **Sampler settings** follow the model you pick (the `auto` checkbox on the Model node); resolution and length are
+- **Sampler settings** follow the model you pick only if you turn on the `auto` checkbox on the Model node (off by default — nothing touches your sampling settings unless you opt in); resolution and length are
   always yours to set in Format.
 - **Seeds** are set to randomize in the templates. Fix them when you want to compare two settings.
 - **Workflow Presets** saves and restores the settings of the connected nodes; **Run Inspect** shows what a run used.
