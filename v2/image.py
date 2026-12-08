@@ -7,6 +7,7 @@ import torch
 import comfy.model_management
 import comfy.samplers
 import comfy.utils
+import latent_preview
 import nodes
 from comfy_api.latest import io
 from comfy import supported_models
@@ -47,10 +48,12 @@ class ImageModel(io.ComfyNode):
             io.Combo.Input("weight_dtype", options=list(loader.WEIGHT_DTYPES), default="auto"),
             io.Combo.Input("optimize_for", options=["balanced", "quality", "speed"]),
             io.Combo.Input("clip_device", options=["default", "cpu"]),
+            io.Combo.Input("second_model", options=["(same as first)", *(loader._tagged(loader.MODEL_SOURCES) or [])], optional=True, default="(same as first)",
+                           tooltip="Model for the second stage of the two stage refine. (same as first) keeps the model above; pick another checkpoint to finish with it instead of adding a second Model node."),
         ], [Pipe.Output("pipe"), io.Model.Output("model"), io.Clip.Output("clip"), io.Vae.Output("vae"), io.String.Output("info")])
 
     @classmethod
-    def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default"):
+    def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default", second_model="(same as first)"):
         if family not in FAMILIES:
             raise ValueError("Unsupported image family: " + family)
         # VAELoader handles built-in approximate VAEs as well as ordinary files
@@ -72,6 +75,13 @@ class ImageModel(io.ComfyNode):
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device},
                       {"model": model_obj, "clip": clip_obj, "vae": vae_obj})
+        if second_model and second_model != "(same as first)" and second_model != model:
+            stage2 = loader.PROMPTFORGE_Loader().load(
+                second_model, FAMILIES[family], weight_dtype, optimize_for, clip,
+                loader.NONE, loader.NONE, loader.NONE,
+                {"krea2": "krea2", "moss_image": "moss_image", "anima": "stable_diffusion", "minimax_image": "minimax"}[family], clip_device,
+                vae, loader.NONE, loader.NONE)[0]
+            pipe["artifacts"]["refine_model"] = stage2
         return io.NodeOutput(pipe, model_obj, clip_obj, vae_obj, result[5])
 
 
@@ -367,12 +377,14 @@ def refine(pipe, latent):
               f"{'refine model' if pipe['artifacts'].get('refine_model') else 'same model'}.", flush=True)
         def _run_stage2():
             samples_in = latent["samples"]
+            callback = latent_preview.prepare_callback(model, len(sigmas) - 1)
             out = comfy.sample.sample(model, comfy.sample.prepare_noise(samples_in, sampling["refine_seed_used"], latent.get("batch_index")),
                                        len(sigmas) - 1, sampling.get("refine_cfg") or sampling.get("cfg", 1.0),
                                        pick(sampling, "refine_sampler", "sampler_name", "euler"),
                                        pick(sampling, "refine_scheduler", "scheduler", "simple"),
                                        positive, negative, samples_in, denoise=1.0, disable_noise=False,
                                        sigmas=sigmas.to(comfy.model_management.get_torch_device()),
+                                       callback=callback, disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED,
                                        seed=sampling["refine_seed_used"])
             print(f"[PromptForge] two stage: stage 2 in {tuple(samples_in.shape)} out {tuple(out.shape)} type {type(out).__name__}", flush=True)
             result = latent.copy()
