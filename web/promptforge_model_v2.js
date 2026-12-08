@@ -279,6 +279,7 @@ function buildUI(node) {
 
   const family = widget(node, "family");
   const model = widget(node, "model");
+  const second = widget(node, "second_model");
   if (!family || !model) return;
   if (!family.options.values.includes(AUTO)) family.options.values.unshift(AUTO);
 
@@ -308,6 +309,15 @@ function buildUI(node) {
   function refresh(keepValue = false) {
     if (!all) return;
     const familyKey = family.value;
+    if (second) {
+      // the second-stage picker only makes sense for the Krea two stage refine
+      const resolved = familyKey === AUTO ? familyOf(model.value, detected) : familyKey;
+      const hidden = resolved !== "krea2";
+      if (!second.pfSize) second.pfSize = second.computeSize;
+      second.hidden = hidden;
+      second.computeSize = hidden ? () => [0, -4] : second.pfSize;
+      if (second.inputEl) second.inputEl.style.display = hidden ? "none" : "";
+    }
     const scoped = familyKey === AUTO || !FOLDERS[familyKey] ? all : all.filter((value) => familyOf(value, detected) === familyKey);
     if (!keepValue && familyKey !== AUTO && scoped.length && !scoped.includes(model.value)) {
       model.value = scoped[0];
