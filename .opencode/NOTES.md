@@ -330,3 +330,4 @@
 - 2026-12-10 07:36 Implemented as a select with the same labels and pixel sizes; presets mode shows it, other modes hide it.
 - 2026-12-10 07:38 Presets now a bordered 120 px scrolling box with the active size outlined; node/panel heights fit.
 - 2026-12-10 07:38 Screenshot confirms the boxed scrolling preset list with highlighted active size.
+- 2026-12-10 07:44 Registry gate failed on one E702 semicolon in v2/lorebook.py; split it, moved the tag to the fixed commit (force-with-lease), recreated the release to trigger a fresh run.
