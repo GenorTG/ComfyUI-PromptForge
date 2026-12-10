@@ -16,10 +16,11 @@ import folder_paths
 from aiohttp import web
 from server import PromptServer
 
-from .lorebook import FOLDER
+from .lorebook import FOLDER, folder
+from .. import data_store
 
 NAME = re.compile(r"^[\w .()-]+\.(?:json|npz)$")
-CONFIG = Path(folder_paths.get_user_directory()) / "promptforge" / "lorebook_sync.json"
+CONFIG = data_store.path("lorebook_sync.json")
 MAX_BYTES = 64 * 1024 * 1024
 MAX_FILES = 1000
 HEADER = "X-PromptForge-Key"
@@ -43,17 +44,17 @@ def _allowed(request):
 
 
 def _local_books():
-    return {path.name: path.stat().st_mtime for path in FOLDER.glob("*.json") if NAME.match(path.name) and path.name != "manifest.json"} if FOLDER.is_dir() else {}
+    return {path.name: path.stat().st_mtime for path in folder().glob("*.json") if NAME.match(path.name) and path.name != "manifest.json"} if folder().is_dir() else {}
 
 
 def _archive(names):
     if not isinstance(names, dict):
-        names = {name: (FOLDER / name).stat().st_mtime for name in names}
+        names = {name: (folder() / name).stat().st_mtime for name in names}
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
         bundle.writestr("manifest.json", json.dumps({"books": names}))
         for name in names:
-            bundle.write(FOLDER / name, name)
+            bundle.write(folder() / name, name)
     buffer.seek(0)
     return buffer
 

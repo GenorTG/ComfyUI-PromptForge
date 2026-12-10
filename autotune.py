@@ -11,8 +11,10 @@ from pathlib import Path
 import torch
 
 import comfy.model_management as model_management
+from . import data_store
 
-CACHE = Path(__file__).with_name("autotune.json")
+CACHE = data_store.path("autotune.json")
+LEGACY_CACHE = Path(__file__).with_name("autotune.json")
 FP8_FAST_MIN_SPEEDUP = 1.2
 # quantized storage formats that ComfyUI must keep as they are
 _KEEP_DTYPES = {"I8", "U8", "F8_E4M3", "F8_E5M2"}
@@ -49,10 +51,10 @@ def fp8_speedup():
     if device.type != "cuda" or not model_management.supports_fp8_compute(device):
         return 0.0
     key = f"{torch.cuda.get_device_name(device)}|torch {torch.__version__}"
-    cache = json.loads(CACHE.read_text()) if CACHE.is_file() else {}
+    cache = data_store.read_json(CACHE, LEGACY_CACHE)
     if key not in cache:
         cache[key] = round(_measure_fp8_speedup(device), 2)
-        CACHE.write_text(json.dumps(cache, indent=1))
+        data_store.write_json(CACHE, cache)
     return cache[key]
 
 

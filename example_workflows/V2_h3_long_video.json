@@ -314,7 +314,7 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            6
+            7
           ],
           "slot_index": 0
         },
@@ -601,7 +601,8 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            12
+            12,
+            6
           ],
           "slot_index": 0
         },
@@ -1077,7 +1078,7 @@
     ],
     [
       6,
-      4,
+      8,
       0,
       5,
       0,
@@ -1085,7 +1086,7 @@
     ],
     [
       7,
-      5,
+      4,
       0,
       6,
       0,

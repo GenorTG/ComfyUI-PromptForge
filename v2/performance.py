@@ -87,6 +87,8 @@ class H3Speedup(io.ComfyNode):
         return nodes_schema("H3", "SPEEDUP", "Experimental Speedup", description="Optional MiniMax H3 speedups, all off by default. Place it after Performance and Live Preview and before Encode, with no model wire into Encode, Sample or Refine. Compare the same seed with it bypassed.",
                             inputs=[Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
                                     io.Boolean.Input("sol_attention", default=False, tooltip="Sol-Attn block-sparse attention (ComfyUI's Model Sparse Attention, training-free). Skips low-scoring attention blocks, so the result differs from dense attention."),
+                                    io.Combo.Input("sol_when", options=["both passes", "first pass only", "second pass only"], default="both passes",
+                                                   tooltip="Which passes run sparse. The first pass forms the layout, the second only refines detail."),
                                     io.Float.Input("sol_tau", default=1.3, min=0.0, max=4.0, step=0.05, tooltip="Higher is sparser and faster: 1.0 keeps about 16% of blocks exact, 1.5 about 7%, 2.0 about 2.7%. Lower is closer to dense."),
                                     io.Float.Input("sol_start_percent", default=0.2, min=0.0, max=1.0, step=0.01, tooltip="Attention stays dense before this point of the schedule, where the composition forms."),
                                     io.Float.Input("sol_end_percent", default=1.0, min=0.0, max=1.0, step=0.01),
@@ -97,7 +99,7 @@ class H3Speedup(io.ComfyNode):
                             outputs=[Pipe.Output(), io.Model.Output("model")])
 
     @classmethod
-    def execute(cls, pipe=None, sol_attention=False, sol_tau=1.3, sol_start_percent=0.2, sol_end_percent=1.0, sol_extra_tokens=256,
+    def execute(cls, pipe=None, sol_attention=False, sol_when="both passes", sol_tau=1.3, sol_start_percent=0.2, sol_end_percent=1.0, sol_extra_tokens=256,
                 attention_backend="as loaded", keep_models_for_first_pass=False, log_to_console=True, model=None):
         pipe = evolve(ensure_pipe(pipe, family="minimax_h3", model=model), artifacts={"model": model} if model is not None else None)
         if pipe["family"] != "minimax_h3":
@@ -109,16 +111,26 @@ class H3Speedup(io.ComfyNode):
                 raise ValueError(f"The attention backend '{attention_backend}' is not available on this machine.")
             model = model.clone()
             model.set_model_optimized_attention(function)
+        sparse = None
         if sol_attention:
             if pipe["settings"].get("performance", {}).get("sparse_attention"):
                 raise ValueError("Turn off sparse_attention on the Performance node to use Sol attention: one sparse method at a time.")
-            model = BlockSparseAttention.execute(model, {"selection": "sol-attn", "tau": sol_tau}, sol_start_percent, sol_end_percent,
-                                                 extra_tokens=sol_extra_tokens, sink_conditioning="exact_kv_and_rows", verbose=log_to_console).args[0]
-        settings = {"sol_attention": sol_attention, "sol_tau": sol_tau, "sol_start_percent": sol_start_percent, "sol_end_percent": sol_end_percent,
+            sparse = BlockSparseAttention.execute(model, {"selection": "sol-attn", "tau": sol_tau}, sol_start_percent, sol_end_percent,
+                                                  extra_tokens=sol_extra_tokens, sink_conditioning="exact_kv_and_rows", verbose=log_to_console).args[0]
+        # a pass that runs dense needs the model without the sparse wrapper
+        artifacts = {"model": model, "sol_first_model": None, "sol_refine_model": None}
+        if sparse is not None:
+            if sol_when == "both passes":
+                artifacts["model"] = sparse
+            elif sol_when == "first pass only":
+                artifacts["sol_first_model"] = sparse
+            else:
+                artifacts["sol_refine_model"] = sparse
+        settings = {"sol_attention": sol_attention, "sol_when": sol_when, "sol_tau": sol_tau, "sol_start_percent": sol_start_percent, "sol_end_percent": sol_end_percent,
                     "sol_extra_tokens": sol_extra_tokens, "attention_backend": attention_backend, "keep_models_for_first_pass": keep_models_for_first_pass}
         if log_to_console:
             logging.info("[PromptForge] experimental speedup: " + ", ".join(f"{key}={value}" for key, value in settings.items()))
-        return io.NodeOutput(evolve(pipe, "speedup", settings, {"model": model}, invalidate=("images", "audio", "video")), model)
+        return io.NodeOutput(evolve(pipe, "speedup", settings, artifacts, invalidate=("images", "audio", "video")), artifacts["model"])
 
 
 NODES = [Performance, PreviewSettings, H3Speedup]

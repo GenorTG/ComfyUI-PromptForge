@@ -38,6 +38,11 @@ function render(node, raw) {
   if (data.prompt?.source) top.append(badge(`source: ${data.prompt.source}`, "#54502a"));
   if (data.writer?.status) top.append(badge(`writer: ${data.writer.status}`, data.writer.status === "valid" ? "#2c5237" : "#6b3030"));
   if (data.writer?.model) top.append(badge(`writer model: ${data.writer.model}`, "#4a3f7a"));
+  for (const entry of data.writer?.auto_loras || []) {
+    const tag = badge(`auto LoRA: ${entry.name} (${entry.strength})`, "#2f5d4a");
+    tag.title = [entry.why, entry.file, entry.triggers].filter(Boolean).join("\n");
+    top.append(tag);
+  }
   const issues = data.validation || [];
   top.append(badge(issues.length ? `${issues.length} issue(s)` : "clean", issues.length ? "#7a2735" : "#245a52"));
   // counted with the generation model's own text encoder, not the writer's tokenizer

@@ -30,7 +30,7 @@ Continuity:
 Reply in exactly this form and nothing else. CHARACTERS, PLACE and LOOK are added to every clip, so they hold only what never changes: no camera, framing or shot size, no actions, poses or momentary positions.
 ABOUT: two or three sentences on what happens over the whole video, from beginning to end
 CHARACTERS: every person as female or male with face, hair, body and clothes, one sentence or two each; name the reference that shows them
-PLACE: the place, its fixed objects and where they stand: the one the prompt names, never the plain backdrop a reference picture of a person was taken against
+PLACE: the place, its fixed objects and where they stand. A reference picture of a person is only a backdrop: its wall, garden, pool or studio is not the place unless the prompt names it. With no place in the prompt, choose one interior that fits the people and the act
 LOOK: the light, colours and visual style of that place
 SOUNDSCAPE: the background sound that runs under the whole video, only from things the prompt or PLACE already has
 MUSIC: the score, or N/A when the prompt asks for none
@@ -63,6 +63,8 @@ _MOTION = re.compile(r"(?i)\b(?:orbit\w*|moving|camera moves?|moves? (?:around|a
 
 
 # a place that changes or time that jumps is the only reason a clip may open on a new shot
+# a reference backdrop leaking into PLACE: the prompt has to name it, or the place is invented
+_BACKDROP = re.compile(r"(?i)\b(?:pool|garden|outdoors?|backdrop|studio|plain (?:grey |gray )?wall|photo studio|patio|terrace|lawn)\b")
 _CUT_ASKED = re.compile(r"(?i)\b(cuts?|later|meanwhile|next (day|morning|evening|night|scene)|new scene|scene \d|elsewhere|switch(es|ing)? to|flashback|montage)\b")
 
 
@@ -126,16 +128,19 @@ def parse(reply, lengths, cuts=True):
     return dict(planned, parts=parts), faults
 
 
-REVIEW = """You check one shooting plan against the user's video prompt. For each candidate below say whether the plan carries it: KEEP when it is stated anywhere, even as a synonym, a more specific wording or a detail moved to the clip where it belongs, LOST when the plan really does not state it.
-A natural stage direction added for continuity is not a loss. Reply with one line per candidate in the form "KEEP: <candidate>" or "LOST: <candidate>", in the order given."""
+REVIEW = """You check one shooting plan against the user's video prompt as a director checks their own shot list. Read the prompt first, then the plan, and name what the plan fails to carry: an instruction, action, person, prop, place, spoken line, camera move, look or act the prompt asks for that no clip or story line states.
+A natural stage direction added for continuity is not a loss, and a synonym, a tighter wording or a detail placed in the clip where it happens still carries it.
+A plan that states the fact in other words carries it, and instructions about which reference picture shows whom or which body part to copy are carried by the CHARACTERS and REFERENCE lines: do not ask for the prompt's exact phrase.
+Reply with one line per missing thing, each quoting the prompt's own words; reply NONE only when nothing is lost."""
 
 
 def _plan_text(planned):
-    """The whole plan as the reviewer reads it: story, clips and sound."""
+    """The whole plan as the reviewer reads it: story, references, clips and sound."""
     shown = "\n".join(f"{name.upper()}: {planned[name]}" for name in ("about", "characters", "place", "look") if planned.get(name))
+    refs = "\n".join(f"REFERENCE {name}: {text}" for name, text in (planned.get("references") or {}).items())
     clips = "\n".join(f"CLIP {number}:\n{part['text']}" + (f"\nsound: {part['sound']}" if part.get("sound") else "")
                       for number, part in enumerate(planned["parts"], 1))
-    return f"{shown}\n{clips}\nsoundscape: {planned.get('soundscape', '')}"
+    return f"{shown}\n{refs}\n{clips}\nsoundscape: {planned.get('soundscape', '')}"
 
 
 def _covered_by(part, text):
@@ -156,6 +161,7 @@ def left_out(script, planned):
     """What of the video prompt the plan does not carry: (spoken lines outside the whole plan, clauses stated by less than half,
     word-level facts that need no judgement)."""
     text = "\n".join(part["text"] for part in planned["parts"]) + "\n" + story_of(planned) + "\n" + planned.get("about", "") + "\n" + planned.get("soundscape", "")
+    text += "\n" + "\n".join(f"{name}: {value}" for name, value in (planned.get("references") or {}).items())
     for part in planned["parts"]:
         text += "\n" + part.get("sound", "")
     lines = [line for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', script) if line.strip(" .,!?").lower() not in text.lower()]
@@ -176,31 +182,18 @@ def left_out(script, planned):
     return lines, list(dict.fromkeys(missing)), checked
 
 
-def _closest(part, pieces):
-    """The plan sentence that states most of the clause, as evidence for the reviewer."""
-    return max(pieces, key=lambda piece: _covered_by(part, piece), default="")
-
-
 def confirmed_lost(script, planned, suspects, encoder, service, model, seed, options):
-    """The suspects the writer itself still sees missing when it compares them with the plan."""
-    if not suspects:
-        return []
-    pieces = [piece.strip() for piece in re.split(r"\n+|(?<=[.!?])\s+", _plan_text(planned)) if piece.strip()]
-    candidates = "\n".join(f"- {part}\n  closest in the plan: \"{_closest(part, pieces)}\"" for part in suspects[:8])
-    question = (f"Video prompt:\n{script}\n\nPlan:\n{_plan_text(planned)}\n\nThe code suspects these instructions are lost:\n{candidates}")
+    """What the writer itself still sees missing when it rereads the prompt against its own plan (the code suspects lead the review)."""
+    candidates = "\n".join(f"- {part}" for part in suspects[:8])
+    question = (f"Video prompt:\n{script}\n\nPlan:\n{_plan_text(planned)}\n"
+                + (f"\nThe code already suspects these; check them too:\n{candidates}\n" if candidates else ""))
     # keep the cheap review on the quant the plan just ran on instead of swapping the 9 GB Q8 back in
     reviewed = dict(model, quantization="q4") if model.get("source") == "GGUF" and model.get("quantization") in (None, "", "auto") else model
-    answer, _ = _write(encoder, service, reviewed, REVIEW, question, [], None, seed, 320, 0.0, False, .9, 20, 1.05, .4, 512)
+    answer, _ = _write(encoder, service, reviewed, REVIEW, question, [], None, seed, 600, 0.0, False, .9, 20, 1.05, .4, 512)
     if answer.strip().strip(".!").upper() in ("NONE", "N/A"):
         return []
-    kept, answered = [], False
-    for line in answer.splitlines():
-        verdict = re.match(r"(?i)\s*(KEEP|LOST)\b[^A-Za-z0-9]*\s*(.*)", line)
-        if verdict:
-            answered = True
-            if verdict.group(1).upper() == "LOST":
-                kept.append(" ".join(verdict.group(2).split()) or "…")
-    return kept[:8] if answered else suspects
+    kept = [" ".join(line.split()) for line in answer.splitlines() if line.strip(" -*\t") and line.strip().strip(".!").upper() not in ("NONE", "N/A")]
+    return (kept or suspects)[:8]
 
 
 def fix_camera(parts, script):
@@ -222,6 +215,11 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     """The plan from the writer model: asked again until the reply has the right clips."""
     model = writer_model or writer_from_pipe(pipe)
     if model is None:
+        raise ValueError("Pick a writer model in the Director's settings to plan the video.")
+    choice = pipe["settings"].get("writer_llm") or {}
+    model = dict(model)
+    model.update({name: choice.get(name, model.get(name)) for name in ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom")})
+    if model.get("llm_backend") != "api" and not model.get("source"):
         raise ValueError("Pick a writer model in the Director's settings to plan the video.")
     options = pipe["settings"].get("writer_options", {})
     request = [f"Clips: {len(lengths)}, each about {lengths[0]:g} seconds, {sum(lengths):g} seconds in all."]
@@ -255,14 +253,18 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
             faults = [f"it did not come back as {len(lengths)} clips"]
             if planned:
                 lines, suspects, checked = left_out(auto["script"], planned[0])
+                backdrop = _BACKDROP.search(planned[0].get("place", ""))
+                place_faults = [f'the PLACE "{backdrop.group(0)}" comes from the reference backdrop; the prompt never names it, so set the video in a fitting room'] \
+                    if backdrop and not re.search(rf"(?i)\b{re.escape(backdrop.group(0))}", auto["script"]) else []
                 try:
                     lost = confirmed_lost(auto["script"], planned[0], suspects, encoder, service, model, (seed + 7919 + attempt) % (2**32 - 1), options)
                 except Exception:  # a reviewer that cannot run must not cost the plan
                     lost = suspects
-                faults = planned[1] + [f'the spoken line "{line}" is in no clip\'s action' for line in lines] + (
-                    [f"instruction not carried: {part}" for part in lost + checked] if lost or checked else [])
-                # every lost instruction counts, so a plan that loses a whole act never beats one with two small faults
-                score = len(planned[1]) + len(lines) + len(lost) + len(checked)
+                faults = planned[1] + place_faults + [f'the spoken line "{line}" is in no clip\'s action' for line in lines] + (
+                    [f"instruction not carried: {part}" for part in lost] if lost else [])
+                # every lost instruction counts, so a plan that loses a whole act never beats one with two small faults;
+                # a word-level nit alone never costs a rewrite, it only ties-breaks between plans
+                score = len(planned[1]) + len(place_faults) + len(lines) + len(lost) + len(checked)
                 if best is None or score < best[2]:
                     best = planned[0], faults, score
                 # a rewrite that does not improve on the second attempt will not improve on the third

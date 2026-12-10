@@ -20,7 +20,7 @@
    "cfg": 2.0,
    "sampler_name": "er_sde",
    "scheduler": "beta",
-   "refine_steps": 5,
+   "refine_steps": 4,
    "refine_denoise": 0.3
   },
   "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"

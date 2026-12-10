@@ -5,6 +5,7 @@ import { createLibraryTools } from "./promptforge_library.js";
 const TAB_ID = "promptforge-browser";
 const NSFW_KEY = "promptforge.browser.nsfw";
 const TOOLS_KEY = "promptforge.browser.tools";
+const AUTO_FAMILY = "promptforge.autoLoraFamily";
 const FIELD = { padding: "4px 6px", borderRadius: "4px", border: "1px solid var(--border-color, #555)", background: "var(--comfy-input-bg, #333)", color: "var(--input-text, #ddd)", font: "12px sans-serif" };
 const BUTTON = { ...FIELD, cursor: "pointer", whiteSpace: "nowrap" };
 const KIND_LABEL = { all: "Everything", image: "Images", video: "Videos", audio: "Audio", other: "Other" };
@@ -207,11 +208,14 @@ export function createPanel() {
     for (const [key, view] of Object.entries(views)) view.style.display = key === name ? "flex" : "none";
     for (const [key, control] of Object.entries(tabButtons)) control.dataset.active = key === name ? "1" : "";
     if (name === "templates") loadTemplates();
+    if (name === "loras") views.loras?.load?.();
     if (name === "sync") views.sync?.load?.();
+    if (name === "saved") views.saved?.load?.();
+    if (name === "preview") views.preview?.paint?.();
     else load(name);
   };
   const tabButtons = {};
-  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["templates", "Templates"], ["sync", "Sync"]]) {
+  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["sync", "Sync"], ["saved", "Saved"]]) {
     const control = button(label, () => show(key));
     Object.assign(control.style, { borderBottomLeftRadius: "0", borderBottomRightRadius: "0", borderBottom: "none", padding: "6px 12px" });
     tabButtons[key] = control;
@@ -221,7 +225,7 @@ export function createPanel() {
 
   async function load(name) {
     const view = views[name], statePart = state[name];
-    if (!view) return;
+    if (!view || !statePart?.root) return;
     view.status.textContent = "Loading…";
     try {
       const data = await get(`/promptforge/browser/list?root=${statePart.root}&path=${encodeURIComponent(statePart.path)}&q=${encodeURIComponent(statePart.search)}&kind=${statePart.kind}`);
@@ -336,7 +340,7 @@ export function createPanel() {
     if (statePart.bulk) {
       chosen.style.background = "#7a2a2a";
       bar.append(chosen,
-        button("Select all shown", () => { for (const file of data.files) if (file.kind !== "other") statePart.selected.add(file.path); paint(); }),
+        button("Select all shown", () => { for (const file of data.files) statePart.selected.add(file.path); paint(); }),
         button("Clear", () => { statePart.selected.clear(); paint(); }),
         everything);
       paint();
@@ -347,7 +351,6 @@ export function createPanel() {
       const from = range && statePart.anchor != null ? Math.min(statePart.anchor, data.files.length - 1) : index;
       for (let at = Math.min(from, index); at <= Math.max(from, index); at++) {
         const file = data.files[at];
-        if (file.kind === "other") continue;
         if (on) statePart.selected.add(file.path);
         else statePart.selected.delete(file.path);
       }
@@ -377,7 +380,7 @@ export function createPanel() {
       if (!bulk.active) return preview(root, files, index, () => refresh(name));
       bulk.pick(index, event.shiftKey);
     });
-    if (bulk.active && file.kind !== "other") {
+    if (bulk.active) {
       const check = el("input", { position: "absolute", right: "4px", top: "4px", width: "18px", height: "18px", margin: "0", zIndex: 1, pointerEvents: "none" }, { type: "checkbox", tabIndex: -1, ariaLabel: `Select ${file.name}` });
       thumbBox.append(check);
       bulk.mark(file.path, (on) => { check.checked = on; card.style.outline = on ? "2px solid #e06060" : "none"; });
@@ -442,6 +445,77 @@ export function createPanel() {
     return view;
   }
 
+  function savedView() {
+    const view = el("div", { display: "flex", flexDirection: "column", gap: "10px" });
+    const status = el("div", { fontSize: "11px", color: "#8bc", whiteSpace: "pre-wrap" });
+    view.append(el("div", { opacity: ".65", textContent: "Local-only saved prompts and plans. Nothing here is tracked by git. Use Sync to copy them between ComfyUI instances." }));
+    let kind = "prompts";
+    const tabs = el("div", { display: "flex", gap: "4px" });
+    const list = el("div", { display: "flex", flexDirection: "column", gap: "4px", maxHeight: "300px", overflowY: "auto" });
+    const loadList = async () => {
+      try {
+        const result = await get(`/promptforge/prompts/list?kind=${kind}`);
+        list.replaceChildren();
+        for (const file of result.files) {
+          const row = el("div", { display: "flex", gap: "4px", alignItems: "center" });
+          row.append(button("Copy", async () => {
+            try {
+              const item = await get(`/promptforge/prompts/get?kind=${kind}&name=${encodeURIComponent(file)}`);
+              await navigator.clipboard.writeText(JSON.stringify(item.data, null, 1));
+              status.textContent = `Copied ${file}.`;
+            } catch (error) { status.textContent = error.message; }
+          }), button("Delete", async () => {
+            try {
+              await post("/promptforge/prompts/delete", { kind, name: file });
+              status.textContent = `Deleted ${file}.`;
+              loadList();
+            } catch (error) { status.textContent = error.message; }
+          }), el("span", { textContent: file, fontSize: "11px" }));
+          list.append(row);
+        }
+        if (!result.files.length) list.append(el("span", { opacity: ".6", fontSize: "11px", textContent: "Nothing saved yet. Save prompts and plans from the Director node." }));
+      } catch (error) { status.textContent = error.message; }
+    };
+    for (const value of ["prompts", "plans"]) {
+      tabs.append(button(value === "prompts" ? "Prompts" : "Plans", () => { kind = value; loadList(); }));
+    }
+    view.append(tabs, list);
+
+    view.append(el("div", { fontWeight: "700", marginTop: "6px", textContent: "Sync saved prompts & plans" }));
+    const url = el("input", { ...FIELD, width: "100%" }, { type: "url", placeholder: "http://laptop:8188", value: localStorage.getItem("promptforge.saved.url") || "" });
+    const key = el("input", { ...FIELD, width: "100%" }, { type: "password", placeholder: "their key (optional)", value: localStorage.getItem("promptforge.saved.key") || "" });
+    view.append(url, key);
+    const run = async (direction) => {
+      localStorage.setItem("promptforge.saved.url", url.value.trim());
+      localStorage.setItem("promptforge.saved.key", key.value.trim());
+      status.textContent = "Working…";
+      try {
+        const result = await post("/promptforge/prompts/sync", { url: url.value.trim(), key: key.value.trim(), direction });
+        status.textContent = `Pulled ${result.pulled.length}, pushed ${result.pushed.length}, skipped ${result.skipped.length}.`;
+        loadList();
+      } catch (error) { status.textContent = error.message; }
+    };
+    const row = el("div", { display: "flex", gap: "4px", flexWrap: "wrap" });
+    row.append(button("Pull", () => run("pull")), button("Push", () => run("push")), button("Sync both", () => run("both")));
+    view.append(row, status);
+    view.load = loadList;
+    return view;
+  }
+
+  function previewView() {
+    const view = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
+    const status = el("div", { fontSize: "11px", color: "#8bc", whiteSpace: "pre-wrap", textContent: livePreview.status });
+    const stage = el("div", { minHeight: "200px", display: "flex", alignItems: "center", justifyContent: "center", background: "#111", border: "1px solid var(--border-color, #444)", borderRadius: "5px", overflow: "hidden" });
+    const frame = el("img", { maxWidth: "100%", maxHeight: "65vh", display: "none" }, { alt: "Live preview of the running generation" });
+    stage.append(frame);
+    view.append(el("div", { opacity: ".65", textContent: "The running generation as it samples, also when another browser or a test script queued it. The sampler sends a frame every few steps; only a preview method that sends pictures (TAE) fills this." }), status, stage);
+    view.dataset.replace = "1";
+    view.status = status;
+    view.frame = frame;
+    view.paint = paintLive;
+    return view;
+  }
+
   function syncView() {
     const view = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
     const status = el("div", { fontSize: "11px", color: "#8bc", whiteSpace: "pre-wrap" });
@@ -500,15 +574,222 @@ export function createPanel() {
     return view;
   }
 
+  function lorasView() {
+    const view = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
+    const status = el("div", { fontSize: "11px", color: "#e0a", whiteSpace: "pre-wrap" });
+    const note = el("div", { opacity: ".6", fontSize: "11px" }, { textContent: "LoRAs the writer may add by itself when the scene fits. The name is the file, the entry lives next to it, and nothing is offered unless the switch is on." });
+    const bar = el("div", { display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" });
+    const family = el("select", FIELD);
+    const search = el("input", { ...FIELD, flex: "1 1 90px", minWidth: "0" }, { type: "search", placeholder: "filter these" });
+    const add = button("+ Add LoRAs", () => togglePicker());
+    bar.append(family, search, add);
+
+    const picker = el("div", { display: "none", flexDirection: "column", gap: "6px", border: "1px solid #3d4a55", borderRadius: "9px", padding: "8px", background: "#0004" });
+    const pickerBar = el("div", { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" });
+    const pickSearch = el("input", { ...FIELD, flex: "1 1 110px", minWidth: "0" }, { type: "search", placeholder: "search your library" });
+    const pickAdd = button("Add selected", () => addPicked());
+    const pickClose = button("Close", () => togglePicker(false));
+    pickerBar.append(pickSearch, pickAdd, pickClose);
+    const pickList = el("div", { display: "flex", flexDirection: "column", gap: "2px", maxHeight: "220px", overflowY: "auto" });
+    picker.append(pickerBar, pickList);
+
+    const bulk = el("div", { display: "none", gap: "6px", alignItems: "center", flexWrap: "wrap", padding: "5px 7px", borderRadius: "7px", background: "#26405a", border: "1px solid #3f6383" });
+    const count = el("div", { fontSize: "11px", opacity: ".8", flex: "1 1 auto" });
+    const bulkOn = button("Offer", () => bulkAction("enable"));
+    const bulkOff = button("Withdraw", () => bulkAction("disable"));
+    const bulkDel = button("Delete", () => bulkAction("delete"));
+    bulk.append(count, bulkOn, bulkOff, bulkDel);
+
+    const line = el("div", { display: "flex", gap: "6px", alignItems: "center", fontSize: "11px", opacity: ".75" });
+    const all = el("input", {}, { type: "checkbox", title: "Select every shown entry" });
+    const totals = el("div", { flex: "1 1 auto" });
+    line.append(all, totals);
+
+    const list = el("div", { display: "grid", gap: "6px", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))" });
+    let data = { families: {}, entries: [], available: [] };
+    let current = localStorage.getItem(AUTO_FAMILY) || "krea2";
+    let query = "";
+    let pickQuery = "";
+    const picked = new Set();
+    const chosen = new Set();
+    let open = "";
+    let shown = [];
+
+    const save = async (body, fresh = false) => {
+      status.textContent = "";
+      try {
+        await post("/promptforge/v2/auto-loras", { ...body, family: current, fresh });
+        await load();
+      } catch (error) { status.textContent = error.message; }
+    };
+    const bulkAction = async (action) => {
+      const files = [...chosen];
+      if (!files.length) return;
+      if (action === "delete" && !confirm(`Delete ${files.length} entr${files.length === 1 ? "y" : "ies"}? The LoRA files stay.`)) return;
+      status.textContent = "";
+      try {
+        await post("/promptforge/v2/auto-loras/bulk", { files, action });
+        chosen.clear();
+        await load();
+      } catch (error) { status.textContent = error.message; }
+    };
+    const flip = async (entry) => {
+      chosen.delete(entry.file);
+      try { await post("/promptforge/v2/auto-loras/bulk", { files: [entry.file], action: entry.enabled ? "disable" : "enable" }); await load(); }
+      catch (error) { status.textContent = error.message; }
+    };
+
+    function switchButton(entry) {
+      const on = entry.enabled === true;
+      const control = el("button", { flex: "0 0 auto", width: "32px", height: "18px", padding: "0", borderRadius: "9px", cursor: "pointer",
+        border: `1px solid ${on ? "#3f9f6a" : "#4a5560"}`, background: on ? "#2f7d55" : "#2a323a", position: "relative", transition: "background .12s" },
+        { type: "button", title: on ? "Offered to the writer, click to withdraw" : "Not offered, click to offer", "aria-pressed": String(on) });
+      const knob = el("span", { position: "absolute", top: "1px", left: on ? "15px" : "1px", width: "14px", height: "14px", borderRadius: "50%", background: on ? "#d8f5e5" : "#9aa7b2", transition: "left .12s" });
+      control.append(knob);
+      control.addEventListener("click", (event) => { event.stopPropagation(); flip(entry); });
+      return control;
+    }
+
+    function chipRow(entry) {
+      const words = [...new Set([...(entry.triggers || "").split(/[,\s]+/).filter(Boolean), ...(entry.words || [])])];
+      if (!words.length) return null;
+      const row = el("div", { display: "flex", gap: "3px", flexWrap: "wrap", maxHeight: "34px", overflow: "hidden" });
+      for (const word of words.slice(0, 8)) {
+        const chip = el("span", { font: "10px sans-serif", padding: "1px 6px", borderRadius: "10px", background: "#2b3f52", color: "#bfe0f8", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, { textContent: word });
+        row.append(chip);
+      }
+      if (words.length > 8) row.append(el("span", { opacity: ".6", fontSize: "10px" }, { textContent: `+${words.length - 8}` }));
+      return row;
+    }
+
+    function editorFor(entry) {
+      const form = el("div", { display: "flex", flexDirection: "column", gap: "5px" });
+      const does = el("textarea", { ...FIELD, resize: "vertical" }, { rows: 2, placeholder: "what it does to the picture", value: entry.does || "" });
+      const triggers = el("input", FIELD, { placeholder: "words it reacts to", value: entry.triggers || "" });
+      const source = el("select", FIELD);
+      for (const [value, label] of [["own words", "words above"], ["own words and metadata", "words above + LoRA metadata"], ["metadata only", "LoRA metadata only"], ["none", "no trigger words"]]) source.append(new Option(label, value));
+      source.value = entry.triggers_source || "own words";
+      const when = el("textarea", { ...FIELD, resize: "vertical" }, { rows: 2, placeholder: "when it fits", value: entry.when || "" });
+      const numbers = el("div", { display: "flex", gap: "6px", alignItems: "center" });
+      const strength = el("input", FIELD, { type: "number", step: "0.05", min: "-2", max: "2", value: entry.strength ?? 0.8, style: "width:64px" });
+      const clip = el("input", FIELD, { type: "number", step: "0.05", min: "-2", max: "2", value: entry.clip ?? entry.strength ?? 0.8, style: "width:64px" });
+      numbers.append(el("span", { fontSize: "10px", opacity: ".7" }, { textContent: "strength" }), strength, el("span", { fontSize: "10px", opacity: ".7" }, { textContent: "clip" }), clip);
+      const actions = el("div", { display: "flex", gap: "4px", justifyContent: "flex-end" });
+      actions.append(button("Cancel", () => { open = ""; load(); }),
+                     button("Save", () => save({ file: entry.file, does: does.value, triggers: triggers.value, triggers_source: source.value,
+                                                  when: when.value, strength: Number(strength.value), clip: Number(clip.value), enabled: entry.enabled === true })));
+      form.append(el("div", { fontSize: "10px", opacity: ".7", overflowWrap: "anywhere" }, { textContent: entry.file }),
+                  does, triggers, source, when, numbers, actions);
+      return form;
+    }
+
+    function card(entry) {
+      const box = el("div", { background: "var(--comfy-input-bg,#1b2026)", border: `1px solid ${entry.enabled ? "#3f9f6a" : "#3d4a55"}`, borderRadius: "9px", padding: "8px", display: "flex", flexDirection: "column", gap: "6px", minWidth: "0" });
+      const head = el("div", { display: "flex", gap: "6px", alignItems: "center", minWidth: "0" });
+      const pick = el("input", {}, { type: "checkbox", checked: chosen.has(entry.file), title: "Select" });
+      pick.addEventListener("change", () => { if (pick.checked) chosen.add(entry.file); else chosen.delete(entry.file); paintBulk(); });
+      const title = el("div", { flex: "1 1 auto", minWidth: "0", fontWeight: "600", fontSize: "12px", lineHeight: "1.25", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical", opacity: entry.enabled ? "1" : ".75" }, { textContent: entry.name, title: entry.name });
+      head.append(pick, title, switchButton(entry));
+      box.append(head);
+      if (open === entry.file) { box.append(editorFor(entry)); return box; }
+      if (entry.does) box.append(el("div", { fontSize: "11px", lineHeight: "1.35", opacity: ".85", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "3", WebkitBoxOrient: "vertical" }, { textContent: entry.does }));
+      const chips = chipRow(entry);
+      if (chips) box.append(chips);
+      if (entry.when) box.append(el("div", { fontSize: "10px", opacity: ".7", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical" }, { textContent: `When ${entry.when}` }));
+      const foot = el("div", { display: "flex", gap: "4px", alignItems: "center", marginTop: "auto" });
+      const where = el("div", { flex: "1 1 auto", minWidth: "0", font: "9px monospace", opacity: ".45", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, { textContent: entry.folder || entry.file, title: entry.file });
+      const edit = el("button", { ...BUTTON, padding: "2px 7px", fontSize: "10px" }, { type: "button", textContent: "Edit" });
+      edit.addEventListener("click", () => { open = entry.file; load(); });
+      const del = el("button", { ...BUTTON, padding: "2px 7px", fontSize: "10px" }, { type: "button", textContent: "✕", title: "Delete this entry" });
+      del.addEventListener("click", () => { chosen.clear(); chosen.add(entry.file); bulkAction("delete"); });
+      foot.append(where, edit, del);
+      box.append(foot);
+      return box;
+    }
+
+    function paintBulk() {
+      bulk.style.display = chosen.size ? "flex" : "none";
+      count.textContent = `${chosen.size} selected`;
+      all.checked = shown.length > 0 && shown.every((entry) => chosen.has(entry.file));
+    }
+
+    function paintPicker() {
+      pickList.replaceChildren();
+      const needle = pickQuery.trim().toLowerCase();
+      const rows = (data.available || []).filter((item) => !needle || `${item.name} ${item.folder}`.toLowerCase().includes(needle));
+      if (!rows.length) pickList.append(el("div", { fontSize: "11px", opacity: ".6" }, { textContent: data.available.length ? "Nothing matches." : "Every LoRA in this family already has an entry." }));
+      for (const item of rows) {
+        const label = el("label", { display: "flex", gap: "6px", alignItems: "center", fontSize: "11px", padding: "2px 3px", borderRadius: "5px", cursor: "pointer" });
+        const box = el("input", {}, { type: "checkbox", checked: picked.has(item.file) });
+        box.addEventListener("change", () => { if (box.checked) picked.add(item.file); else picked.delete(item.file); pickAdd.textContent = picked.size ? `Add ${picked.size}` : "Add selected"; });
+        label.append(box, el("span", { flex: "1 1 auto", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, { textContent: item.name, title: item.file }),
+                     el("span", { font: "9px monospace", opacity: ".45", whiteSpace: "nowrap" }, { textContent: item.folder }));
+        pickList.append(label);
+      }
+      pickAdd.textContent = picked.size ? `Add ${picked.size}` : "Add selected";
+    }
+
+    function togglePicker(force) {
+      const show = force ?? picker.style.display === "none";
+      picker.style.display = show ? "flex" : "none";
+      if (show) { picked.clear(); pickQuery = ""; pickSearch.value = ""; paintPicker(); pickSearch.focus(); }
+    }
+
+    async function addPicked() {
+      const files = [...picked];
+      if (!files.length) return;
+      status.textContent = "adding…";
+      try {
+        for (const file of files) await post("/promptforge/v2/auto-loras", { file, fresh: true, enabled: true, family: current });
+        picked.clear();
+        status.textContent = `${files.length} added, offered.`;
+        await load();
+        paintPicker();
+      } catch (error) { status.textContent = error.message; }
+    }
+
+    async function load() {
+      try {
+        data = await get(`/promptforge/v2/auto-loras?family=${encodeURIComponent(current)}`);
+        if (!family.options.length) for (const [key, label] of Object.entries(data.families || {})) family.append(new Option(label, key));
+        family.value = current;
+        for (const file of [...chosen]) if (!data.entries.some((entry) => entry.file === file)) chosen.delete(file);
+        shown = data.entries.filter((entry) => !query || `${entry.name} ${entry.file} ${entry.does} ${entry.when} ${entry.triggers}`.toLowerCase().includes(query));
+        totals.textContent = `${data.entries.length} entr${data.entries.length === 1 ? "y" : "ies"}, ${data.entries.filter((entry) => entry.enabled).length} offered`;
+        list.replaceChildren();
+        if (!shown.length) list.append(el("div", { gridColumn: "1/-1", fontSize: "11px", opacity: ".6" }, { textContent: data.entries.length ? "Nothing matches the filter." : "No entries for this family yet. Use + Add LoRAs." }));
+        for (const entry of shown) list.append(card(entry));
+        paintBulk();
+        paintPicker();
+      } catch (error) { status.textContent = error.message; }
+    }
+
+    all.addEventListener("change", () => {
+      chosen.clear();
+      if (all.checked) for (const entry of shown) chosen.add(entry.file);
+      load();
+    });
+    family.addEventListener("change", () => { current = family.value; localStorage.setItem(AUTO_FAMILY, current); chosen.clear(); open = ""; load(); });
+    search.addEventListener("input", () => { query = search.value.trim().toLowerCase(); load(); });
+    pickSearch.addEventListener("input", () => { pickQuery = pickSearch.value; paintPicker(); });
+    view.append(note, bar, picker, line, bulk, status, list);
+    view.load = load;
+    return view;
+  }
+
   views.outputs = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
   views.inputs = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
+  views.preview = previewView();
+  liveView = views.preview;
   views.templates = templateView();
   views.sync = syncView();
+  views.saved = savedView();
   for (const view of [views.outputs, views.inputs]) {
     view.status = el("div", { fontSize: "11px", color: "#c88" });
     body.append(view);
   }
-  body.append(views.templates, views.sync);
+  views.loras = lorasView();
+  body.append(views.preview, views.templates, views.loras, views.sync, views.saved);
 
   const loadTemplates = () => views.templates.load?.();
   const refresh = (name) => load(name);
@@ -518,6 +799,68 @@ export function createPanel() {
 }
 
 let panel = null;
+let liveView = null;
+// the sampler's preview frames reach every connected page, so a run queued from another
+// browser or a test script still shows in the Live tab while it happens
+const LIVE_ON = false; // sampler frames are off in v2/live.py too
+const livePreview = { pending: null, url: null, busy: false, active: false, status: "Nothing running." };
+
+function paintLive() {
+  const view = liveView;
+  if (!view) return;
+  view.status.textContent = livePreview.status;
+  if (!livePreview.url) view.frame.style.display = "none";
+}
+
+// the newest frame over HTTP: it works from any browser, also when the run was queued elsewhere
+async function pullLive() {
+  const view = liveView;
+  if (!view || view.style.display === "none") return;
+  try {
+    const response = await api.fetchApi(`/promptforge/live?t=${Date.now()}`);
+    if (response.status === 204) return;
+    const blob = await response.blob();
+    if (livePreview.url) URL.revokeObjectURL(livePreview.url);
+    livePreview.url = URL.createObjectURL(blob);
+    view.frame.src = livePreview.url;
+    view.frame.style.display = "block";
+  } catch { /* the server is restarting */ }
+}
+
+function registerLive() {
+  api.addEventListener("b_preview", (event) => {
+    if (!(event.detail instanceof Blob)) return;
+    livePreview.pending = event.detail;
+    if (livePreview.busy) return;
+    livePreview.busy = true;
+    setTimeout(() => { livePreview.busy = false; paintLive(); }, 120);
+  });
+  const say = (status) => { livePreview.status = status; paintLive(); };
+  api.addEventListener("execution_start", () => { livePreview.active = true; say("Running…"); });
+  api.addEventListener("executing", (event) => {
+    const node = event.detail ? app.graph?.getNodeById?.(event.detail) : null;
+    if (node) say(`Running ${node.type}…`);
+  });
+  api.addEventListener("execution_success", () => { livePreview.active = false; say(`Finished ${new Date().toLocaleTimeString()}`); });
+  api.addEventListener("execution_error", () => { livePreview.active = false; say("Failed, see the console"); });
+  api.addEventListener("execution_interrupted", () => { livePreview.active = false; say("Stopped"); });
+  // the status events above reach the page that queued the run; the queue is public, so poll it
+  // for the same state when someone else started the run
+  const poll = async () => {
+    try {
+      const queue = await (await api.fetchApi("/queue")).json();
+      const running = queue.queue_running?.length || 0, pending = queue.queue_pending?.length || 0;
+      if (running) { livePreview.active = true; say(`Running…${pending ? ` (${pending} queued)` : ""}`); }
+      else if (livePreview.active) { livePreview.active = false; say("Idle"); }
+    } catch { /* the server is restarting */ }
+  };
+  if (!LIVE_ON) return;
+  poll();
+  setInterval(poll, 3000);
+  pullLive();
+  setInterval(pullLive, 1200);
+}
+
 function mount(host) {
   if (!panel) panel = createPanel();
   host.replaceChildren(panel);
@@ -559,6 +902,7 @@ function register() {
 app.registerExtension({
   name: "PromptForge.Sidebar",
   setup() {
+    registerLive();
     register();
   },
 });

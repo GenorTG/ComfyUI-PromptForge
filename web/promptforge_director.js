@@ -13,7 +13,7 @@ const SAVE = "PROMPTFORGE_V2_H3_PREVIEW_SAVE";
 const SOURCE = {
   format: "PROMPTFORGE_V2_H3_FORMAT", references: "PROMPTFORGE_V2_H3_REFERENCES", sampling: "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
   upscale: "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS", continuity: "PROMPTFORGE_V2_H3_CONTINUITY", run: "PROMPTFORGE_V2_H3_SEQUENCE",
-  parts: "PROMPTFORGE_V2_H3_PARTS", writer: "PROMPTFORGE_V2_H3_PROMPT_WRITER", notes: "PROMPTFORGE_V2_H3_PROMPT",
+  parts: "PROMPTFORGE_V2_H3_PARTS", writer: "PROMPTFORGE_V2_H3_PROMPT_WRITER", writer_settings: "PROMPTFORGE_V2_H3_WRITER_SETTINGS", notes: "PROMPTFORGE_V2_H3_PROMPT",
   performance: "PROMPTFORGE_V2_PERFORMANCE", speedup: "PROMPTFORGE_V2_H3_SPEEDUP",
 };
 const STORED = ["parts_json", "story", "settings", "notes", "items", "sam3_checkpoint"];
@@ -25,6 +25,8 @@ const WRITER = ["writer_llm", "llm_quantization", "llm_context_size", "temperatu
 // an optional section is applied only while its box is ticked; `more` fields show on request
 const SECTIONS = [
   { title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts"), ...fields("run", "prompts_only")] },
+  { title: "Writer API", fields: fields("writer", "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom"),
+    apiModels: true, from: ["writer", "writer_settings"] },
 ];
 // name, aspect, orientation, megapixels
 const SIZES = [
@@ -52,6 +54,7 @@ const LABELS = {
 const SHOWN = {
   ...Object.fromEntries(["slg_layers", "slg_start", "slg_end"].map((name) => [`performance.${name}`, (get) => get("performance", "use_slg")])),
   "writer.thinking_tokens": (get) => get("writer", "thinking") === "on", "writer.revisions": (get) => get("writer", "agentic"),
+  ...Object.fromEntries(["api_url", "api_key", "api_type", "api_model", "api_model_custom"].map((name) => [`writer.${name}`, (get) => get("writer", "llm_backend") === "api"])),
   "format.orientation": (get) => get("format", "aspect") !== "custom", "format.megapixels": (get) => get("format", "aspect") !== "custom",
   "format.width": (get) => get("format", "aspect") === "custom", "format.height": (get) => get("format", "aspect") === "custom",
   "upscale.upscale_model": (get) => get("upscale", "enabled"), "upscale.mode": (get) => get("upscale", "enabled"),
@@ -118,7 +121,7 @@ function director(node) {
     put("settings", JSON.stringify(settings));
   }
 
-  const state = { selected: { type: "part", index: 0 }, playhead: 0, zoom: 0, tab: "inspect", view: "plan", centre: "write", result: null, prompts: [], durations: {}, playing: 0 };
+  const state = { selected: { type: "part", index: 0 }, playhead: 0, zoom: 0, tab: "inspect", view: "plan", centre: "write", result: null, prompts: [], durations: {}, playing: 0, live: [], previewPane: "plan" };
   const auto = () => section("auto");
   // one prompt for the whole video is the way in, unless parts were already written by hand
   const automatic = () => auto().on ?? !json("parts_json", []).some((part) => part.text);
@@ -327,6 +330,54 @@ function director(node) {
   const frame = element("div", "position:relative;width:100%;height:100%;min-width:0;overflow:hidden;contain:layout paint");
   const root = element("div", "position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;color:var(--input-text,#ddd);font:12px sans-serif");
   frame.append(root);
+  // saved prompts and plans: the local store shared with the other ComfyUI instance
+  const storeSave = async (kind) => {
+    const stamp = new Date(), two = (value) => String(value).padStart(2, "0");
+    const name = `${kind === "plans" ? "plan" : "prompt"} ${stamp.getFullYear()}-${two(stamp.getMonth() + 1)}-${two(stamp.getDate())} ${two(stamp.getHours())}${two(stamp.getMinutes())}${two(stamp.getSeconds())}.json`;
+    const data = kind === "plans"
+      ? { parts: json("parts_json", []), plan_story: auto().plan_story || "", plan_about: auto().plan_about || "" }
+      : { script: auto().script || "", notes: section("notes") };
+    try {
+      await (await fetch(api.apiURL("/promptforge/prompts/save"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, name, data }) })).json();
+      storeStatus.textContent = `Saved ${name}.`;
+    } catch { storeStatus.textContent = "Saving failed."; }
+  };
+  const storeLoad = async (kind, name) => {
+    if (!name) return;
+    try {
+      const response = await api.fetchApi(`/promptforge/prompts/get?kind=${kind}&name=${encodeURIComponent(name)}`);
+      const item = await response.json();
+      if (!response.ok) throw new Error(item.error || response.status);
+      if (kind === "plans") {
+        put("parts_json", JSON.stringify(item.data.parts || []));
+        set("auto", "plan_story", item.data.plan_story || "");
+        set("auto", "plan_about", item.data.plan_about || "");
+      } else {
+        set("auto", "script", item.data.script || "");
+        for (const [key, next] of Object.entries(item.data.notes || {})) set("notes", key, next);
+      }
+      storeStatus.textContent = `Loaded ${name}.`;
+      refresh();
+    } catch (error) { storeStatus.textContent = String(error.message || error); }
+  };
+  const storeStatus = element("span", "opacity:.7;font-size:11px");
+  const storeRow = element("div", "display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none");
+  const storeMenu = (kind) => {
+    const select = element("select", FIELD + ";max-width:220px", {});
+    select.append(new Option(kind === "plans" ? "load a saved plan…" : "load a saved prompt…", ""));
+    select.addEventListener("focus", async () => {
+      const current = select.value;
+      const response = await api.fetchApi(`/promptforge/prompts/list?kind=${kind}`);
+      const files = response.ok ? (await response.json()).files : [];
+      select.replaceChildren(new Option(kind === "plans" ? "load a saved plan…" : "load a saved prompt…", ""), ...files.map((file) => new Option(file, file)));
+      if (files.includes(current)) select.value = current;
+    });
+    select.addEventListener("change", () => { storeLoad(kind, select.value); select.value = ""; });
+    return select;
+  };
+  storeRow.append(button("Save prompt", "Store the video prompt and its sound directions in the local store", () => storeSave("prompts")),
+    button("Save plan", "Store the clips on the timeline and the plan story", () => storeSave("plans")),
+    storeMenu("prompts"), storeMenu("plans"), storeStatus);
   // holds the keyboard for the timeline: ComfyUI leaves keys alone while a text field has focus, so Ctrl+Z does not undo the graph too
   const keys = element("textarea", "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none", { readOnly: true, tabIndex: -1 });
   root.append(keys);
@@ -369,16 +420,18 @@ function director(node) {
     set("auto", "on", false);
     refresh();
   });
-  toolbar.append(autoTab, handTab, element("span", "width:10px"),
-    button("+ Part", "Add a part at the end", () => actions.addPart()),
+  const previewModeTab = button("Preview", "Watch the live sampling preview", () => { stop(); state.centre = "watch"; state.view = "live"; refresh(); });
+  toolbar.append(autoTab, handTab, previewModeTab, message, summary, full);
+  // timeline management sits directly above the timeline it controls
+  const timelineBar = element("div", "display:flex;gap:6px;align-items:center;flex:none;flex-wrap:wrap;padding:4px 2px");
+  timelineBar.append(button("+ Part", "Add a part at the end", () => actions.addPart()),
     button("Split", "Split the part under the playhead (S)", split),
     button("Duplicate", "Duplicate the selected part or clip (Ctrl+D)", duplicate),
     button("Delete", "Delete what is selected (Del)", remove),
     button("Undo", "Ctrl+Z", () => step(past, future)),
     button("Redo", "Ctrl+Y", () => step(future, past)),
     element("span", "width:10px"),
-    button("−", "Zoom out", () => zoom(1 / 1.35)), button("Fit", "Fit the whole video", () => zoom(0)), button("+", "Zoom in", () => zoom(1.35)),
-    message, summary, full);
+    button("−", "Zoom out", () => zoom(1 / 1.35)), button("Fit", "Fit the whole video", () => zoom(0)), button("+", "Zoom in", () => zoom(1.35)));
 
   const library = element("div", PANEL);
   const writing = element("div", PANEL + ";padding:12px;gap:8px");
@@ -420,6 +473,14 @@ function director(node) {
   };
   const length = amount("seconds", 4, 600, 1, 60), slice = amount("slice", 3, 14, 0.5, 8);
   const cutInto = element("span", "opacity:.75");
+  const seedField = element("input", FIELD + ";width:150px", { type: "number", min: 0, step: 1, title: spec("seed")?.tip || "First part's seed; the rest count up from it" });
+  seedField.addEventListener("change", () => { put("seed", Math.max(0, Math.floor(Number(seedField.value) || 0))); });
+  const topBar = element("div", "display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none;padding:4px 6px;border:1px solid var(--border-color,#555);border-radius:5px;background:rgba(0,0,0,.15)");
+  topBar.append(element("b", "font-size:13px", { textContent: "Settings" }),
+    element("span", "opacity:.75", { textContent: "Seed" }), seedField,
+    element("span", "opacity:.75", { textContent: "Video length (s)" }), length,
+    element("span", "opacity:.75", { textContent: "Clip length (s)" }), slice, cutInto);
+  toolbar.append(element("span", "width:10px"), topBar);
   const ask = (label, read, write) => {
     const holder = element("label", "display:flex;gap:6px;align-items:center;cursor:pointer");
     const input = element("input", "", { type: "checkbox" });
@@ -428,9 +489,14 @@ function director(node) {
     holder.paint = () => { input.checked = read(); };
     return holder;
   };
-  const asks = [ask("the plan, before anything renders", () => auto().ask_plan ?? true, (value) => set("auto", "ask_plan", value)),
-    ask("each prompt, before its clip renders", () => auto().ask_prompts ?? true, (value) => set("auto", "ask_prompts", value)),
-    ask("each finished clip", () => section("run").review ?? true, (value) => set("run", "review", value))];
+  const asks = [ask("each prompt, before its clip renders", () => auto().ask_prompts ?? false, (value) => set("auto", "ask_prompts", value)),
+    ask("each finished clip", () => section("run").review ?? false, (value) => set("run", "review", value))];
+  const planMode = element("select", FIELD + ";flex:0 0 auto", {});
+  for (const [value, label] of [["each run", "Plan again every run"], ["keep", "Plan once, keep for next runs"], ["lock", "Lock the plan on the timeline"]]) {
+    planMode.append(new Option(label, value));
+  }
+  planMode.paint = () => { planMode.value = auto().plan_mode || "each run"; };
+  planMode.addEventListener("change", () => set("auto", "plan_mode", planMode.value));
   const planState = element("span", "opacity:.75");
   const replan = button("Plan again", "Throw the clips away and split the prompt anew on the next run", () => { unplan(); refresh(); });
   const holds = element("textarea", FIELD + ";height:92px;resize:vertical;flex:none", { placeholder: "Written with the plan: the people, the place and the look. It is added to every clip, so keep camera views out of it." });
@@ -444,15 +510,18 @@ function director(node) {
   }, BUTTON + ";background:#2a5d9a;border-color:#78c9ff;font:600 14px sans-serif;padding:9px 18px");
   const line = (...items) => { const result = element("div", "display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none"); result.append(...items); return result; };
   writing.append(line(element("b", "font-size:14px;margin-right:auto", { textContent: "The video, in your words" }), button("Preview", "The monitor", () => { state.centre = "watch"; refresh(); })),
-    script, holdsBox, line(element("span", "", { textContent: "Video length (s)" }), length, element("span", "", { textContent: "Clip length (s)" }), slice, cutInto),
-    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks), line(go, replan, planState));
+    script, holdsBox,
+    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks),
+    line(element("span", "opacity:.85", { textContent: "Planning:" }), planMode), storeRow, line(go, replan, planState));
   function paintWriting() {
     const want = wanted(), done = planned(), count = equalClips(want).length;
     if (document.activeElement !== script) script.value = auto().script || "";
     if (document.activeElement !== length) length.value = want.seconds;
     if (document.activeElement !== slice) slice.value = want.slice;
+    if (document.activeElement !== seedField) seedField.value = text("seed") || 0;
     cutInto.textContent = `→ ${count} clip${count === 1 ? "" : "s"} of ${(want.seconds / count).toFixed(1)} s`;
     for (const holder of asks) holder.paint();
+    planMode.paint();
     planState.textContent = done ? "Planned: the clips are on the timeline and can be edited there." : "Not planned yet: the next run splits the prompt into clips.";
     replan.style.display = done ? "" : "none";
     holdsBox.style.display = done ? "flex" : "none";
@@ -474,7 +543,7 @@ function director(node) {
       set("run", "run_name", runName.value);
     }), reviewLabel,
     element("span", "opacity:.55;margin-left:auto", { textContent: "Space play · S split · Del delete · Ctrl+Z undo · drag edges to trim · Alt drags without snapping" }));
-  root.append(toolbar, upper, track.root, footer);
+  root.append(toolbar, upper, timelineBar, track.root, footer);
 
   root.addEventListener("keydown", (event) => {
     if (event.target !== keys && event.target.closest("input, textarea, select")) return;
@@ -547,22 +616,43 @@ function director(node) {
   const result = element("video", "width:100%;height:100%;object-fit:contain", { preload: "auto", playsInline: true });
   const caption = element("div", "position:absolute;left:8px;right:8px;bottom:8px;max-height:45%;overflow:hidden;padding:6px 9px;border-radius:6px;background:#000b;font:12px/1.4 sans-serif;white-space:pre-wrap;pointer-events:none");
   const blank = element("div", "opacity:.5;text-align:center;padding:20px;line-height:1.6");
-  screen.append(blank, still, motion, result, caption);
+  const liveClips = element("div", "position:absolute;inset:0;display:none;gap:8px;padding:10px;overflow:auto;flex-wrap:wrap;align-content:flex-start");
+  // a live preview of the sampling in progress, from the Live Preview node upstream
+  const liveVideo = element("video", "width:100%;height:100%;object-fit:contain", { muted: true, playsInline: true, loop: true });
+  const liveImage = element("img", "max-width:100%;max-height:100%;object-fit:contain", { style: "display:none" });
+  const liveStrip = element("div", "position:absolute;left:6px;right:6px;top:6px;display:none;padding:2px 8px;border-radius:4px;background:#000a;font:12px sans-serif;pointer-events:none");
+  screen.append(blank, still, motion, result, liveVideo, liveImage, liveClips, liveStrip, caption);
+  // the preview tab: plan text, the clips already rendered, and the sampling in progress
+  const previewTabs = element("div", "display:none;gap:4px;padding:5px;flex:none;flex-wrap:wrap;align-items:center");
+  const previewPane = (name) => { state.previewPane = name; paintPreviewTabs(); refresh(); };
+  const previewTabBar = ["plan", "clips", "current"].map((name) => {
+    const control = button(name[0].toUpperCase() + name.slice(1),
+      name === "plan" ? "The plan and every part's prompt" : name === "clips" ? "The parts already rendered" : "The sampling in progress",
+      () => previewPane(name));
+    return [name, control];
+  });
+  const paintPreviewTabs = () => {
+    for (const [name, control] of previewTabBar) control.style.cssText = BUTTON + (state.previewPane === name ? ON : "");
+  };
+  previewTabs.append(...previewTabBar.map(([, control]) => control));
   const play = button("▶ Play", "Play from the playhead (Space)", () => toggle());
   const time = element("span", "font:13px monospace");
   const planTab = button("Plan", "What the timeline holds at the playhead", () => { stop(); state.view = "plan"; refresh(); });
+  const liveTab = button("Preview", "The live sampling preview only", () => { stop(); state.view = "live"; refresh(); });
   const resultTab = button("Result", "The video the last run saved", () => { stop(); state.view = "result"; refresh(); });
   const transport = element("div", "display:flex;gap:6px;align-items:center;padding:6px;flex:none");
   const writeTab = button("Video prompt", "Back to the prompt", () => { stop(); state.centre = "write"; refresh(); });
-  transport.append(button("⏮", "Back to the start", () => actions.seek(0)), play, time, element("span", "margin-left:auto"), writeTab, planTab, resultTab);
-  monitor.append(screen, transport);
+  transport.append(button("⏮", "Back to the start", () => actions.seek(0)), play, time, element("span", "margin-left:auto"), writeTab, planTab, liveTab, resultTab);
+  monitor.append(previewTabs, screen, transport);
   const sounds = new Map();
 
   function show(model) {
     const watching = state.view === "result" && state.result;
+    const previewing = state.view === "live";
     const total = model.spans.reduce((sum, span) => sum + span.frames, 0) / FPS;
     time.textContent = `${clock(state.playhead)} / ${clock(total)}`;
-    planTab.style.cssText = BUTTON + (watching ? "" : ON);
+    planTab.style.cssText = BUTTON + (!watching && !previewing ? ON : "");
+    liveTab.style.cssText = BUTTON + (previewing ? ON : "");
     resultTab.style.cssText = BUTTON + (watching ? ON : "");
     resultTab.disabled = !state.result;
     resultTab.style.opacity = state.result ? "1" : ".45";
@@ -575,11 +665,54 @@ function director(node) {
     const reference = model.assets.find((item) => item.kind === "image" && item.ref !== false && item.enabled !== false);
     const shown = moving ? null : picture ? asset(picture) : reference;
     result.style.display = watching ? "" : "none";
-    motion.style.display = !watching && moving ? "" : "none";
-    still.style.display = !watching && shown ? "" : "none";
-    blank.style.display = !watching && !shown && !moving ? "" : "none";
-    caption.style.display = watching ? "none" : "";
-    blank.textContent = "Nothing is pinned here: this moment comes from the prompt.";
+    previewTabs.style.display = previewing ? "flex" : "none";
+    liveClips.style.display = previewing && state.previewPane === "clips" ? "flex" : "none";
+    if (previewing) {
+      // the Preview tab: the plan, the clips already rendered, or the sampling in progress
+      const wantVideo = state.previewPane === "current" && liveVideo.src;
+      liveVideo.style.display = wantVideo ? "" : "none";
+      liveImage.style.display = state.previewPane === "current" && !liveVideo.src && liveImage.src ? "" : "none";
+      motion.style.display = "none";
+      still.style.display = "none";
+      caption.style.display = "none";
+      if (state.previewPane === "plan") {
+        const holds = auto().plan_story || "No plan yet.";
+        const parts = (model.parts || []).map((part, index) => "Part " + (index + 1) + ": " + (part.text || "(no prompt yet)")).join("\n\n");
+        blank.style.display = "";
+        blank.style.textAlign = "left";
+        blank.textContent = holds + "\n\n" + parts;
+      } else if (state.previewPane === "clips") {
+        liveClips.replaceChildren();
+        let any = false;
+        (state.live || []).forEach((url, index) => {
+          if (!url) return;
+          any = true;
+          const card = element("div", "display:flex;flex-direction:column;gap:3px;cursor:pointer");
+          const thumb = element("img", "width:180px;height:110px;object-fit:cover;border:1px solid #4a86b8;border-radius:4px", { src: url });
+          const label = element("span", "font:11px sans-serif;opacity:.8", { textContent: "Part " + (index + 1) });
+          card.append(thumb, label);
+          card.addEventListener("click", () => { state.playhead = (model.spans[index]?.start || 0) / FPS; liveVideo.src = url; liveStrip.textContent = `Part ${index + 1}`; previewPane("current"); });
+          liveClips.append(card);
+        });
+        if (!any) {
+          blank.style.display = "";
+          blank.style.textAlign = "center";
+          blank.textContent = "No finished parts yet: the clips appear as each part decodes.";
+        }
+      } else {
+        blank.style.display = liveVideo.src || liveImage.src ? "none" : "";
+        blank.style.textAlign = "center";
+        blank.textContent = "No live preview yet. It shows here while the first part samples.";
+      }
+      liveStrip.style.display = "block";
+    } else {
+      if (liveStrip.style.display === "none") { liveVideo.style.display = "none"; liveImage.style.display = "none"; }
+      motion.style.display = !watching && moving ? "" : "none";
+      still.style.display = !watching && shown ? "" : "none";
+      blank.style.display = !watching && !shown && !moving ? "" : "none";
+      caption.style.display = watching ? "none" : "";
+    }
+    if (!previewing || state.previewPane === "current") blank.textContent = "Nothing is pinned here: this moment comes from the prompt.";
     if (shown) {
       const url = viewUrl(shown.file);
       if (still.dataset.url !== url) { still.dataset.url = url; still.src = url; }
@@ -634,6 +767,7 @@ function director(node) {
 
   // ---- inspector ----
   const painters = [];
+  const extraOptions = {};
   function control(key, name) {
     const info = spec(key, name);
     if (!info) return null;
@@ -645,7 +779,7 @@ function director(node) {
       for (const [value, label] of choices) input.append(new Option(label, value));
     } else if (info.options) {
       input = element("select", FIELD);
-      for (const option of info.options) input.append(new Option(option, option));
+      for (const option of extraOptions[id] || info.options) input.append(new Option(option, option));
     } else if (info.type === "BOOLEAN") input = element("input", "justify-self:start", { type: "checkbox" });
     else if (info.type === "INT" || info.type === "FLOAT") input = element("input", FIELD, { type: "number", min: info.settings.min, max: info.settings.max, step: info.settings.step ?? "any" });
     else if (info.settings.multiline) input = element("textarea", FIELD + ";height:52px;resize:vertical");
@@ -661,6 +795,9 @@ function director(node) {
     input.title = info.tip || "";
     painters.push(() => {
       const value = get(key, name);
+      if (info.options && !choices && extraOptions[id] && [...input.options].map((option) => option.value).join("\0") !== extraOptions[id].join("\0")) {
+        input.replaceChildren(...extraOptions[id].map((option) => new Option(option, option)));
+      }
       // a saved pick this machine does not list is shown as it is, not blanked
       if (info.options && ![...input.options].some((option) => option.value === String(value))) input.append(new Option(value, value));
       // a number between two choices counts as the one below
@@ -725,6 +862,38 @@ function director(node) {
     }
     for (const [key, name] of part.fields) grid.append(...(control(key, name) || []));
     body.append(grid);
+    if (part.apiModels) {
+      const row = element("div", "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px");
+      const load = button("Connect and load models", "Read the model list from the endpoint", async () => {
+        const url = String(get("writer", "api_url") || "").trim();
+        if (!url) { alert("Set the API endpoint URL first."); return; }
+        load.disabled = true;
+        load.textContent = "Loading models...";
+        try {
+          const response = await api.fetchApi("/promptforge/api/models", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url, key: get("writer", "api_key") || "", type: get("writer", "api_type") || "auto" }),
+          });
+          const answer = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(answer.error || `the endpoint returned ${response.status}`);
+          const models = answer.models || [];
+          extraOptions["writer.api_model"] = models.length ? models : ["auto"];
+          if (!extraOptions["writer.api_model"].includes(get("writer", "api_model"))) set("writer", "api_model", extraOptions["writer.api_model"][0]);
+          say(models.length ? `Loaded ${models.length} models.` : "The endpoint listed no models.");
+          paint();
+        } catch (error) {
+          say(error.message || String(error));
+        } finally {
+          load.disabled = false;
+          load.textContent = "Connect and load models";
+        }
+      });
+      const message = element("div", "opacity:.65;font-size:11px");
+      const say = (text) => { message.textContent = text; };
+      row.append(load, message);
+      painters.push(() => { row.style.display = get("writer", "llm_backend") === "api" ? "flex" : "none"; });
+      body.append(row);
+    }
     if (part.more) {
       const rest = element("div", GRID + ";margin-top:5px");
       for (const [key, name] of part.more) rest.append(...(control(key, name) || []));
@@ -738,7 +907,7 @@ function director(node) {
       body.append(toggle, rest);
     }
     if (part.from) painters.push(() => {
-      const holder = upstream(part.from[0]);
+      const holder = part.from.map((key) => upstream(key)).find(Boolean);
       elsewhere.textContent = holder ? `Set on the "${holder.title}" node before the Director.` : "";
       body.style.display = holder ? "none" : "";
     });
@@ -896,11 +1065,58 @@ function director(node) {
       row("negative goes to", control("notes", "negative_goes_to")?.[1] || "")];
   }
 
+  // Live Preview settings: an upstream node's widgets when one is chained, else the
+  // Director's own saved preview section (the preview itself is built in).
+  const previewNode = () => app.graph?._nodes?.find((n) => n.type === "PROMPTFORGE_V2_PREVIEW_SETTINGS"
+    && upstreamNodes(node).includes(n));
+  const readPreview = (name) => {
+    const target = previewNode();
+    if (target) return target.widgets?.find((w) => w.name === name)?.value;
+    return get("preview", name);
+  };
+  const writePreview = (name, value) => {
+    const target = previewNode();
+    if (target) {
+      const live = target.widgets?.find((w) => w.name === name);
+      if (live) { live.value = value; live.callback?.(value); }
+    } else set("preview", name, value);
+  };
+  const previewField = (name, min, max, step) => {
+    const input = element("input", FIELD + ";width:90px", { type: "number", min, max, step });
+    input.value = readPreview(name) ?? "";
+    input.addEventListener("change", () => {
+      writePreview(name, Math.min(max, Math.max(min, Number(input.value) || min)));
+    });
+    return input;
+  };
+  const previewPage = () => {
+    const check = element("input", "", { type: "checkbox" });
+    check.checked = readPreview("enabled") ?? true;
+    check.addEventListener("change", () => writePreview("enabled", check.checked));
+    return [heading("Live preview settings"), row("enabled", check),
+      row("max resolution", previewField("max_resolution", 64, 2048, 16)),
+      row("frames (0 all)", previewField("preview_frames", 0, 4096, 1)),
+      row("fps", previewField("preview_fps", 1, 60, 1)),
+      row("quality", previewField("preview_quality", 10, 100, 1))];
+  };
+
+  const infoPage = () => {
+    const out = [heading("Plan"), note((typeof auto().plan_story === 'string' ? auto().plan_story : '') || 'No plan yet.'),
+      heading("Settings"), note(JSON.stringify({ seed: text('seed'), auto: { seconds: auto().seconds, slice: auto().slice, plan_mode: auto().plan_mode || 'each run' }, run: section('run') }, null, 1))];
+    const parts = json('parts_json', []);
+    if (Array.isArray(parts)) {
+      out.push(heading('Written prompts'));
+      parts.forEach((part, index) => out.push(note(`Part ${index + 1}: ${part.text || '(empty)'}`)));
+    }
+    return out;
+  };
+
   const tabs = element("div", "display:flex;gap:4px;padding:7px;flex:none");
   const page = element("div", "flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:0 8px 8px");
   inspector.append(tabs, page);
   function drawInspector(model) {
-    tabs.replaceChildren(...[["inspect", "Selected"], ["video", "Story and sound"], ["settings", "Settings"]].map(([id, label]) =>
+    if (state.tab === "settings") state.tab = "inspect";
+    tabs.replaceChildren(...[["inspect", "Selected"], ["video", "Story and sound"], ["preview", "Preview settings"], ["info", "Prompts & plan"]].map(([id, label]) =>
       button(label, "", () => { state.tab = id; typing = ""; refresh(); }, BUTTON + (state.tab === id ? ON : ""))));
     const kept = page.dataset.shows;
     const selected = state.selected;
@@ -911,6 +1127,8 @@ function director(node) {
     let content;
     if (state.tab === "settings") content = [settingsPage];
     else if (state.tab === "video") content = videoPage();
+    else if (state.tab === "preview") content = previewPage();
+    else if (state.tab === "info") content = infoPage();
     else if (selected?.type === "part" && model.parts[selected.index]) content = partPage(model, selected.index);
     else if (selected?.type === "clip" && model.clips.some((clip) => clip.id === selected.id)) content = clipPage(model, model.clips.find((clip) => clip.id === selected.id));
     else if (selected?.type === "asset" && model.assets.some((item) => item.id === selected.id)) content = assetPage(model, model.assets.find((item) => item.id === selected.id));
@@ -940,8 +1158,9 @@ function director(node) {
     state.playhead = Math.min(state.playhead, model.spans.reduce((sum, span) => sum + span.frames, 0) / FPS);
     for (const item of model.assets) measure(item, state.durations, lengthKnown);
     const one = automatic();
-    autoTab.style.cssText = BUTTON + (one ? ON : "");
-    handTab.style.cssText = BUTTON + (one ? "" : ON);
+    autoTab.style.cssText = BUTTON + (one && state.view !== "live" ? ON : "");
+    handTab.style.cssText = BUTTON + (!one && state.view !== "live" ? ON : "");
+    previewModeTab.style.cssText = BUTTON + (state.view === "live" ? ON : "");
     writing.style.display = one && state.centre === "write" ? "flex" : "none";
     writing.style.flex = "1";
     monitor.style.display = one && state.centre === "write" ? "none" : "flex";
@@ -989,6 +1208,51 @@ function director(node) {
     },
     prompts(list) { state.prompts = list; refresh(); },
     result(url) { state.result = url; state.view = "result"; state.centre = "watch"; refresh(); },
+    clearLive() {
+      liveVideo.pause();
+      liveVideo.removeAttribute("src");
+      liveStrip.style.display = "none";
+      state.live = [];
+    },
+    // a finished part: its card in the clips pane, and played at once while the
+    // next part is being written and sampled
+    clip(detail) {
+      const video = detail.video;
+      const url = api.apiURL(`/view?${new URLSearchParams({ filename: video.filename, subfolder: video.subfolder, type: video.type })}`);
+      (state.live = state.live || [])[detail.index] = url;
+      if (state.view === "live") {
+        liveVideo.src = url;
+        liveVideo.play().catch(() => {});
+        liveStrip.textContent = `Part ${detail.index + 1} · finished`;
+        state.previewPane = "current";
+      }
+      refresh();
+    },
+    // the live sampling preview comes from the Live Preview node upstream, at its
+    // resolution / quality / fps settings: a short mp4 (or still) per sampling step
+    live(detail) {
+      if (!detail.image) return;
+      const moving = detail.mime === "video/mp4";
+      const source = `data:${detail.mime};base64,${detail.image}`;
+      if (moving) {
+        motion.style.display = "none";
+        result.style.display = "none";
+        still.style.display = "none";
+        blank.style.display = "none";
+        liveVideo.style.display = "";
+        liveVideo.src = source;
+        liveVideo.play().catch(() => {});
+      } else {
+        liveImage.src = source;
+        liveImage.style.display = "";
+        liveVideo.style.display = "none";
+      }
+      liveStrip.textContent = `${detail.label || "live preview"} · step ${detail.step}/${detail.total}`;
+      liveStrip.style.display = "block";
+      state.centre = "watch";
+      state.view = "live";
+      refresh();
+    },
     // the plan as it was accepted, to keep and edit
     planned(detail) {
       put("parts_json", JSON.stringify(detail.parts));
@@ -1018,6 +1282,25 @@ app.registerExtension({
   setup() {
     api.addEventListener("promptforge.v2.plan", ({ detail }) => {
       for (const entry of directors) if (String(entry.node.id) === detail.node) entry.planned(detail);
+    });
+    api.addEventListener("promptforge.v2.clip", ({ detail }) => {
+      for (const entry of directors) if (String(entry.node.id) === detail.node) entry.clip(detail);
+    });
+    api.addEventListener("promptforge.preview", ({ detail }) => {
+      const source = app.graph.getNodeById(Number(detail.node));
+      if (!source) return;
+      // the preview is built into the Director: its own events drive the monitor.
+      // A Live Preview node upstream still works for older workflows.
+      const own = [...directors].some((entry) => entry.node === source);
+      if (!own && source.type !== "PROMPTFORGE_V2_PREVIEW_SETTINGS") return;
+      for (const entry of directors) {
+        if (source === entry.node || upstreamNodes(entry.node).some((node) => node === source)) entry.live(detail);
+      }
+    });
+    api.addEventListener("execution_start", () => {
+      for (const entry of directors) {
+        entry.node.promptforgeDirector?.clearLive?.();
+      }
     });
     api.addEventListener("executed", ({ detail }) => {
       const source = app.graph.getNodeById(Number(detail.node));

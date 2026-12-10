@@ -29,7 +29,7 @@ FAULTS = _object({"faults": _list(_object({"request": _TEXT, "prompt": _TEXT, "k
 EDITS = _object({"edits": _list(_object({"n": _NUMBER, "text": _TEXT})), "add": _list(_object({"after": _NUMBER, "text": _TEXT}))})
 
 _STOP = set("""a an the of to in on at and or with her his hers she he is are be as it its their them they there this that these those by for from but one each also very into over under while which who
-then other keep keeps unchanged change put make makes give gives seen picture image photo video scene shot view hold holds holding wear wears wearing
+then other another keep keeps unchanged change put make makes give gives seen picture image photo video scene shot view hold holds holding wear wears wearing
 reference references ref int much than him herself himself""".split())
 _CLAUSE = re.compile(r"\s*\n\s*|(?<=[.!?])\s+|(?<=[.!?][\"”])\s+|[,;:]\s+(?![^\"]*\"[^\"]*(?:\"[^\"]*\"[^\"]*)*$)|\s+and\s+(?=(?:a|an|the|she|he|her|his|one|two|three|four|five|six)\b)")
 # the headings, list marks and line labels of a structured request organise it and state nothing

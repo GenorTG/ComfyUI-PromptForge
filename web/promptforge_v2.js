@@ -5,7 +5,13 @@ import { createLibrary, thumb, nsfwShown, setNsfwShown, BLUR } from "./promptfor
 import { PREFIX, ensureRole, upstreamNodes, parsePresets, capturePreset, applyPreset } from "./promptforge_v2_presets.js";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
-function element(tag, props = {}) { return Object.assign(document.createElement(tag), props); }
+function element(tag, props = {}) {
+  // callers pass either props or a CSS text; a string is always style
+  const node = document.createElement(tag);
+  if (typeof props === "string") node.style.cssText = props;
+  else Object.assign(node, props);
+  return node;
+}
 function button(label, action) {
   const control = element("button", { textContent: label, type: "button" });
   control.addEventListener("click", action);
@@ -548,7 +554,7 @@ app.registerExtension({
       if (media) node.promptforgeV2Refresh = mediaUI(node, media[1].toLowerCase());
       if (nodeData.name === "PROMPTFORGE_V2_H3_PREVIEW_SAVE") encoderPresetUI(node);
       if (nodeData.name === "PROMPTFORGE_V2_IMAGE_ENCODE") followPipeFormat(node);
-      if (/_(PROMPT_INSPECT|RUN_INSPECT|PROMPT_WRITER|SAVE_METADATA)$/.test(nodeData.name)) {
+      if (/_(PROMPT_INSPECT|RUN_INSPECT|PROMPT_WRITER|WRITER_SETTINGS|SAVE_METADATA)$/.test(nodeData.name)) {
         // the writer shows its text only after a run: its box starts small and the node can be made as short as its settings
         const output = panel(node, "output_inspector", /_PROMPT_WRITER$/.test(nodeData.name) ? 64 : 100);
         const text = element("pre");

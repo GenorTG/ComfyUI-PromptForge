@@ -9,9 +9,12 @@ from threading import RLock
 import comfy.sd
 import comfy.utils
 import folder_paths
+import numpy as np
+import torch
 import torch.nn.functional as F
 from comfy_api.latest import io
 from comfy_extras.nodes_sam3 import SAM3_Detect
+from scipy import ndimage
 
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve
 
@@ -134,6 +137,31 @@ def segment(model, clip, image, subject, threshold=0.5, refine_iterations=2, ind
     if scale != 1.0:
         mask = F.interpolate(mask.reshape(-1, 1, *mask.shape[-2:]).float(), size=(height, width), mode="bilinear")[:, 0]
     return mask
+
+
+def fill_holes(mask):
+    """Close the holes of a mask: background that cannot reach the picture edge becomes part of it."""
+    value = mask.clone()
+    for index in range(value.shape[0]):
+        filled = ndimage.binary_fill_holes(value[index].detach().cpu().numpy() > .5)
+        value[index] = torch.from_numpy(filled.astype(np.float32)).to(value.device, value.dtype)
+    return value
+
+
+def clear_disconnected(mask, min_fraction=0.005):
+    """Drop mask islands smaller than `min_fraction` of the picture; the largest island always stays."""
+    value = mask.clone()
+    for index in range(value.shape[0]):
+        array = value[index].detach().cpu().numpy() > .5
+        labels, count = ndimage.label(array)
+        if count < 2:
+            continue
+        sizes = ndimage.sum(array, labels, index=range(1, count + 1))
+        keep = np.zeros(count + 1, dtype=bool)
+        keep[1:] = sizes >= min_fraction * array.size
+        keep[int(np.argmax(sizes)) + 1] = True
+        value[index] = torch.from_numpy(keep[labels].astype(np.float32)).to(value.device, value.dtype)
+    return value
 
 
 NODE_CLASS_MAPPINGS = {"PROMPTFORGE_V2_SUBJECT_MASK": SubjectMask}

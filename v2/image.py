@@ -269,7 +269,7 @@ class ImageSamplingSettings(io.ComfyNode):
             io.Float.Input("refine_denoise", default=0.25, min=0.0, max=1.0,
                            tooltip="Denoise of the Refine node's pass after Latent Upscale. 0.20 to 0.25 keeps the first pass; around 0.5 recovers a plain bicubic.", step=0.05),
             io.Int.Input("refine_steps", default=4, min=1, max=1000,
-                         tooltip="Steps of the second stage after the upscale. The first pass stops after 'steps'; Refine continues from there, so the whole generation uses steps + refine_steps."),
+                         tooltip="Steps actually run in the second stage. 'continue schedule' stops the first pass after 'steps' and continues the same plan here; 're-noise' denoises the enlarged latent again at refine_denoise; 'two stage' restarts from fresh noise at stage2_start, where it uses this many steps of its own plan (4 is plenty on turbo and lcm checkpoints, 8 or more tends to flatten detail)."),
             io.Boolean.Input("use_nag", default=False, tooltip="For models run at cfg 1, which ignore a negative: normalized attention guidance keeps it out anyway. A model with a real cfg above 1 uses the encoded negative directly, so leave this off."),
             io.Float.Input("nag_phi", default=4.0, min=0.0, max=20.0, step=0.1),
             io.Float.Input("nag_tau", default=2.5, min=0.01, max=20.0, step=0.1),
@@ -369,11 +369,16 @@ def refine(pipe, latent):
         # schedule, handed to the sampler the same way the standalone Two-Stage
         # Sampler does it: noise at sigmas[0], no manual latent pre-noising.
         import comfy.samplers as _samplers
-        total = int(sampling.get("refine_steps", 4))
-        index = min(max(1, round(total * float(sampling.get("stage2_start", 50.0)) / 100.0)), total - 1)
+        # `refine_steps` counts the steps actually run; starting part way into the
+        # schedule (stage2_start) needs a longer schedule to still deliver them.
+        steps_run = max(1, int(sampling.get("refine_steps", 4)))
+        start_percent = min(max(float(sampling.get("stage2_start", 50.0)), 1.0), 99.0)
+        total = max(steps_run, math.ceil(steps_run * 100.0 / (100.0 - start_percent)))
+        index = total - steps_run
         sigmas = _samplers.calculate_sigmas(model.get_model_object("model_sampling"),
                                            pick(sampling, "refine_scheduler", "scheduler", "simple"), total)[index:].clone()
-        print(f"[PromptForge] two stage: stage 2 starts at sigma {float(sigmas[0]):.4f} (step {index}/{total}) with the "
+        print(f"[PromptForge] two stage: stage 2 starts at sigma {float(sigmas[0]):.4f} (step {index}/{total}, "
+              f"{len(sigmas) - 1} steps of refine_steps {steps_run}) with the "
               f"{'refine model' if pipe['artifacts'].get('refine_model') else 'same model'}.", flush=True)
         def _run_stage2():
             samples_in = latent["samples"]
@@ -436,12 +441,15 @@ class ImageEncode(io.ComfyNode):
             io.Latent.Input("latent", optional=True), io.Boolean.Input("pipe_format", default=True, tooltip="On: take the size from the Format node when one is chained."),
             io.Int.Input("width", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=16),
             io.Int.Input("height", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=16),
-            io.Int.Input("batch_size", default=1, min=1, max=4096)],
+            io.Int.Input("batch_size", default=1, min=1, max=4096),
+            io.Combo.Input("moss_edit_format", options=list(nodes_moss_image.EDIT_FORMATS), default=MOSS_EDIT_FORMAT, optional=True,
+                           tooltip="MOSS Image only: the layout the edit LoRA was trained with. Moss-Image-Edit is the stock edit LoRA; "
+                                   "the ai-toolkit layouts are what the MOSS-Image-Edit-HQ LoRAs (armV3, armV5) were trained in.")],
             [Pipe.Output("pipe"), io.Conditioning.Output("positive"), io.Conditioning.Output("negative"), io.Latent.Output("latent")])
 
     @classmethod
     def execute(cls, pipe=None, task="t2i", clip=None, vae=None, latent=None, model=None, text=None,
-                pipe_format=True, width=1024, height=1024, batch_size=1, clip_skip=-1):
+                pipe_format=True, width=1024, height=1024, batch_size=1, clip_skip=-1, moss_edit_format=MOSS_EDIT_FORMAT):
         pipe = image_pipe(ensure_pipe(pipe, model=model))
         if pipe["family"] == "image" and model is not None:
             # a chain that starts at Load Image carries a neutral pipe; Encode owns the family branch
@@ -476,8 +484,8 @@ class ImageEncode(io.ComfyNode):
             # pixel tensors are (B, H, W, C); common_upscale works channel-first on latents
             images = {f"image_{index}": comfy.utils.common_upscale(picture.movedim(-1, 1), size["width"], size["height"], "lanczos", "disabled").movedim(1, -1)
                       for index, picture in enumerate(pictures, 1)}
-            pos = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, positive, MOSS_EDIT_FORMAT, images, artifacts["vae"]).args[0]
-            neg = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, negative, MOSS_EDIT_FORMAT, images, artifacts["vae"]).args[0]
+            pos = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, positive, moss_edit_format, images, artifacts["vae"]).args[0]
+            neg = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, negative, moss_edit_format, images, artifacts["vae"]).args[0]
         elif pipe["family"] == "minimax_image":
             pictures = artifacts.get("reference_images") or [value for value in (artifacts.get("source_image"),) if value is not None]
             if task == "edit" and not pictures:

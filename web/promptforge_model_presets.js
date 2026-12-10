@@ -20,14 +20,12 @@ const CSS = `
 .pfmp-tools[hidden]{display:none}
 .pfmp-use{cursor:pointer;padding:3px 6px;border-radius:4px;border:1px solid #4b6b84;background:#23384a;color:#cfe8fb;font:11px system-ui,sans-serif;white-space:nowrap}
 
-.pfmp-pick{flex:1 1 100%;background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:4px;padding:2px 3px;font:11px system-ui,sans-serif}
 .pfmp-status{flex:0 0 100%;font:11px/1.25 system-ui,sans-serif;color:#9fc7e4;white-space:normal;overflow-wrap:anywhere}
 .pfmp-status[hidden]{display:none}
 `;
 
-const AUTO_KEY = "promptforge.modelProfileAuto";
-// auto-apply is opt-in: nothing touches your sampling settings unless you turn it on here
-const autoOn = () => { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch { return false; } };
+// auto-apply is per workflow: nothing touches your sampling settings unless the node's auto box is on
+const autoOn = (node) => node?.properties?.promptforgeProfileAuto === true;
 const typeOf = (node) => node.comfyClass || node.type;
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const tagless = (value) => String(value || "").replace(TAG, "").trim();
@@ -93,7 +91,7 @@ function applySettings(node, name, preset) {
       const target = targetOf(nodes, saved);
       if (!target) continue;
       for (const field of fields) {
-        if (!Object.hasOwn(saved.widgets, field)) continue;
+        if (!saved.widgets || !Object.hasOwn(saved.widgets, field)) continue;
         const value = saved.widgets[field];
         if (connected(target, field)) continue;
         const control = target.widgets?.find((entry) => entry.name === field && entry.options?.serialize !== false);
@@ -122,8 +120,11 @@ function applySettings(node, name, preset) {
 // Creator-recommended or saved sampler settings, as a preset the apply code already understands.
 function profileEntry(profile, current, type = SAMPLING) {
   if (!profile) return null;
-  const name = `${profile.user ? "yours" : "profile"}: ${profile.label}${profile.assumed ? " (assumed)" : ""}`;
-  return [name, { settings: { models: { model: current } }, source: profile.source, nodes: [{ type, widgets: profile.settings }] }];
+  // a saved profile arrives either as {settings: {...}} or with its sampler fields on the object itself
+  const widgets = profile.settings || profile;
+  const label = profile.label || profile.name || "profile";
+  const name = profile.user ? `yours: ${label}` : `profile: ${label}${profile.assumed ? " (assumed)" : ""}`;
+  return [name, { settings: { models: { model: current } }, source: profile.source, nodes: [{ type, widgets }] }];
 }
 
 async function fetchProfile(node, current) {
@@ -132,7 +133,11 @@ async function fetchProfile(node, current) {
   let profile = null;
   try {
     const response = await api.fetchApi(`/promptforge/v2/model-profile?model=${encodeURIComponent(current)}`);
-    if (response.ok) profile = (await response.json()).profile;
+    if (response.ok) {
+      const data = await response.json();
+      profile = data.profile;
+      controls.profiles = data.profiles || [];
+    }
   } catch { /* no profile service: the saved-settings path still works */ }
   controls.fetching = null;
   controls.profileFor = current;
@@ -161,21 +166,25 @@ function refresh(node) {
   const real = current && !current.startsWith("(") && !current.startsWith("<");
   if (real && controls.profileFor !== current && controls.fetching !== current) fetchProfile(node, current);
   const profile = profileEntry(real && controls.profileFor === current ? controls.profile : null, current, controls.sampling);
-  const matches = [...(profile ? [profile] : []), ...(store && real ? matchesFor(store, current) : [])];
+  const mine = real && controls.profileFor === current ? (controls.profiles || []).filter((entry) => entry.name !== controls.profile?.name).map((entry) => profileEntry({ ...entry, user: true }, current, controls.sampling)) : [];
+  const matches = [...mine, ...(profile ? [profile] : []), ...(store && real ? matchesFor(store, current) : [])];
   controls.matches = matches;
   controls.tools.hidden = !real;
   controls.forget.hidden = !controls.profile?.user;
   // a model picked by hand takes its profile once it is known; loading a workflow never does
   if (controls.autoPending && controls.profileFor === current) {
     controls.autoPending = false;
-    if (autoOn() && profile) applySettings(node, ...profile);
+    if (autoOn(node) && profile) applySettings(node, ...profile);
   }
-  controls.use.hidden = matches.length !== 1;
-  controls.pick.hidden = matches.length < 2;
-  if (matches.length > 1) {
-    controls.pick.replaceChildren(new Option("Choose a saved set…", ""), ...matches.map(([key]) => new Option(key, key)));
-    controls.pick.value = "";
-  }
+  const names = matches.map(([key]) => key);
+  const options = controls.pick.options || (controls.pick.options = {});
+  const listed = options.values || [];
+  const changed = names.join("\0") !== listed.join("\0");
+  if (changed) options.values = names;
+  if (!names.includes(controls.pick.value)) controls.pick.value = names[0] || "";
+  controls.use.hidden = matches.length === 0;
+  controls.showPick?.(real && names.length > 0);
+  if (changed) node.setDirtyCanvas?.(true, true);
   // keep a fresh confirmation visible; otherwise say whether this checkpoint has a profile at all
   if (controls.field === "model") { if (!matches.length) controls.status.hidden = true; return; }
   if (controls.shownFor === current || !real || controls.profileFor !== current) return;
@@ -229,19 +238,35 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   const tools = element("span", { className: "pfmp-tools" });
   const use = element("button", { type: "button", textContent: "Apply profile", title: "Write this model's sampler settings (profile or saved set) into this workflow" });
   use.className = "pfmp-use";
-  const pick = element("select", { ariaLabel: "Saved settings for this model", title: "Several saved settings match this model" });
-  pick.className = "pfmp-pick";
-  pick.hidden = true;
+  // a normal ComfyUI combo at the bottom of the node, not a select inside the picker row
+  const pick = node.addWidget("combo", "profile", "", (value) => {
+    const found = node.promptforgeModelPresets?.matches.find(([name]) => name === value);
+    if (found) applySettings(node, ...found);
+  }, { values: [] });
+  pick.serialize = false;
+  if (!pick.pfSize) pick.pfSize = pick.computeSize;
+  let pickShown = true;
+  const showPick = (shown) => {
+    const next = Boolean(shown);
+    if (pickShown === next) return;
+    pickShown = next;
+    pick.hidden = !next;
+    pick.computeSize = next ? pick.pfSize : () => [0, -4];
+    const size = node.computeSize?.();
+    if (size && next && (node.size?.[1] || 0) < size[1]) node.setSize?.([node.size[0], size[1]]);
+    node.setDirtyCanvas?.(true, true);
+  };
+  showPick(false);
   const auto = element("label", { title: "Apply the model's sampler settings as soon as you pick it. Prompts, LoRAs and every other setting stay as they are." });
-  const autoBox = element("input", { type: "checkbox", checked: autoOn() });
+  const autoBox = element("input", { type: "checkbox", checked: autoOn(node) });
   auto.className = "pfmp-use";
   auto.append(autoBox, " auto");
   const save = element("button", { type: "button", textContent: "Save as profile", title: "Remember the current sampler settings (steps, CFG, sampler, scheduler) for this model" });
   save.className = "pfmp-use";
-  const forget = element("button", { type: "button", textContent: "Forget mine", title: "Drop your saved profile and go back to the shipped one" });
+  const forget = element("button", { type: "button", textContent: "Delete profile", title: "Delete the selected saved profile" });
   forget.className = "pfmp-use";
   forget.hidden = true;
-  tools.append(use, pick, auto, save, forget);
+  tools.append(use, auto, save, forget);
   const status = element("div", { className: "pfmp-status", hidden: true });
 
   // the row's own 48px leaves room for the confirmation line
@@ -249,35 +274,39 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   row.style.rowGap = "2px";
   row.append(tools, status);
 
-  node.promptforgeModelPresets = { field, sampling, tools, use, pick, forget, status, matches: [], signature: null, profile: null, profileFor: null, fetching: null, autoPending: false };
+  node.promptforgeModelPresets = { field, sampling, tools, use, pick, forget, status, showPick, matches: [], profiles: [], signature: null, profile: null, profileFor: null, fetching: null, autoPending: false };
 
   use.addEventListener("click", () => {
-    const [name, preset] = node.promptforgeModelPresets.matches[0] || [];
-    if (preset) applySettings(node, name, preset);
-  });
-  pick.addEventListener("change", () => {
-    const found = node.promptforgeModelPresets.matches.find(([name]) => name === pick.value);
+    const found = node.promptforgeModelPresets.matches.find(([name]) => name === pick.value) || node.promptforgeModelPresets.matches[0];
     if (found) applySettings(node, ...found);
   });
-  autoBox.addEventListener("change", () => { try { localStorage.setItem(AUTO_KEY, autoBox.checked ? "1" : "0"); } catch { /* per-viewer convenience only */ } });
+  autoBox.addEventListener("change", () => {
+    node.properties ||= {};
+    node.properties.promptforgeProfileAuto = autoBox.checked;
+    node.graph?.setDirtyCanvas?.(true, true);
+  });
   const report = (text) => { controls().shownFor = widget(node, field)?.value; status.hidden = false; status.textContent = text; status.title = text; };
   save.addEventListener("click", async () => {
     const current = widget(node, field)?.value || "";
     const target = targetOf(node.graph?._nodes || [], { type: sampling });
     if (!target) return report("no single Sampling Settings node in this workflow to read");
+    const name = window.prompt("Profile name", "profile");
+    if (!name) return;
     const settings = Object.fromEntries(FIELDS.get(sampling).map((name) => [name, widget(target, name)?.value]).filter(([, value]) => value != null));
-    const response = await api.fetchApi("/promptforge/v2/model-profile", { method: "POST", body: JSON.stringify({ model: current, settings }) });
+    const response = await api.fetchApi("/promptforge/v2/model-profile", { method: "POST", body: JSON.stringify({ model: current, name, settings }) });
     if (!response.ok) return report("could not save the profile");
     controls().profileFor = null;
     refresh(node);
-    report(`saved ${settings.steps} steps, CFG ${settings.cfg}, ${settings.sampler_name} + ${settings.scheduler} for ${baseOf(current)}`);
+    report(`saved "${name}" for ${baseOf(current)}`);
   });
   forget.addEventListener("click", async () => {
     const current = widget(node, field)?.value || "";
-    await api.fetchApi(`/promptforge/v2/model-profile?model=${encodeURIComponent(current)}`, { method: "DELETE" });
+    const name = controls().profile?.name || "";
+    if (!name) return report("select one of your saved profiles first");
+    await api.fetchApi(`/promptforge/v2/model-profile?model=${encodeURIComponent(current)}&name=${encodeURIComponent(name)}`, { method: "DELETE" });
     controls().profileFor = null;
     refresh(node);
-    report(`went back to the shipped profile for ${baseOf(current)}`);
+    report(`deleted "${name}" for ${baseOf(current)}`);
   });
   const controls = () => node.promptforgeModelPresets;
   // the model select lives in this row and bubbles its change: only a hand pick auto-applies
@@ -295,6 +324,12 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
     return result;
   };
 
+  const configure = node.onConfigure;
+  node.onConfigure = function () {
+    const result = configure?.apply(this, arguments);
+    requestAnimationFrame(() => { autoBox.checked = autoOn(node); refresh(node); });
+    return result;
+  };
   watchGraph(node);
   refresh(node);
 }

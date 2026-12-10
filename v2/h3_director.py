@@ -225,7 +225,8 @@ class H3Director(io.ComfyNode):
         if "writer_options" not in given:
             writer = settings_for(H3PromptWriter, saved.get("writer", {}))
             pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(
-                *(writer.get(name) for name in ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path"))))
+                *(writer.get(name) for name in ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path",
+                                                "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom"))))
             pipe = evolve(pipe, section="writer_options", settings={name: writer[name] for name in WRITER_OPTIONS if name in writer})
 
         if "sampling" in given:
@@ -246,8 +247,11 @@ class H3Director(io.ComfyNode):
                 raise ValueError("Write the video prompt in the Director first.")
             run["review"] = saved.get("run", {}).get("review", True)
             plan_story = auto.get("plan_story", "")
-            # the parts on the timeline are the plan, with the user's edits, until the prompt or the lengths change
-            if auto.get("planned") is not True:
+            # plan_mode: "each run" (default) re-plans every run, "lock" reuses the plan on the timeline,
+            # "keep" re-plans now and leaves the new plan for the next runs. Only "lock" keeps the old plan.
+            plan_mode = auto.get("plan_mode", "each run")
+            reuse = plan_mode == "lock" and auto.get("planned") is True
+            if not reuse:
                 about = [f"{item['name']}: {item.get('description', '')}" for item in referenced]
                 about += [f"at {clip['start']:.1f} s the {clip['track']} shows: {item.get('description') or item['name']}" for clip, item in clips]
                 typed = evolve(pipe, section="parts", settings={"story": story.strip()})

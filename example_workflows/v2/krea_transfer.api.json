@@ -9,9 +9,74 @@
       "weight_dtype": "auto",
       "optimize_for": "balanced",
       "clip_device": "default"
-    },
-    "_meta": {
-      "title": "Model"
+    }
+  },
+  "4": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+    "inputs": {
+      "sizing": "megapixels",
+      "preset": "krea square 1024x1024",
+      "aspect": "4:3",
+      "megapixels": 1.5,
+      "orientation": "portrait",
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1,
+      "divisible_by": "32",
+      "pipe": [
+        "1",
+        0
+      ]
+    }
+  },
+  "31": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_REFERENCES",
+    "inputs": {
+      "items": "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"person\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_2.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}]",
+      "mask_mode": "mask only",
+      "crop_padding": 0.15,
+      "mask_grow": 0,
+      "mask_feather": 0,
+      "fill_holes": false,
+      "clear_disconnected": false,
+      "min_island": 0.5,
+      "sam3_checkpoint": "auto",
+      "pipe": [
+        "4",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "PROMPTFORGE_V2_KREA_EDIT_PREPARE",
+    "inputs": {
+      "grounding_px": 768,
+      "crop_to_mask": false,
+      "fit_mode": "fit",
+      "position": "aligned",
+      "position_a": "aligned",
+      "ref_boost": 1.0,
+      "ref_boost_a": 1.0,
+      "pipe": [
+        "31",
+        0
+      ],
+      "image": [
+        "31",
+        1
+      ],
+      "image_b": [
+        "31",
+        1
+      ],
+      "mask": [
+        "31",
+        5
+      ],
+      "mask_b": [
+        "31",
+        5
+      ]
     }
   },
   "2": {
@@ -26,18 +91,7 @@
       "pipe": [
         "10",
         0
-      ],
-      "model": [
-        "1",
-        1
-      ],
-      "clip": [
-        "1",
-        2
       ]
-    },
-    "_meta": {
-      "title": "Loras"
     }
   },
   "3": {
@@ -47,188 +101,24 @@
       "enabled": true,
       "model_strength": 1.0,
       "clip_strength": 1.0,
-      "pipe": [
-        "2",
-        0
-      ],
-      "model": [
-        "2",
-        1
-      ],
-      "clip": [
-        "2",
-        2
-      ],
       "mlp_only": false,
-      "max_rank": 0
-    },
-    "_meta": {
-      "title": "Edit Lora"
-    }
-  },
-  "4": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_FORMAT",
-    "inputs": {
-      "sizing": "megapixels",
-      "preset": "krea square 1024x1024",
-      "aspect": "4:3",
-      "megapixels": 1.5,
-      "orientation": "portrait",
-      "width": 1024,
-      "height": 1024,
-      "batch_size": 1,
+      "max_rank": 0,
       "pipe": [
-        "1",
-        0
-      ],
-      "model": [
-        "1",
-        1
-      ],
-      "divisible_by": "32"
-    },
-    "_meta": {
-      "title": "Format"
-    }
-  },
-  "5": {
-    "class_type": "PROMPTFORGE_V2_LOAD_IMAGE",
-    "inputs": {
-      "filename": "<INPUT_REFERENCE_1.png>",
-      "role": "reference",
-      "index": 1,
-      "enabled": true,
-      "description": "",
-      "pipe": [
-        "4",
-        0
-      ],
-      "focus": "",
-      "focus_crop": true,
-      "focus_background": "keep",
-      "focus_padding": 0.15,
-      "focus_threshold": 0.5,
-      "focus_grow": 0,
-      "focus_feather": 2,
-      "sam3_checkpoint": "auto"
-    },
-    "_meta": {
-      "title": "Reference 1"
-    }
-  },
-  "6": {
-    "class_type": "PROMPTFORGE_V2_LOAD_IMAGE",
-    "inputs": {
-      "filename": "<INPUT_REFERENCE_2.png>",
-      "role": "reference",
-      "index": 2,
-      "enabled": true,
-      "description": "",
-      "pipe": [
-        "5",
-        0
-      ],
-      "focus": "",
-      "focus_crop": true,
-      "focus_background": "keep",
-      "focus_padding": 0.15,
-      "focus_threshold": 0.5,
-      "focus_grow": 0,
-      "focus_feather": 2,
-      "sam3_checkpoint": "auto"
-    },
-    "_meta": {
-      "title": "Reference 2"
-    }
-  },
-  "7": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_SCALE",
-    "inputs": {
-      "image": [
-        "5",
-        1
-      ],
-      "use_format": true,
-      "width": 1024,
-      "height": 1024,
-      "crop": "center",
-      "pipe": [
-        "6",
+        "2",
         0
       ]
-    },
-    "_meta": {
-      "title": "Reference Scale"
     }
   },
-  "8": {
-    "class_type": "PROMPTFORGE_V2_SUBJECT_MASK",
+  "32": {
+    "class_type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
     "inputs": {
-      "image": [
-        "7",
-        0
-      ],
-      "checkpoint": "<SELECT_SAM3_CHECKPOINT>",
-      "subject": "person",
-      "threshold": 0.5,
-      "refine_iterations": 2,
+      "image": "",
+      "enabled": false,
+      "instructions": "",
       "pipe": [
-        "6",
+        "3",
         0
       ]
-    },
-    "_meta": {
-      "title": "Subject Mask 1"
-    }
-  },
-  "9": {
-    "class_type": "PROMPTFORGE_V2_MASK_PREPARE",
-    "inputs": {
-      "mask": [
-        "8",
-        1
-      ],
-      "invert": false,
-      "grow": 0,
-      "feather": 0
-    },
-    "_meta": {
-      "title": "Edit Mask 1"
-    }
-  },
-  "10": {
-    "class_type": "PROMPTFORGE_V2_KREA_EDIT_PREPARE",
-    "inputs": {
-      "image": [
-        "7",
-        0
-      ],
-      "grounding_px": 768,
-      "crop_to_mask": false,
-      "fit_mode": "fit",
-      "position": "aligned",
-      "position_a": "aligned",
-      "ref_boost": 1.0,
-      "ref_boost_a": 1.0,
-      "pipe": [
-        "8",
-        0
-      ],
-      "image_b": [
-        "7",
-        0
-      ],
-      "mask": [
-        "9",
-        0
-      ],
-      "mask_b": [
-        "9",
-        0
-      ]
-    },
-    "_meta": {
-      "title": "Edit Prepare"
     }
   },
   "12": {
@@ -248,15 +138,12 @@
       "soundscape": "",
       "music": "N/A",
       "generation": "image",
-      "pipe": [
-        "3",
-        0
-      ],
       "idea_advanced": "",
-      "negative_goes_to": "writer and encoder"
-    },
-    "_meta": {
-      "title": "Prompt"
+      "negative_goes_to": "writer and encoder",
+      "pipe": [
+        "32",
+        0
+      ]
     }
   },
   "13": {
@@ -274,23 +161,16 @@
       "thinking": "off",
       "checks": "strict",
       "retries": "1",
-      "pipe": [
-        "12",
-        0
-      ],
-      "text": [
-        "12",
-        1
-      ],
       "length_words": 0,
       "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
       "llm_quantization": "auto",
       "llm_context_size": 0,
       "llm_local_path": "",
-      "llm_mmproj_path": ""
-    },
-    "_meta": {
-      "title": "Prompt Writer"
+      "llm_mmproj_path": "",
+      "pipe": [
+        "12",
+        0
+      ]
     }
   },
   "14": {
@@ -299,14 +179,39 @@
       "pipe": [
         "13",
         0
-      ],
-      "text": [
-        "13",
-        1
       ]
-    },
-    "_meta": {
-      "title": "Prompt Review"
+    }
+  },
+  "16": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+    "inputs": {
+      "seed": 0,
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1,
+      "refine_denoise": 0.25,
+      "refine_steps": 4,
+      "use_nag": false,
+      "nag_phi": 4,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "easycache": false,
+      "easycache_threshold": 0.2,
+      "second_stage": true,
+      "pipe": [
+        "14",
+        0
+      ],
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "refine_cfg": 0,
+      "refine_seed_mode": "+1",
+      "refine_seed": 0,
+      "refine_mode": "two stage",
+      "stage2_start": 50,
+      "refine_noise_correct": true
     }
   },
   "15": {
@@ -319,59 +224,9 @@
       "height": 1024,
       "batch_size": 1,
       "pipe": [
-        "14",
+        "16",
         0
-      ],
-      "model": [
-        "3",
-        1
-      ],
-      "text": [
-        "12",
-        1
-      ],
-      "clip": [
-        "3",
-        2
-      ],
-      "vae": [
-        "1",
-        3
-      ],
-      "latent": [
-        "4",
-        1
       ]
-    },
-    "_meta": {
-      "title": "Encode"
-    }
-  },
-  "16": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
-    "inputs": {
-      "seed": 0,
-      "steps": 10,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "denoise": 1.0,
-      "refine_denoise": 0.25,
-      "refine_steps": 4,
-      "use_nag": false,
-      "nag_phi": 4.0,
-      "nag_tau": 2.5,
-      "nag_alpha": 0.25,
-      "pipe": [
-        "15",
-        0
-      ],
-      "easycache": false,
-      "easycache_threshold": 0.2,
-      "second_stage": true
-    },
-    "_meta": {
-      "title": "Sampling First"
     }
   },
   "17": {
@@ -384,28 +239,9 @@
       "scheduler": "simple",
       "denoise": 1.0,
       "pipe": [
-        "16",
+        "15",
         0
-      ],
-      "positive": [
-        "15",
-        1
-      ],
-      "negative": [
-        "15",
-        2
-      ],
-      "latent": [
-        "15",
-        3
-      ],
-      "model": [
-        "3",
-        1
       ]
-    },
-    "_meta": {
-      "title": "Sample First"
     }
   },
   "18": {
@@ -416,14 +252,16 @@
       "pipe": [
         "17",
         0
-      ],
-      "latent": [
-        "17",
-        1
       ]
-    },
-    "_meta": {
-      "title": "Latent Upscale"
+    }
+  },
+  "25": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_REFINE",
+    "inputs": {
+      "pipe": [
+        "18",
+        0
+      ]
     }
   },
   "19": {
@@ -432,54 +270,37 @@
       "pipe": [
         "25",
         0
-      ],
-      "vae": [
-        "1",
-        3
-      ],
-      "latent": [
-        "25",
-        1
       ]
-    },
-    "_meta": {
-      "title": "Decode"
     }
   },
   "20": {
     "class_type": "PROMPTFORGE_V2_IMAGE_COMPOSITE",
     "inputs": {
+      "pipe": [
+        "19",
+        0
+      ],
       "destination": [
-        "6",
-        1
+        "31",
+        2
       ],
       "source": [
         "19",
         1
-      ],
-      "mask": [
-        "9",
-        0
       ]
-    },
-    "_meta": {
-      "title": "Transfer Composite"
     }
   },
   "21": {
     "class_type": "PROMPTFORGE_V2_IMAGE_RESULT",
     "inputs": {
-      "images": [
+      "pipe": [
         "20",
         0
       ],
-      "pipe": [
-        "19",
+      "images": [
+        "20",
         0
       ]
-    },
-    "_meta": {
-      "title": "Composite Result"
     }
   },
   "22": {
@@ -489,14 +310,16 @@
       "pipe": [
         "21",
         0
-      ],
-      "images": [
-        "21",
-        1
       ]
-    },
-    "_meta": {
-      "title": "Save Image"
+    }
+  },
+  "26": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+    "inputs": {
+      "pipe": [
+        "22",
+        0
+      ]
     }
   },
   "23": {
@@ -506,12 +329,9 @@
       "presets": "{\"schema_version\":2,\"presets\":{}}",
       "include_text": false,
       "pipe": [
-        "22",
+        "26",
         0
       ]
-    },
-    "_meta": {
-      "title": "Presets"
     }
   },
   "24": {
@@ -521,37 +341,6 @@
         "23",
         0
       ]
-    },
-    "_meta": {
-      "title": "Run Inspect"
-    }
-  },
-  "25": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_REFINE",
-    "inputs": {
-      "pipe": [
-        "18",
-        0
-      ],
-      "latent": [
-        "18",
-        1
-      ]
-    },
-    "_meta": {
-      "title": "Refine"
-    }
-  },
-  "26": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_COMPARE",
-    "inputs": {
-      "pipe": [
-        "21",
-        0
-      ]
-    },
-    "_meta": {
-      "title": "Compare"
     }
   }
 }

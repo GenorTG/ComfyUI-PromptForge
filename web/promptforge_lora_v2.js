@@ -554,7 +554,29 @@ function buildUI(node) {
   }, "Show a separate strength for the text encoder (CLIP). Off: it follows the strength.");
   const add = button("Add LoRA…", () => openPicker(node, add, () => entries, reload), "Open the LoRA picker");
   const refresh = button("Refresh", () => reload(true), "Rescan the loras folders");
-  bar.append(modeSelect, add, refresh, clipToggle);
+  const sort = button("Sort A–Z", () => {
+    edit(node, (rows) => rows.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })));
+    status.textContent = "LoRAs sorted by name.";
+  }, "Sort the stack alphabetically by LoRA name");
+  const silence = () => {
+    const silenced = node.properties?.pfSilenced === true;
+    if (silenced) {
+      const saved = node.properties.pfSilencedState || [];
+      edit(node, (rows) => rows.forEach((row, i) => { if (i in saved) row.enabled = saved[i]; }));
+      node.properties = { ...node.properties, pfSilenced: false };
+      delete node.properties.pfSilencedState;
+      status.textContent = "LoRAs restored.";
+    } else {
+      const rows = readState(node);
+      node.properties = { ...node.properties, pfSilenced: true, pfSilencedState: rows.map((row) => row.enabled !== false) };
+      edit(node, (all) => all.forEach((row) => { row.enabled = false; }));
+      status.textContent = "All LoRAs silenced — none will be applied. Click again to restore.";
+    }
+    silence.textContent = node.properties?.pfSilenced ? "Unsilence" : "Silence all";
+  };
+  const silenceBtn = button(node.properties?.pfSilenced ? "Unsilence" : "Silence all", silence,
+    "Temporarily disable every LoRA without losing which ones were enabled; click again to restore");
+  bar.append(modeSelect, add, refresh, clipToggle, sort, silenceBtn);
   const search = el("input", { type: "search", placeholder: "Search the stack…" }, {});
   search.className = "pflora-searchbox";
   let query = "";

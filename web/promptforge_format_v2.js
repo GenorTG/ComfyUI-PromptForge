@@ -81,7 +81,7 @@ const RECIPES = {
 // the MiniMax H3 Image checkpoint has six fixed sigma steps, so its recipes set the sampler too; other models keep their profile's
 const sampled = (family, second) => ({ second_stage: second > 0, ...(family === "minimax_image" && {
   steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple", denoise: 1,
-  ...(second && { refine_steps: 3, refine_denoise: 0.5, refine_sampler: "same as first pass", refine_scheduler: "same as first pass", refine_cfg: 0 }) }) });
+  ...(second && { refine_steps: 3, refine_denoise: 0.5, refine_sampler: "same as first pass", refine_scheduler: "same as first pass", refine_cfg: 0, refine_seed_mode: "+1", refine_seed: 0 }) }) });
 const enlarged = (first, second) => ({ method: "auto", mode: "percent simplified", percent: 100 * second / first });
 const passes = (second, scale, first) => (second ? "second stage on" : "second stage off: Latent Upscale and Refine do not run")
   + (scale < 1 ? ` \u00b7 resized after decode to ${first * scale * scale} MP` : "");
@@ -92,7 +92,13 @@ const REFINE = "PROMPTFORGE_V2_IMAGE_REFINE";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const typeOf = (node) => node.comfyClass || node.type;
-function element(tag, props = {}) { return Object.assign(document.createElement(tag), props); }
+function element(tag, props = {}) {
+  // callers pass either props or a CSS text; a string is always style
+  const node = document.createElement(tag);
+  if (typeof props === "string") node.style.cssText = props;
+  else Object.assign(node, props);
+  return node;
+}
 function button(label, action) {
   const control = element("button", { textContent: label, type: "button" });
   control.addEventListener("click", action);
@@ -138,6 +144,8 @@ function modeRow(values, current, pick) {
 }
 
 const sizes = new WeakMap();
+// the backend size preset, mirrored for the size line and the caption
+const SIZE_PRESETS = { "draft 0.25 MP": .25, "standard 0.5 MP": .5, "high 1 MP": 1, "max 1.5 MP": 1.5, "edge 2 MP": 2 };
 function hide(item, hidden) {
   if (!item) return;
   if (!sizes.has(item)) sizes.set(item, item.computeSize);
@@ -259,12 +267,19 @@ export function h3Size(node) {
   if (linked(node, ["width", "height", "seconds", "aspect", "megapixels", "orientation", "divisible_by"])) return "Size comes from a connected input";
   let width = value(node, "width"), height = value(node, "height");
   const aspect = value(node, "aspect"), orientation = value(node, "orientation");
+  // a saved size preset outranks the megapixels widget, exactly as it does in the backend
+  const preset = SIZE_PRESETS[value(node, "size_preset")];
+  const megapixels = preset ?? value(node, "megapixels");
   if (aspect !== "custom" && aspect !== CLOSEST) {
     const [a, b] = aspect.split(":").map(Number);
     const ratio = Math.max(a, b) / Math.min(a, b);
-    height = Math.sqrt(value(node, "megapixels") * 1024 * 1024 / ratio);
+    height = Math.sqrt(megapixels * 1024 * 1024 / ratio);
     width = height * ratio;
     if (orientation === "portrait") [width, height] = [height, width];
+  } else if (preset && width > 0 && height > 0) {
+    const scale = Math.sqrt(preset * 1024 * 1024 / (width * height));
+    width *= scale;
+    height *= scale;
   }
   const step = Number(value(node, "divisible_by") ?? 32);
   width = snap(width, step, step);
@@ -275,6 +290,7 @@ export function h3Size(node) {
   if (aspect === CLOSEST) return `Ratio nearest to the reference at ${value(node, "megapixels")} MP, chosen on run\n${timing}`;
   if (aspect !== "custom" && randomized(node)) return `Random ${randomized(node)} at ${value(node, "megapixels")} MP, picked from the seed on run\n${timing}`;
   const lines = [`Generates ${describe(width, height)}`, timing];
+  if (preset) lines.push(`Saved size preset "${value(node, "size_preset")}" is still in force; picking a size here clears it`);
   const upscale = downstream(node, H3_UPSCALE);
   const latent = downstream(node, H3_LATENT_UPSCALE);
   if (upscale && value(upscale, "enabled") && (!latent || value(latent, "enabled"))) {
@@ -287,7 +303,6 @@ export function h3Size(node) {
   if (references && ["i2v", "l2v", "fl2v"].includes(value(references, "mode")) && value(references, "frame_fit") === "match first frame") {
     lines.push("The input frame replaces this aspect (frame_fit)");
   }
-  lines.push(H3_HINT);
   return lines.join("\n");
 }
 
@@ -338,24 +353,76 @@ export function upgradeH3Format(node) {
 
 function h3FormatUI(node) {
   const aspect = widget(node, "aspect");
+  const orientation = widget(node, "orientation");
+  const megapixels = widget(node, "megapixels");
+  // a saved size preset outranks the numbers; once the size is picked here it must stop doing that
+  const presetWidget = widget(node, "size_preset");
+  const settle = () => { if (presetWidget && presetWidget.value !== "custom") presetWidget.value = "custom"; };
   let lastAspect = "16:9";
-  const mode = () => aspect.value === "custom" ? "custom" : "megapixels";
-  const root = panel(node, "format_controls", 146);
-  const modes = modeRow([["megapixels", "Megapixels"], ["custom", "Custom"]], mode, (picked) => {
+  // named video sizes: aspect plus area, so the backend's own maths places the frame
+  const VIDEO_PRESETS = [
+    ["16:9 0.5 MP", { aspect: "16:9", orientation: "landscape", megapixels: 0.5 }],
+    ["16:9 1 MP", { aspect: "16:9", orientation: "landscape", megapixels: 1 }],
+    ["16:9 1.5 MP", { aspect: "16:9", orientation: "landscape", megapixels: 1.5 }],
+    ["16:9 2 MP", { aspect: "16:9", orientation: "landscape", megapixels: 2 }],
+    ["9:16 0.5 MP", { aspect: "9:16", orientation: "portrait", megapixels: 0.5 }],
+    ["9:16 1 MP", { aspect: "9:16", orientation: "portrait", megapixels: 1 }],
+    ["9:16 1.5 MP", { aspect: "9:16", orientation: "portrait", megapixels: 1.5 }],
+    ["9:16 2 MP", { aspect: "9:16", orientation: "portrait", megapixels: 2 }],
+    ["4:3 1 MP", { aspect: "4:3", orientation: "landscape", megapixels: 1 }],
+    ["4:3 1.5 MP", { aspect: "4:3", orientation: "landscape", megapixels: 1.5 }],
+    ["1:1 1 MP", { aspect: "1:1", orientation: "landscape", megapixels: 1 }],
+  ];
+  const active = () => VIDEO_PRESETS.find(([, values]) =>
+    Object.entries(values).every(([name, next]) => String(widget(node, name)?.value) === String(next)))?.[0] || "";
+  const mode = () => active() ? "presets" : aspect.value === "custom" ? "custom" : "megapixels";
+  const root = panel(node, "format_controls", 300);
+  const modes = modeRow([["presets", "Presets"], ["megapixels", "Megapixels"], ["custom", "Custom"]], mode, (picked) => {
     if (picked === mode()) return;
     change(node, () => {
-      aspect.value = picked === "custom" ? "custom" : lastAspect;
+      if (picked === "custom") { aspect.value = "custom"; }
+      else if (picked === "megapixels") { aspect.value = lastAspect; }
+      else { const [, values] = VIDEO_PRESETS[0]; apply(values); }
       aspect.callback?.(aspect.value);
     });
   });
+  const apply = (values) => {
+    settle();
+    for (const [name, next] of Object.entries(values)) {
+      const target = widget(node, name);
+      if (!target) continue;
+      target.value = next;
+      target.callback?.(next);
+    }
+  };
+  // its own scrolling box, the same shape the image format presets use
+  const rows = new Map();
+  const list = element("div", "display:none;flex-direction:column;gap:2px;height:120px;overflow-y:auto;padding:3px;border:1px solid #46545f;border-radius:4px;background:#161d23;box-sizing:border-box");
+  for (const [name, values] of VIDEO_PRESETS) {
+    const [aw, ah] = values.aspect.split(":").map(Number);
+    const ratio = Math.max(aw, ah) / Math.min(aw, ah);
+    const width = Math.sqrt(values.megapixels * 1024 * 1024 * ratio), height = Math.sqrt(values.megapixels * 1024 * 1024 / ratio);
+    const row = element("button", "cursor:pointer;text-align:left;padding:3px 6px;border:1px solid #46545f;border-radius:4px;background:#1b232a;color:#e7eef5;font:11px sans-serif;white-space:nowrap");
+    row.textContent = `${name}  ·  ${Math.round(width / 32) * 32}×${Math.round(height / 32) * 32}`;
+    row.addEventListener("click", () => change(node, () => { apply(values); lastAspect = values.aspect; refresh(); }));
+    rows.set(name, row);
+    list.append(row);
+  }
+  root.append(list);
   const size = sizeLine(node, () => h3Size(node));
   let showSeed = () => {};
   function refresh() {
-    const custom = mode() === "custom";
-    if (!custom) lastAspect = aspect.value;
-    hide(aspect, custom);
-    hide(widget(node, "megapixels"), custom);
-    hide(widget(node, "orientation"), custom || aspect.value === CLOSEST);
+    const picked = active(), custom = mode() === "custom";
+    for (const [name, row] of rows) {
+      row.style.outline = name === picked ? "2px solid #e0a030" : "none";
+      row.style.background = name === picked ? "#2c3a46" : "#1b232a";
+    }
+    if (aspect.value !== "custom") lastAspect = aspect.value;
+    const usePresets = Boolean(picked);
+    list.style.display = usePresets ? "flex" : "none";
+    hide(aspect, usePresets || custom);
+    hide(megapixels, usePresets || custom);
+    hide(orientation, usePresets || custom || aspect.value === CLOSEST);
     hide(widget(node, "width"), !custom);
     hide(widget(node, "height"), !custom);
     showSeed();
@@ -472,10 +539,8 @@ function formatUI(node) {
       const named = Object.entries(generic ? GENERIC : PRESETS).filter(([name]) => generic || name.startsWith(FAMILY_PREFIX[current]))
         .map(([name, { width, height, aspect, orientation, megapixels }]) => choice(name, `${width}\u00d7${height}`,
           `${aspect === "1:1" ? "square" : `${aspect} ${orientation}`} \u00b7 ${megapixels.toFixed(2)} MP`, () => pickSize(name)));
-      const hint = element("div", { textContent: HINTS[current] });
-      hint.style.cssText = "flex:none;padding:4px;line-height:1.35;opacity:.75";
       list.replaceChildren(...(recipes.length ? [heading("Recipes: size and passes"), ...recipes] : []),
-        heading(generic ? "Generic sizes" : "Sizes: passes stay as they are"), ...named, hint);
+        heading(generic ? "Generic sizes" : "Sizes: passes stay as they are"), ...named);
       list.scrollTop = 0;
     }
     const active = mode() === "presets" || generic ? preset?.value : currentRecipe();
@@ -550,6 +615,7 @@ function formatUI(node) {
     const changed = target.callback;
     target.callback = function () {
       const result = changed?.apply(this, arguments);
+      settle();
       size.update();
       return result;
     };
@@ -596,6 +662,20 @@ app.registerExtension({
         if (!this.promptforgeDecodeLine) this.promptforgeDecodeLine = decodeUI(this);
         return result;
       };
+      if (nodeData.name === H3_FIRST_PASS) {
+        // the decode line's DOM widget shifts the generic restore, so the saved switches are put back by name
+        const ORDER = ["enabled", "save", "filename_prefix", "decode_with", "show_preview", "loop_preview", "autoplay_preview"];
+        const configure = nodeType.prototype.onConfigure;
+        nodeType.prototype.onConfigure = function (info) {
+          const result = configure?.apply(this, arguments);
+          const values = info?.widgets_values;
+          if (Array.isArray(values)) ORDER.forEach((name, index) => {
+            const target = this.widgets?.find((entry) => entry.name === name);
+            if (target && values[index] !== undefined) target.value = values[index];
+          });
+          return result;
+        };
+      }
       return;
     }
     if (nodeData.name === H3_NODE) {

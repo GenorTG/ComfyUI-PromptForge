@@ -24,6 +24,7 @@ from PIL import Image, ImageOps
 from server import PromptServer
 
 import folder_paths
+from . import data_store
 import node_helpers
 
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif"}
@@ -39,7 +40,8 @@ PROMPT = """You catalogue images for a personal library. Look at the image and a
 # ---------------------------------------------------------------- stores
 
 def store_dir():
-    return Path(folder_paths.get_user_directory()) / "promptforge"
+    """The PromptForge data folder; the old one under ComfyUI's user directory until it has been moved."""
+    return data_store.folder_or_legacy(data_store.ROOT, Path(folder_paths.get_user_directory()) / "promptforge")
 
 
 def _read(name):

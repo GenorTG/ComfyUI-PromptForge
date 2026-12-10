@@ -11,15 +11,19 @@ import torch
 import folder_paths
 import nodes
 import node_helpers
+import latent_preview
 import comfy.audio
 import comfy.utils
 import comfy.samplers
 import comfy.model_management
+from server import PromptServer
+from protocol import BinaryEventTypes
 from comfy_api.latest import io, ui, InputImpl
 from comfy_extras import nodes_minimax_h3 as core
 from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio
 from .. import frame_buffer, minimax_decode, video_save, unified_loader as loader
 from ..h3_generate import chunk_attention, chunk_feed_forward
+from . import live
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
 from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_ALL, RANDOM_TRAINED, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input, snap
 from .shared import expand_tokens, free_vram, retry_unloaded
@@ -112,7 +116,15 @@ class H3Format(io.ComfyNode):
     def execute(cls, pipe=None, width=1344, height=768, seconds=5.0, aspect="custom", megapixels=1.0, orientation="landscape", image=None, mask=None, seed=0, divisible_by="32",
                 size_preset="custom"):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
-        megapixels = {"draft 0.25 MP": .25, "standard 0.5 MP": .5, "high 1 MP": 1.0, "max 1.5 MP": 1.5, "edge 2 MP": 2.0}.get(size_preset, megapixels)
+        preset_mp = {"draft 0.25 MP": .25, "standard 0.5 MP": .5, "high 1 MP": 1.0, "max 1.5 MP": 1.5, "edge 2 MP": 2.0}.get(size_preset)
+        if preset_mp is not None:
+            megapixels = preset_mp
+            # a size preset also sets the frame: with a custom aspect there is no ratio
+            # to derive it from, so keep the width/height the user typed and only scale
+            # their area to the chosen megapixels
+            if aspect == "custom" and width > 0 and height > 0:
+                scale = math.sqrt(megapixels * 1024 * 1024 / (width * height))
+                width, height = width * scale, height * scale
         if aspect != "custom":
             aspect, orientation = pick_random(aspect, orientation, seed, pipe["family"])
         closest = aspect == CLOSEST
@@ -407,9 +419,51 @@ def fit_memory(model, tokens, chunks):
     return count, split, tokens * block_bytes(model, count, split) * OVERHEAD, budget
 
 
+def preview_callback(model, steps, x0_output=None):
+    """The core preview callback, with each frame also broadcast to every page.
+
+    The built-in progress and previews go only to the client that queued the prompt,
+    so a run started elsewhere or by a script shows nothing in another browser's Live tab.
+    """
+    previewer = latent_preview.get_previewer(model.load_device, model.model.latent_format)
+    # the auto method has no colour table for this latent; the shipped TAE still makes a frame
+    if previewer is None:
+        method = latent_preview.args.preview_method
+        if method != latent_preview.LatentPreviewMethod.NoPreviews:
+            latent_preview.args.preview_method = latent_preview.LatentPreviewMethod.TAESD
+            try:
+                previewer = latent_preview.get_previewer(model.load_device, model.model.latent_format)
+            finally:
+                latent_preview.args.preview_method = method
+    pbar = comfy.utils.ProgressBar(steps)
+    server = getattr(PromptServer, "instance", None)
+
+    def callback(step, x0, x, total_steps):
+        if x0_output is not None:
+            x0_output["x0"] = x0
+        image = None
+        if previewer is not None:
+            try:
+                if x0.is_nested:
+                    x0 = x0.tensors[0]
+                image = previewer.decode_latent_to_preview_image("JPEG", x0)
+            except Exception as error:
+                print(f"[PromptForge] live preview frame failed: {error}", flush=True)
+                image = None
+        pbar.update_absolute(step + 1, total_steps)
+        if image is not None and live.ENABLED:
+            try:
+                live.set_preview(image[1])
+            except Exception as error:
+                print(f"[PromptForge] live preview store failed: {error}", flush=True)
+    return callback
+
+
 def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="simple", shift_video=12.0, shift_audio=3.0, start_sigma=None):
     checked(pipe)
     model, positive, negative, latent = require(pipe, "model", "positive", "negative", "latent")
+    # Experimental Speedup may keep one pass dense: take that pass's model
+    model = pipe["artifacts"].get("sol_first_model" if start_sigma is None else "sol_refine_model") or model
     # a leftover encoder can starve the sampler; the model comes back from the patcher
     if comfy.model_management.get_free_memory() < 1 << 30:
         free_vram()
@@ -422,7 +476,14 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
         model = core.MiniMaxH3SigmaShift.execute(model, video_shift, audio_shift).args[0]
     def run(model):
         if start_sigma is None and scheduler != "beta57":
-            return nodes.common_ksampler(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent)[0]
+            image = latent["samples"]
+            image = comfy.sample.fix_empty_latent_channels(model, image, latent.get("downscale_ratio_spacial"), latent.get("downscale_ratio_temporal"))
+            noise = comfy.sample.prepare_noise(image, seed, latent.get("batch_index"))
+            result = latent.copy()
+            result["samples"] = comfy.sample.sample(model, noise, steps, cfg, sampler_name, scheduler, positive, negative, image,
+                                                    noise_mask=latent.get("noise_mask"), callback=preview_callback(model, steps),
+                                                    disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED, seed=seed)
+            return result
         if scheduler == "beta57":
             sigmas = comfy.samplers.beta_scheduler(model.get_model_object("model_sampling"), steps, alpha=0.5, beta=0.7)
             if start_sigma is not None:
@@ -435,7 +496,19 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
             sigmas = nodes_custom_sampler.BasicScheduler.execute(model, scheduler, steps, 1.0).args[0]
             sigmas = sigmas * (start_sigma / float(sigmas[0]))
         sampler = comfy.samplers.sampler_object(sampler_name)
-        return nodes_custom_sampler.SamplerCustom.execute(model, True, seed, cfg, positive, negative, sampler, sigmas, latent).args[0]
+        image = latent["samples"]
+        work = latent.copy()
+        image = comfy.sample.fix_empty_latent_channels(model, image, work.get("downscale_ratio_spacial"), work.get("downscale_ratio_temporal"))
+        work["samples"] = image
+        noise = nodes_custom_sampler.Noise_RandomNoise(seed).generate_noise(work)
+        samples = comfy.sample.sample_custom(model, noise, cfg, sampler, sigmas, positive, negative, image,
+                                             noise_mask=work.get("noise_mask"), callback=preview_callback(model, int(sigmas.shape[-1]) - 1),
+                                             disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED, seed=seed)
+        out = work.copy()
+        out.pop("downscale_ratio_spacial", None)
+        out.pop("downscale_ratio_temporal", None)
+        out["samples"] = samples
+        return out
 
     # split the feed-forward and attention when the card is small
     tokens = packed_tokens(latent, positive)
@@ -772,7 +845,7 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
     images = out[:total] if out is not None and out.shape[0] >= total and out.shape[1:] == left.shape[1:] and out.dtype == left.dtype \
         else frame_buffer.empty((total, *left.shape[1:]), left.dtype, left.device)
     # only the start of the new part is ever corrected or blended, so only that is held a second time
-    edge = n or min(4, left.shape[0], right.shape[0])
+    edge = n or min(12, left.shape[0], right.shape[0])
     fade = max(2 * edge, 24)
     changed = min(right.shape[0], max(n + 36, edge + fade) if level else n)
     head = right[:changed].to(left, copy=True)
@@ -788,7 +861,7 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
     images[left.shape[0]:kept + changed] = head[n:]
     images[kept + changed:] = right[changed:]
     seam = left.shape[0]
-    if n and level and transition == "cut" and seam < images.shape[0]:
+    if level and transition == "cut" and seam < images.shape[0]:
         # the model's own light often steps where its replayed frames end; carry the last level across and let it go
         step = (images[seam - 1] - images[seam]).mean((0, 1)).clamp(-.02, .02)
         count = min(48, images.shape[0] - seam)
@@ -902,6 +975,9 @@ class H3PreviewSave(io.ComfyNode):
         if codec not in video_save.CODECS or speed not in video_save.SPEEDS or rate_control not in ("quality", "bitrate") or bit_depth not in ("8", "10"):
             raise ValueError("Unsupported video encoder settings.")
         bit_depth = video_save.bit_depth_for(codec, bit_depth)
+        # a prompts-only run has no pictures to encode, only the report of the parts
+        if pipe["artifacts"].get("images") is None:
+            return io.NodeOutput(pipe, None)
         images, audio = require(pipe, "images", "audio")
         fps = pipe["settings"].get("timing", {}).get("fps", pipe["settings"]["format"]["fps"])
         root = folder_paths.get_output_directory() if save else folder_paths.get_temp_directory()

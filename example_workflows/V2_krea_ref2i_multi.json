@@ -1,17 +1,17 @@
 {
-  "last_node_id": 26,
-  "last_link_id": 51,
+  "last_node_id": 28,
+  "last_link_id": 23,
   "nodes": [
     {
       "id": 1,
       "type": "PROMPTFORGE_V2_IMAGE_MODEL",
       "pos": [
-        44,
-        76
+        40,
+        40
       ],
       "size": [
-        320,
-        390
+        340,
+        448
       ],
       "flags": {},
       "order": 0,
@@ -22,34 +22,26 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            7
+            1
           ],
           "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
-          "links": [
-            2,
-            8
-          ],
+          "links": [],
           "slot_index": 1
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "links": [
-            3
-          ],
+          "links": [],
           "slot_index": 2
         },
         {
           "name": "vae",
           "type": "VAE",
-          "links": [
-            32,
-            43
-          ],
+          "links": [],
           "slot_index": 3
         },
         {
@@ -89,8 +81,8 @@
       "id": 2,
       "type": "PROMPTFORGE_V2_LORA_STACK",
       "pos": [
-        44,
-        522
+        440,
+        40
       ],
       "size": [
         959,
@@ -103,20 +95,23 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 1,
-          "shape": 7
+          "link": 4,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": 2,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "link": 3,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 2
         }
       ],
       "outputs": [
@@ -124,24 +119,20 @@
           "name": "PROMPTFORGE_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            4
+            5
           ],
           "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
-          "links": [
-            5
-          ],
+          "links": [],
           "slot_index": 1
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "links": [
-            6
-          ],
+          "links": [],
           "slot_index": 2
         },
         {
@@ -187,12 +178,12 @@
       "id": 3,
       "type": "PROMPTFORGE_V2_SINGLE_LORA",
       "pos": [
-        44,
-        1214
+        1459,
+        40
       ],
       "size": [
         400,
-        276
+        260
       ],
       "flags": {},
       "order": 2,
@@ -201,20 +192,23 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 4,
-          "shape": 7
+          "link": 5,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": 5,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "link": 6,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 2
         }
       ],
       "outputs": [
@@ -222,25 +216,20 @@
           "name": "PROMPTFORGE_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            22
+            6
           ],
           "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
-          "links": [
-            29,
-            39
-          ],
+          "links": [],
           "slot_index": 1
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "links": [
-            31
-          ],
+          "links": [],
           "slot_index": 2
         }
       ],
@@ -272,11 +261,11 @@
       "id": 4,
       "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
       "pos": [
-        4517,
-        76
+        40,
+        856
       ],
       "size": [
-        318,
+        340,
         490
       ],
       "flags": {},
@@ -286,14 +275,16 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 7,
-          "shape": 7
+          "link": 1,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": 8,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         }
       ],
       "outputs": [
@@ -301,16 +292,14 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            9
+            2
           ],
           "slot_index": 0
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [
-            33
-          ],
+          "links": [],
           "slot_index": 1
         }
       ],
@@ -350,415 +339,15 @@
       "bgcolor": "#4a3b1b"
     },
     {
-      "id": 5,
-      "type": "PROMPTFORGE_V2_LOAD_IMAGE",
-      "pos": [
-        1477,
-        76
-      ],
-      "size": [
-        640,
-        940
-      ],
-      "flags": {},
-      "order": 4,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "pipe",
-          "type": "PROMPTFORGE_V2_PIPE",
-          "link": 9,
-          "shape": 7
-        }
-      ],
-      "outputs": [
-        {
-          "name": "PROMPTFORGE_V2_PIPE",
-          "type": "PROMPTFORGE_V2_PIPE",
-          "links": [
-            10
-          ],
-          "slot_index": 0
-        },
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [
-            11,
-            17
-          ],
-          "slot_index": 1
-        },
-        {
-          "name": "MASK",
-          "type": "MASK",
-          "links": [],
-          "slot_index": 2
-        }
-      ],
-      "title": "Reference 1",
-      "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_LOAD_IMAGE",
-        "promptforge_role": "reference_1",
-        "promptforge_v2_widget_values": {
-          "filename": "<INPUT_REFERENCE_1.png>",
-          "role": "reference",
-          "index": 1,
-          "enabled": true,
-          "description": "",
-          "focus": "",
-          "focus_crop": true,
-          "focus_background": "keep",
-          "focus_padding": 0.15,
-          "focus_threshold": 0.5,
-          "focus_grow": 0,
-          "focus_feather": 2,
-          "sam3_checkpoint": "auto"
-        }
-      },
-      "widgets_values": [
-        "<INPUT_REFERENCE_1.png>",
-        "reference",
-        1,
-        true,
-        "",
-        "",
-        true,
-        "keep",
-        0.15,
-        0.5,
-        0,
-        2,
-        "auto",
-        ""
-      ],
-      "color": "#2a6b5f",
-      "bgcolor": "#1b403a"
-    },
-    {
-      "id": 6,
-      "type": "PROMPTFORGE_V2_LOAD_IMAGE",
-      "pos": [
-        2737,
-        76
-      ],
-      "size": [
-        640,
-        940
-      ],
-      "flags": {},
-      "order": 5,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "pipe",
-          "type": "PROMPTFORGE_V2_PIPE",
-          "link": 10,
-          "shape": 7
-        }
-      ],
-      "outputs": [
-        {
-          "name": "PROMPTFORGE_V2_PIPE",
-          "type": "PROMPTFORGE_V2_PIPE",
-          "links": [
-            12
-          ],
-          "slot_index": 0
-        },
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [
-            14,
-            19
-          ],
-          "slot_index": 1
-        },
-        {
-          "name": "MASK",
-          "type": "MASK",
-          "links": [],
-          "slot_index": 2
-        }
-      ],
-      "title": "Reference 2",
-      "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_LOAD_IMAGE",
-        "promptforge_role": "reference_2",
-        "promptforge_v2_widget_values": {
-          "filename": "<INPUT_REFERENCE_2.png>",
-          "role": "reference",
-          "index": 2,
-          "enabled": true,
-          "description": "",
-          "focus": "",
-          "focus_crop": true,
-          "focus_background": "keep",
-          "focus_padding": 0.15,
-          "focus_threshold": 0.5,
-          "focus_grow": 0,
-          "focus_feather": 2,
-          "sam3_checkpoint": "auto"
-        }
-      },
-      "widgets_values": [
-        "<INPUT_REFERENCE_2.png>",
-        "reference",
-        2,
-        true,
-        "",
-        "",
-        true,
-        "keep",
-        0.15,
-        0.5,
-        0,
-        2,
-        "auto",
-        ""
-      ],
-      "color": "#2a6b5f",
-      "bgcolor": "#1b403a"
-    },
-    {
-      "id": 7,
-      "type": "PROMPTFORGE_V2_SUBJECT_MASK",
-      "pos": [
-        2737,
-        1072
-      ],
-      "size": [
-        369,
-        166
-      ],
-      "flags": {},
-      "order": 6,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 11
-        },
-        {
-          "name": "pipe",
-          "type": "PROMPTFORGE_V2_PIPE",
-          "link": 12,
-          "shape": 7
-        }
-      ],
-      "outputs": [
-        {
-          "name": "PROMPTFORGE_V2_PIPE",
-          "type": "PROMPTFORGE_V2_PIPE",
-          "links": [
-            15
-          ],
-          "slot_index": 0
-        },
-        {
-          "name": "mask",
-          "type": "MASK",
-          "links": [
-            13
-          ],
-          "slot_index": 1
-        }
-      ],
-      "title": "Subject Mask 1",
-      "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_SUBJECT_MASK",
-        "promptforge_role": "subject_mask_1",
-        "promptforge_v2_widget_values": {
-          "checkpoint": "<SELECT_SAM3_CHECKPOINT>",
-          "subject": "face, hair and neck",
-          "threshold": 0.5,
-          "refine_iterations": 2
-        }
-      },
-      "widgets_values": [
-        "<SELECT_SAM3_CHECKPOINT>",
-        "face, hair and neck",
-        0.5,
-        2
-      ],
-      "color": "#2a6b5f",
-      "bgcolor": "#1b403a"
-    },
-    {
-      "id": 8,
-      "type": "PROMPTFORGE_V2_MASK_PREPARE",
-      "pos": [
-        2737,
-        1294
-      ],
-      "size": [
-        360,
-        122
-      ],
-      "flags": {},
-      "order": 7,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "mask",
-          "type": "MASK",
-          "link": 13
-        }
-      ],
-      "outputs": [
-        {
-          "name": "MASK",
-          "type": "MASK",
-          "links": [
-            20
-          ],
-          "slot_index": 0
-        }
-      ],
-      "title": "Edit Mask 1",
-      "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_MASK_PREPARE",
-        "promptforge_role": "edit_mask_1",
-        "promptforge_v2_widget_values": {
-          "invert": false,
-          "grow": 8,
-          "feather": 4
-        }
-      },
-      "widgets_values": [
-        false,
-        8,
-        4
-      ],
-      "color": "#2a6b5f",
-      "bgcolor": "#1b403a"
-    },
-    {
-      "id": 9,
-      "type": "PROMPTFORGE_V2_SUBJECT_MASK",
-      "pos": [
-        2737,
-        1472
-      ],
-      "size": [
-        369,
-        166
-      ],
-      "flags": {},
-      "order": 8,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 14
-        },
-        {
-          "name": "pipe",
-          "type": "PROMPTFORGE_V2_PIPE",
-          "link": 15,
-          "shape": 7
-        }
-      ],
-      "outputs": [
-        {
-          "name": "PROMPTFORGE_V2_PIPE",
-          "type": "PROMPTFORGE_V2_PIPE",
-          "links": [
-            18
-          ],
-          "slot_index": 0
-        },
-        {
-          "name": "mask",
-          "type": "MASK",
-          "links": [
-            16
-          ],
-          "slot_index": 1
-        }
-      ],
-      "title": "Subject Mask 2",
-      "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_SUBJECT_MASK",
-        "promptforge_role": "subject_mask_2",
-        "promptforge_v2_widget_values": {
-          "checkpoint": "<SELECT_SAM3_CHECKPOINT>",
-          "subject": "face, hair and neck",
-          "threshold": 0.5,
-          "refine_iterations": 2
-        }
-      },
-      "widgets_values": [
-        "<SELECT_SAM3_CHECKPOINT>",
-        "face, hair and neck",
-        0.5,
-        2
-      ],
-      "color": "#2a6b5f",
-      "bgcolor": "#1b403a"
-    },
-    {
-      "id": 10,
-      "type": "PROMPTFORGE_V2_MASK_PREPARE",
-      "pos": [
-        3417,
-        76
-      ],
-      "size": [
-        360,
-        122
-      ],
-      "flags": {},
-      "order": 9,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "mask",
-          "type": "MASK",
-          "link": 16
-        }
-      ],
-      "outputs": [
-        {
-          "name": "MASK",
-          "type": "MASK",
-          "links": [
-            21
-          ],
-          "slot_index": 0
-        }
-      ],
-      "title": "Edit Mask 2",
-      "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_MASK_PREPARE",
-        "promptforge_role": "edit_mask_2",
-        "promptforge_v2_widget_values": {
-          "invert": false,
-          "grow": 8,
-          "feather": 4
-        }
-      },
-      "widgets_values": [
-        false,
-        8,
-        4
-      ],
-      "color": "#2a6b5f",
-      "bgcolor": "#1b403a"
-    },
-    {
       "id": 11,
       "type": "PROMPTFORGE_V2_KREA_EDIT_PREPARE",
       "pos": [
-        44,
-        1780
+        1480,
+        856
       ],
       "size": [
-        356,
-        282
+        340,
+        266
       ],
       "flags": {},
       "order": 10,
@@ -767,31 +356,36 @@
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 17
+          "link": 20,
+          "slot_index": 0
         },
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 18,
-          "shape": 7
+          "link": 3,
+          "shape": 7,
+          "slot_index": 1
         },
         {
           "name": "image_b",
           "type": "IMAGE",
-          "link": 19,
-          "shape": 7
+          "link": 21,
+          "shape": 7,
+          "slot_index": 2
         },
         {
           "name": "mask",
           "type": "MASK",
-          "link": 20,
-          "shape": 7
+          "link": 22,
+          "shape": 7,
+          "slot_index": 3
         },
         {
           "name": "mask_b",
           "type": "MASK",
-          "link": 21,
-          "shape": 7
+          "link": 23,
+          "shape": 7,
+          "slot_index": 4
         }
       ],
       "outputs": [
@@ -799,7 +393,7 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            1
+            4
           ],
           "slot_index": 0
         }
@@ -834,12 +428,12 @@
       "id": 13,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT",
       "pos": [
-        3417,
-        254
+        40,
+        1968
       ],
       "size": [
-        520,
-        616
+        620,
+        1314
       ],
       "flags": {},
       "order": 12,
@@ -848,14 +442,16 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 22,
-          "shape": 7
+          "link": 7,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "text_in",
           "type": "STRING",
           "link": null,
-          "shape": 7
+          "shape": 7,
+          "slot_index": 1
         }
       ],
       "outputs": [
@@ -863,17 +459,14 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            23
+            8
           ],
           "slot_index": 0
         },
         {
           "name": "text",
           "type": "STRING",
-          "links": [
-            25,
-            30
-          ],
+          "links": [],
           "slot_index": 1
         }
       ],
@@ -926,12 +519,12 @@
       "id": 14,
       "type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        4007,
-        76
+        720,
+        1968
       ],
       "size": [
-        420,
-        690
+        520,
+        850
       ],
       "flags": {},
       "order": 13,
@@ -940,20 +533,23 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 23,
-          "shape": 7
+          "link": 8,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "writer_model",
           "type": "PROMPTFORGE_V2_WRITER_MODEL",
           "link": null,
-          "shape": 7
+          "shape": 7,
+          "slot_index": 1
         },
         {
           "name": "text",
           "type": "STRING",
-          "link": 25,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 2
         }
       ],
       "outputs": [
@@ -961,16 +557,14 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            26
+            9
           ],
           "slot_index": 0
         },
         {
           "name": "text",
           "type": "STRING",
-          "links": [
-            27
-          ],
+          "links": [],
           "slot_index": 1
         }
       ],
@@ -1034,12 +628,12 @@
       "id": 15,
       "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
       "pos": [
-        4007,
-        816
+        1300,
+        1968
       ],
       "size": [
-        440,
-        518
+        520,
+        260
       ],
       "flags": {},
       "order": 14,
@@ -1048,14 +642,16 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 26,
-          "shape": 7
+          "link": 9,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "text",
           "type": "STRING",
-          "link": 27,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         }
       ],
       "outputs": [
@@ -1063,7 +659,7 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            28
+            10
           ],
           "slot_index": 0
         },
@@ -1088,12 +684,12 @@
       "id": 16,
       "type": "PROMPTFORGE_V2_IMAGE_ENCODE",
       "pos": [
-        48,
-        2102
+        440,
+        3462
       ],
       "size": [
-        322,
-        294
+        340,
+        266
       ],
       "flags": {},
       "order": 15,
@@ -1102,38 +698,44 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 28,
-          "shape": 7
+          "link": 11,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": 29,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         },
         {
           "name": "text",
           "type": "STRING",
-          "link": 30,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 2
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "link": 31,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 3
         },
         {
           "name": "vae",
           "type": "VAE",
-          "link": 32,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 4
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": 33,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 5
         }
       ],
       "outputs": [
@@ -1141,32 +743,26 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            34
+            12
           ],
           "slot_index": 0
         },
         {
           "name": "positive",
           "type": "CONDITIONING",
-          "links": [
-            36
-          ],
+          "links": [],
           "slot_index": 1
         },
         {
           "name": "negative",
           "type": "CONDITIONING",
-          "links": [
-            37
-          ],
+          "links": [],
           "slot_index": 2
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [
-            38
-          ],
+          "links": [],
           "slot_index": 3
         }
       ],
@@ -1198,12 +794,12 @@
       "id": 17,
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        4517,
-        616
+        40,
+        3462
       ],
       "size": [
-        392,
-        510
+        340,
+        682
       ],
       "flags": {},
       "order": 16,
@@ -1212,14 +808,16 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 34,
-          "shape": 7
+          "link": 10,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
           "link": null,
-          "shape": 7
+          "shape": 7,
+          "slot_index": 1
         }
       ],
       "outputs": [
@@ -1227,7 +825,7 @@
           "name": "PROMPTFORGE_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            35
+            11
           ],
           "slot_index": 0
         }
@@ -1285,12 +883,12 @@
       "id": 18,
       "type": "PROMPTFORGE_V2_IMAGE_SAMPLE",
       "pos": [
-        415,
-        1779
+        840,
+        3462
       ],
       "size": [
-        560,
-        640
+        340,
+        240
       ],
       "flags": {},
       "order": 17,
@@ -1299,38 +897,44 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 35,
-          "shape": 7
+          "link": 12,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "positive",
           "type": "CONDITIONING",
-          "link": 36,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         },
         {
           "name": "negative",
           "type": "CONDITIONING",
-          "link": 37,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 2
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": 38,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 3
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": 39,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 4
         },
         {
           "name": "seed",
           "type": "INT",
           "link": null,
-          "shape": 7
+          "shape": 7,
+          "slot_index": 5
         }
       ],
       "outputs": [
@@ -1338,16 +942,14 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            40
+            13
           ],
           "slot_index": 0
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [
-            41
-          ],
+          "links": [],
           "slot_index": 1
         }
       ],
@@ -1379,12 +981,12 @@
       "id": 19,
       "type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
       "pos": [
-        1477,
-        1780
+        1240,
+        3462
       ],
       "size": [
-        372,
-        174
+        340,
+        214
       ],
       "flags": {},
       "order": 18,
@@ -1393,14 +995,16 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 40,
-          "shape": 7
+          "link": 13,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": 41,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         }
       ],
       "outputs": [
@@ -1408,16 +1012,14 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            49
+            14
           ],
           "slot_index": 0
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [
-            50
-          ],
+          "links": [],
           "slot_index": 1
         }
       ],
@@ -1448,12 +1050,12 @@
       "id": 20,
       "type": "PROMPTFORGE_V2_IMAGE_DECODE",
       "pos": [
-        1477,
-        2004
+        2040,
+        3462
       ],
       "size": [
-        264,
-        82
+        340,
+        110
       ],
       "flags": {},
       "order": 19,
@@ -1462,20 +1064,23 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 42,
-          "shape": 7
+          "link": 15,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "vae",
           "type": "VAE",
-          "link": 43,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": 44,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 2
         }
       ],
       "outputs": [
@@ -1483,17 +1088,14 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            45,
-            51
+            16
           ],
           "slot_index": 0
         },
         {
           "name": "images",
           "type": "IMAGE",
-          "links": [
-            46
-          ],
+          "links": [],
           "slot_index": 1
         }
       ],
@@ -1511,12 +1113,12 @@
       "id": 21,
       "type": "PROMPTFORGE_V2_IMAGE_SAVE",
       "pos": [
-        4517,
-        1780
+        40,
+        4324
       ],
       "size": [
         440,
-        496
+        480
       ],
       "flags": {},
       "order": 20,
@@ -1525,14 +1127,16 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 45,
-          "shape": 7
+          "link": 16,
+          "shape": 7,
+          "slot_index": 0
         },
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 46,
-          "shape": 7
+          "link": null,
+          "shape": 7,
+          "slot_index": 1
         }
       ],
       "outputs": [
@@ -1540,7 +1144,7 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            47
+            17
           ],
           "slot_index": 0
         },
@@ -1571,12 +1175,12 @@
       "id": 22,
       "type": "PROMPTFORGE_V2_PRESETS",
       "pos": [
-        4517,
-        2958
+        1160,
+        4324
       ],
       "size": [
         420,
-        396
+        456
       ],
       "flags": {},
       "order": 21,
@@ -1585,8 +1189,9 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 47,
-          "shape": 7
+          "link": 18,
+          "shape": 7,
+          "slot_index": 0
         }
       ],
       "outputs": [
@@ -1594,7 +1199,7 @@
           "name": "PROMPTFORGE_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            48
+            19
           ],
           "slot_index": 0
         }
@@ -1622,12 +1227,12 @@
       "id": 23,
       "type": "PROMPTFORGE_V2_RUN_INSPECT",
       "pos": [
-        4997,
-        1780
+        1640,
+        4324
       ],
       "size": [
-        440,
-        518
+        520,
+        524
       ],
       "flags": {},
       "order": 22,
@@ -1636,8 +1241,9 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 48,
-          "shape": 7
+          "link": 19,
+          "shape": 7,
+          "slot_index": 0
         }
       ],
       "outputs": [
@@ -1668,12 +1274,12 @@
       "id": 24,
       "type": "PROMPTFORGE_V2_IMAGE_REFINE",
       "pos": [
-        1869,
-        1780
+        1640,
+        3462
       ],
       "size": [
-        560,
-        640
+        340,
+        84
       ],
       "flags": {},
       "order": 22,
@@ -1682,17 +1288,20 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 49
+          "link": 14,
+          "slot_index": 0
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": null
+          "link": null,
+          "slot_index": 1
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": 50
+          "link": null,
+          "slot_index": 2
         }
       ],
       "outputs": [
@@ -1700,15 +1309,15 @@
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
-            42
-          ]
+            15
+          ],
+          "slot_index": 0
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [
-            44
-          ]
+          "links": [],
+          "slot_index": 1
         }
       ],
       "title": "Refine",
@@ -1723,8 +1332,8 @@
       "id": 25,
       "type": "PROMPTFORGE_V2_IMAGE_COMPARE",
       "pos": [
-        4517,
-        2348
+        540,
+        4324
       ],
       "size": [
         560,
@@ -1737,14 +1346,18 @@
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "link": 51
+          "link": 17,
+          "slot_index": 0
         }
       ],
       "outputs": [
         {
           "name": "pipe",
           "type": "PROMPTFORGE_V2_PIPE",
-          "links": []
+          "links": [
+            18
+          ],
+          "slot_index": 0
         }
       ],
       "title": "Compare",
@@ -1772,21 +1385,201 @@
       "color": "#432",
       "bgcolor": "#653",
       "pos": [
-        -776,
-        30
+        40,
+        4974
       ],
       "size": [
         760,
         501
       ],
       "widgets_values": [
-        "# Krea 2: two references\n1. Load one person on **Reference 1** and the other on **Reference 2**.\n2. In **Prompt**, write what happens in your own words; \"reference 1\" and \"reference 2\" mean the two pictures.\n\nBoth references sit `beside` the picture with `crop_to_mask` on and boost 2. `aligned` pastes their own background and limbs into the result.\n\n\n## Settings that work (Krea 2)\nChoosing a model on **Model** fills these in.\n\n| Checkpoint | Steps / CFG | Sampler | Refine |\n|---|---|---|---|\n| Krea 2 Turbo anime | 8 / 1 | euler, simple | 4 at 0.25 |\n| Muse by Stable Yogi V4.0 | 16 / 2 | er_sde, beta | 5 at 0.30 |\n\nStart near 1 MP and let the second stage double it. Krea needs its Qwen3-VL text encoder and the Qwen or Krea VAE.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+        "# Krea 2: two references\n1. Load one person on **Reference 1** and the other on **Reference 2**.\n2. In **Prompt**, write what happens in your own words; \"reference 1\" and \"reference 2\" mean the two pictures.\n\nBoth references sit `beside` the picture with `crop_to_mask` on and boost 2. `aligned` pastes their own background and limbs into the result.\n\n\n## Settings that work (Krea 2)\nChoosing a model on **Model** fills these in.\n\n| Checkpoint | Steps / CFG | Sampler | Refine |\n|---|---|---|---|\n| Krea 2 Turbo anime | 8 / 1 | euler, simple | 4 at 0.25 |\n| Muse by Stable Yogi V4.0 | 16 / 2 | er_sde, beta | 5 at 0.30 |\n\nStart near 1 MP and let the second stage double it. Krea needs its Qwen3-VL text encoder and the Qwen or Krea VAE.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280\u00d7720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `\u25b82` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+      ]
+    },
+    {
+      "id": 27,
+      "type": "PROMPTFORGE_V2_IMAGE_REFERENCES",
+      "pos": [
+        440,
+        856
+      ],
+      "size": [
+        980,
+        1022
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "outputs": [
+        {
+          "name": null,
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            20
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "links": [
+            21
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "image_c",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "image_d",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 4
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            22
+          ],
+          "slot_index": 5
+        },
+        {
+          "name": "mask_b",
+          "type": "MASK",
+          "links": [
+            23
+          ],
+          "slot_index": 6
+        },
+        {
+          "name": "mask_c",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 7
+        },
+        {
+          "name": "mask_d",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 8
+        }
+      ],
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 2,
+          "slot_index": 0
+        },
+        {
+          "name": "extra_images",
+          "type": "IMAGE",
+          "link": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFERENCES"
+      },
+      "widgets_values": [
+        "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"face, hair and neck\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_2.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"face, hair and neck\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}]",
+        "mask only",
+        0.15,
+        8,
+        4,
+        false,
+        false,
+        0.5,
+        "auto"
+      ]
+    },
+    {
+      "id": 28,
+      "type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
+      "pos": [
+        1880,
+        856
+      ],
+      "size": [
+        340,
+        514
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "outputs": [
+        {
+          "name": null,
+          "type": "PROMPTFORGE_V2_PIPE",
+          "links": [
+            7
+          ],
+          "slot_index": 0
+        }
+      ],
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "PROMPTFORGE_V2_PIPE",
+          "link": 6,
+          "slot_index": 0
+        },
+        {
+          "name": "image_in",
+          "type": "IMAGE",
+          "link": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE"
+      },
+      "widgets_values": [
+        "",
+        false,
+        ""
       ]
     }
   ],
   "links": [
     [
       1,
+      1,
+      0,
+      4,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      2,
+      4,
+      0,
+      27,
+      0,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      3,
+      27,
+      0,
+      11,
+      1,
+      "PROMPTFORGE_V2_PIPE"
+    ],
+    [
+      4,
       11,
       0,
       2,
@@ -1794,23 +1587,7 @@
       "PROMPTFORGE_V2_PIPE"
     ],
     [
-      2,
-      1,
-      1,
-      2,
-      1,
-      "MODEL"
-    ],
-    [
-      3,
-      1,
-      2,
-      2,
-      2,
-      "CLIP"
-    ],
-    [
-      4,
+      5,
       2,
       0,
       3,
@@ -1818,458 +1595,194 @@
       "PROMPTFORGE_V2_PIPE"
     ],
     [
-      5,
-      2,
-      1,
-      3,
-      1,
-      "MODEL"
-    ],
-    [
       6,
-      2,
-      2,
       3,
-      2,
-      "CLIP"
+      0,
+      28,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ],
     [
       7,
-      1,
+      28,
       0,
-      4,
+      13,
       0,
       "PROMPTFORGE_V2_PIPE"
     ],
     [
       8,
-      1,
-      1,
-      4,
-      1,
-      "MODEL"
+      13,
+      0,
+      14,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ],
     [
       9,
-      4,
+      14,
       0,
-      5,
+      15,
       0,
       "PROMPTFORGE_V2_PIPE"
     ],
     [
       10,
-      5,
+      15,
       0,
-      6,
+      17,
       0,
       "PROMPTFORGE_V2_PIPE"
     ],
     [
       11,
-      5,
-      1,
-      7,
+      17,
       0,
-      "IMAGE"
+      16,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ],
     [
       12,
-      6,
+      16,
       0,
-      7,
-      1,
+      18,
+      0,
       "PROMPTFORGE_V2_PIPE"
     ],
     [
       13,
-      7,
-      1,
-      8,
+      18,
       0,
-      "MASK"
+      19,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ],
     [
       14,
-      6,
-      1,
-      9,
+      19,
       0,
-      "IMAGE"
+      24,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ],
     [
       15,
-      7,
+      24,
       0,
-      9,
-      1,
+      20,
+      0,
       "PROMPTFORGE_V2_PIPE"
     ],
     [
       16,
-      9,
-      1,
-      10,
+      20,
       0,
-      "MASK"
+      21,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ],
     [
       17,
-      5,
-      1,
-      11,
+      21,
       0,
-      "IMAGE"
+      25,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ],
     [
       18,
-      9,
+      25,
       0,
-      11,
-      1,
+      22,
+      0,
       "PROMPTFORGE_V2_PIPE"
     ],
     [
       19,
-      6,
-      1,
-      11,
-      2,
-      "IMAGE"
+      22,
+      0,
+      23,
+      0,
+      "PROMPTFORGE_V2_PIPE"
     ],
     [
       20,
-      8,
-      0,
-      11,
-      3,
-      "MASK"
-    ],
-    [
-      21,
-      10,
-      0,
-      11,
-      4,
-      "MASK"
-    ],
-    [
-      22,
-      3,
-      0,
-      13,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      23,
-      13,
-      0,
-      14,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      25,
-      13,
-      1,
-      14,
-      2,
-      "STRING"
-    ],
-    [
-      26,
-      14,
-      0,
-      15,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
       27,
-      14,
       1,
-      15,
-      1,
-      "STRING"
-    ],
-    [
-      28,
-      15,
+      11,
       0,
-      16,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      29,
-      3,
-      1,
-      16,
-      1,
-      "MODEL"
-    ],
-    [
-      30,
-      13,
-      1,
-      16,
-      2,
-      "STRING"
-    ],
-    [
-      31,
-      3,
-      2,
-      16,
-      3,
-      "CLIP"
-    ],
-    [
-      32,
-      1,
-      3,
-      16,
-      4,
-      "VAE"
-    ],
-    [
-      33,
-      4,
-      1,
-      16,
-      5,
-      "LATENT"
-    ],
-    [
-      34,
-      16,
-      0,
-      17,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      35,
-      17,
-      0,
-      18,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      36,
-      16,
-      1,
-      18,
-      1,
-      "CONDITIONING"
-    ],
-    [
-      37,
-      16,
-      2,
-      18,
-      2,
-      "CONDITIONING"
-    ],
-    [
-      38,
-      16,
-      3,
-      18,
-      3,
-      "LATENT"
-    ],
-    [
-      39,
-      3,
-      1,
-      18,
-      4,
-      "MODEL"
-    ],
-    [
-      40,
-      18,
-      0,
-      19,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      41,
-      18,
-      1,
-      19,
-      1,
-      "LATENT"
-    ],
-    [
-      42,
-      24,
-      0,
-      20,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      43,
-      1,
-      3,
-      20,
-      1,
-      "VAE"
-    ],
-    [
-      44,
-      24,
-      1,
-      20,
-      2,
-      "LATENT"
-    ],
-    [
-      45,
-      20,
-      0,
-      21,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      46,
-      20,
-      1,
-      21,
-      1,
       "IMAGE"
     ],
     [
-      47,
       21,
-      0,
-      22,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      48,
-      22,
-      0,
-      23,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      49,
-      19,
-      0,
-      24,
-      0,
-      "PROMPTFORGE_V2_PIPE"
-    ],
-    [
-      50,
-      19,
-      1,
-      24,
+      27,
       2,
-      "LATENT"
+      11,
+      2,
+      "IMAGE"
     ],
     [
-      51,
-      20,
-      0,
-      25,
-      0,
-      "PROMPTFORGE_V2_PIPE"
+      22,
+      27,
+      5,
+      11,
+      3,
+      "MASK"
+    ],
+    [
+      23,
+      27,
+      6,
+      11,
+      4,
+      "MASK"
     ]
   ],
   "groups": [
     {
-      "title": "01 Models & LoRAs",
+      "title": "01 Model & LoRAs",
       "bounding": [
-        24,
-        0,
-        999,
-        1510
+        10,
+        -24,
+        1879,
+        728
       ],
-      "color": "#2a4a6b",
-      "font_size": 24,
-      "flags": {}
+      "color": "#3f5159",
+      "font_size": 24
     },
     {
       "title": "02 Intent & References",
       "bounding": [
-        1457,
-        0,
-        2500,
-        1658
+        10,
+        792,
+        2240,
+        2518
       ],
-      "color": "#27564f",
-      "font_size": 24,
-      "flags": {}
+      "color": "#3f5159",
+      "font_size": 24
     },
     {
-      "title": "03 Prompt & Review",
+      "title": "03 Render",
       "bounding": [
-        3987,
-        0,
-        480,
-        1354
+        10,
+        3398,
+        2400,
+        774
       ],
-      "color": "#3a5a2a",
-      "font_size": 24,
-      "flags": {}
+      "color": "#3f5159",
+      "font_size": 24
     },
     {
-      "title": "04 Format & Sampling",
+      "title": "04 Output",
       "bounding": [
-        4497,
-        0,
-        432,
-        1146
+        10,
+        4260,
+        2180,
+        1243
       ],
-      "color": "#6b5527",
-      "font_size": 24,
-      "flags": {}
-    },
-    {
-      "title": "06 Encode & Sample",
-      "bounding": [
-        24,
-        1704,
-        971,
-        735
-      ],
-      "color": "#6b2f2f",
-      "font_size": 24,
-      "flags": {}
-    },
-    {
-      "title": "07 Refine & Decode",
-      "bounding": [
-        1457,
-        1704,
-        992,
-        736
-      ],
-      "color": "#5a2f6b",
-      "font_size": 24,
-      "flags": {}
-    },
-    {
-      "title": "09 Inspect & Save",
-      "bounding": [
-        4497,
-        1704,
-        960,
-        1670
-      ],
-      "color": "#2f5a6b",
-      "font_size": 24,
-      "flags": {}
+      "color": "#3f5159",
+      "font_size": 24
     }
   ],
   "config": {},

@@ -3,6 +3,7 @@ import json
 import math
 import random
 import re
+import time
 import uuid
 
 from . import h3_runs
@@ -145,6 +146,10 @@ def writer_brief(pipe, index, clips, overlap):
             lines.append("The video cuts to a new scene here: open it fresh, with its own first shot, and carry over only what holds for every part.")
         else:
             lines.append("The video so far ended with: " + story_note(clips[-1]["artifacts"]["text"])[1])
+            # the join is read as one movement only when this part opens inside it: same cycle depth, rhythm, lean and grip
+            lines.append("Open this part on a motion already under way: the first frame continues the same movement at the exact point the last shot ended — same phase of the movement "
+                         "(mid pull-back, or driving in), same depth, same rhythm, same body lean and grip. The camera does not reset and the bodies do not settle; "
+                         "the movement runs straight through the join at the same speed, so the two clips read as one take. Name that phase in the opening sentence.")
             sound = _SOUND.search(clips[-1]["artifacts"]["text"])
             if sound and not part.get("sound"):
                 lines.append("The sound runs on without a break. Keep the same background sounds at the same loudness, named as here, and only add the sounds of the new actions: "
@@ -185,22 +190,36 @@ def remembered_frames(pipe, previous):
     wanted = pipe["settings"].get("continuity", {}).get("memory_frames", 0)
     if pipe["settings"].get("references", {}).get("mode") != "ref2v":
         return []
-    room = 9 - len(pipe["artifacts"].get("reference_images") or [])
-    # the first and last frames say most: the layout before the camera moved, and where it stopped
-    kept = [name for name in ("first", "last", "middle")[:max(0, min(wanted, room))] if name in previous["artifacts"].get("memory", {})]
+    base = len(pipe["artifacts"].get("reference_images") or []) - int(pipe["settings"]["references"].get("memory_count", 0))
+    room = 9 - base
+    # the last frame says most: it is where this clip starts from; the first shows the layout before the camera moved
+    kept = [name for name in ("last", "first", "middle")[:max(0, min(wanted, room))] if name in previous["artifacts"].get("memory", {})]
     return [(name, previous["artifacts"]["memory"][name]) for name in ("first", "middle", "last") if name in kept]
 
 
 def with_memory(pipe, remembered):
-    """The pipe with frames of the part before as further reference pictures."""
+    """The pipe with frames of the part before as further reference pictures.
+
+    Memory frames replace the ones from the part before: carrying them forward
+    makes every later part encode more pictures, which grows the encode cost
+    and the conditioning until H3's nine-picture limit is reached.
+    """
+    # the base references are the ones the user chose; memory frames from the
+    # previous part were appended last and are dropped before adding this part's
+    prior = int(pipe["settings"]["references"].get("memory_count", 0))
     images = list(pipe["artifacts"].get("reference_images") or [])
     described = list(pipe["settings"]["references"].get("descriptions", []))
+    if prior:
+        images = images[:-prior]
+        described = described[:-prior]
     for moment, picture in remembered:
         images.append(picture)
         described.append({"name": f"{moment} frame of the clip before", "kind": "image", "index": len(images), "memory": True,
                           "description": f"the {moment} frame of the clip before this one, from this same video: the same people, place, objects, positions, clothes "
                                          "and light. Not a new person and not a new scene; keep everything it shows where and how it is."})
-    return evolve(pipe, section="references", settings=dict(pipe["settings"]["references"], descriptions=described), artifacts={"reference_images": images})
+    return evolve(pipe, section="references",
+                  settings=dict(pipe["settings"]["references"], descriptions=described, memory_count=len(remembered)),
+                  artifacts={"reference_images": images})
 
 
 def anchor_color(images, anchor, overlap):
@@ -362,29 +381,54 @@ def written(working, part, brief, writer_model, seed):
     writer_pipe = evolve(writer_pipe, section="prompt", settings=dict(prompt, brief=brief),
                          invalidate=("writer",))
     writer_pipe = H3PromptWriter.execute(writer_pipe, writer_model=writer_model, seed=seed % 2**32, **working["settings"].get("writer_options", {})).args[0]
-    comfy.model_management.unload_all_models()
-    comfy.model_management.soft_empty_cache()
+    if working["settings"].get("writer_llm", {}).get("llm_backend") != "api":
+        comfy.model_management.unload_all_models()
+        comfy.model_management.soft_empty_cache()
     return evolve(working, section="prompt", settings=prompt, artifacts={"text": require(writer_pipe, "text"),
                   "writer": writer_pipe["artifacts"]["writer"]})
 
 
-def render(pipe, working, seed, keep_first_pass):
+def render(pipe, working, seed, keep_first_pass, node_id=None, label=""):
     """Encodes and samples one part: its latents by name."""
     from . import h3
     sampling = pipe["settings"]["sampling"]
+    t0 = time.perf_counter()
     working = h3.retry_unloaded("encoding", lambda: h3.encode(working))
+    t_encode = time.perf_counter() - t0
+    # the live preview is built in: the sampler sends frames to the node running the
+    # sequence (the Director), at the preview settings on the pipe
+    preview = pipe["settings"].get("preview") or {}
+    if node_id is not None and preview.get("enabled", True):
+        from .. import preview_override, preview_decoder
+        model = working["artifacts"]["model"]
+        frames = int(preview.get("preview_frames", 0))
+        patched = preview_override.apply(model, node_id, label="Director",
+                                         max_resolution=int(preview.get("max_resolution", 512)),
+                                         quality=int(preview.get("preview_quality", 80)),
+                                         suppress_default=True,
+                                         frames=frames if frames > 0 else 4096,  # 0 = every frame
+                                         fps=int(preview.get("preview_fps", 12)),
+                                         tiny_vae=preview.get("tiny_vae") or preview_decoder.default_decoder())
+        working = evolve(working, artifacts={"model": patched})
     # the text encoder is the biggest resident model; drop it before sampling/decode
     working = evolve(working, invalidate=("clip",))
     comfy.model_management.unload_all_models()
     comfy.model_management.soft_empty_cache(force=True)
+    t1 = time.perf_counter()
     working = h3.sample(working, **dict(sampling["first"], seed=seed))
+    t_sample = time.perf_counter() - t1
     tensors = {}
+    t_refine = 0.0
     if pipe["settings"].get("upscale", {}).get("enabled", False):
         if keep_first_pass:
             tensors["first_video"], tensors["first_audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
         working = h3.H3LatentUpscale.execute(working).args[0]
+        t2 = time.perf_counter()
         working = h3.refine_sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
+        t_refine = time.perf_counter() - t2
     tensors["video"], tensors["audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
+    prefix = f"[PromptForge] {label} " if label else "[PromptForge] "
+    print(f"{prefix}render: encode {t_encode:.1f}s, first pass {t_sample:.1f}s" + (f", refine {t_refine:.1f}s" if t_refine else ""), flush=True)
     return working, tensors
 
 
@@ -444,6 +488,8 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         raise ValueError("Connect Parts before Sequence.")
     from . import h3
     h3.checked(pipe)
+    continuity = pipe["settings"].get("continuity", {})
+    print(f"[PromptForge] continuity: {continuity.get('mode')} carried {continuity.get('carried_frames')} {continuity.get('transition')} overlap {continuity.get('overlap_frames')} match {continuity.get('match_levels')} memory {continuity.get('memory_frames', 0)} frames", flush=True)
     plan = pipe["settings"]["parts"]["plan"]
     policy = pipe["settings"]["parts"]["seed_policy"]
     sampling = pipe["settings"]["sampling"]
@@ -485,6 +531,10 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     dtype = None
     for index in range(len(clips), len(plan)):
         comfy.model_management.throw_exception_if_processing_interrupted()
+        # ComfyUI pins model weights from the previous part; release them before the
+        # next encode so the encoder is not reading through accumulated RAM pressure
+        if index:
+            comfy.memory_management.extra_ram_release(psutil.virtual_memory().total)
         part = plan[index]
         previous = clips[-1] if clips else None
         cut = part.get("new_scene", False)
@@ -522,7 +572,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 else:
                     prompted = evolve(working, section="prompt", settings=dict(working["settings"].get("prompt", {}), source="raw"),
                                       artifacts={"text": edited[0], "writer": edited[1]})
-                sampled, tensors = render(pipe, prompted, seed, keep_first)
+                sampled, tensors = render(pipe, prompted, seed, keep_first, node_id, label=f"Part {index + 1}/{len(plan)}")
                 record = {"take": uuid.uuid4().hex, "seed": seed, "text": prompted["artifacts"]["text"],
                           "writer": prompted["artifacts"]["writer"], "approved": not review,
                           "width": sampled["settings"]["format"]["width"], "height": sampled["settings"]["format"]["height"]}
@@ -534,7 +584,9 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 status(f"Part {index + 1}/{len(plan)}: loading the saved take")
                 record, tensors = saved
                 seed, fresh = record["seed"], False
+            t_dec = time.perf_counter()
             decoded = h3.decode(restore(working, record, tensors), **pipe["settings"].get("decode", {}))
+            print(f"[PromptForge] Part {index + 1}/{len(plan)} decode: {time.perf_counter() - t_dec:.1f}s", flush=True)
             # Only decoded clips are retained for resume and continuity: a retained model patcher's refcount would pin
             # staged weights in VRAM, and two decoded clips on the card OOM a 16 GB GPU
             images = decoded["artifacts"]["images"]
@@ -544,6 +596,11 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                              invalidate=("model", "clip", "vae", "audio_vae", "decode_vae", "latent", "positive", "negative", "first_pass_audio"))
             comfy.model_management.unload_all_models()
             comfy.model_management.soft_empty_cache()
+            # a finished part is shown as it decodes: the user watches the clip while the next one is written and sampled
+            if node_id is not None and PromptServer.instance.client_id is not None:
+                video = preview_file(None, decoded, 0, "cut", False)
+                PromptServer.instance.send_sync("promptforge.v2.clip", {"node": str(node_id), "index": index, "video": video},
+                                                PromptServer.instance.client_id)
             # a new scene is a plain cut: nothing overlaps and its colours are its own
             join_overlap = 0 if cut else overlap or continuity.get("overlap_frames", 0)
             transition = "cut" if cut else continuity.get("transition", "crossfade")
@@ -614,8 +671,6 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         memory = {name: new[at:at + 1].clone() for name, at in (("first", 0), ("middle", new.shape[0] // 2), ("last", new.shape[0] - 1))}
         clips.append({**decoded, "artifacts": {**{name: decoded["artifacts"][name] for name in ("audio", "text", "writer", "take")},
                                                "images": ending, "memory": memory, "scene_color": scene_color}})
-        comfy.model_management.unload_all_models()
-        comfy.model_management.soft_empty_cache()
         source = "rendered" if fresh else "saved take"
         report.append(f"Part {index + 1}/{len(plan)}: {'new scene, ' if cut else ''}{source}, {part.get('source', 'raw')}, seed {record['seed']}, "
                       f"{decoded['artifacts']['images'].shape[0] - overlap} new frames")

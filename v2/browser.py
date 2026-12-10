@@ -24,6 +24,7 @@ from PIL import Image, ImageOps
 from server import PromptServer
 
 import folder_paths
+from .. import data_store
 import node_helpers
 
 from .. import image_library
@@ -33,7 +34,7 @@ TEMPLATES = Path(__file__).resolve().parents[1] / "example_workflows" / "v2"
 TEMPLATE_TITLES = {
     "Anima": {"anima_t2i": "Text to Image"},
     "Krea 2": {"krea_t2i": "Text to Image", "krea_edit": "Edit (single reference)", "krea_ref2i_multi": "Ref2I (multi reference)", "krea_transfer": "Transfer"},
-    "MOSS": {"moss_t2i": "Text to Image"},
+    "MOSS": {"moss_t2i": "Text to Image", "moss_edit": "Edit"},
     "MiniMax H3 Image": {"minimax_t2i": "Text to Image", "minimax_edit": "Edit", "minimax_swap": "Character Swap"},
     "MiniMax H3": {"h3_t2v": "Text to Video", "h3_i2v": "Image to Video", "h3_l2v": "Last Frame to Video", "h3_fl2v": "First and Last Frame to Video",
                    "h3_ref2v": "Reference to Video", "h3_continue_existing": "Continue Existing", "h3_long_video": "Long Video in Parts"},
@@ -66,7 +67,7 @@ def _resolve(name, rel):
 
 
 def _store():
-    return Path(folder_paths.get_user_directory()) / "promptforge" / "browser_meta.json"
+    return data_store.path("browser_meta.json")
 
 
 def _read():
@@ -318,10 +319,10 @@ def _delete_view(name, rel, query, kind, before, dry_run):
         raise ValueError("Folder not found.")
     files = [entry for entry in listing["files"] if before is None or entry["mtime"] <= before]
     media = [entry for entry in files if entry["kind"] != "other"]
-    counts = {"files": len(media), "bytes": sum(entry["size"] for entry in media), "kept": len(files) - len(media)}
+    counts = {"files": len(files), "bytes": sum(entry["size"] for entry in files), "kept": 0}
     if dry_run:
         return {**counts, "before": time.time()}
-    deleted, failed = _delete_files(name, [entry["path"] for entry in media])
+    deleted, failed = _delete_files(name, [entry["path"] for entry in files])
     if not query and kind == "all":
         _, base = _resolve(name, rel)
         # folders the deletion emptied go too; the one being viewed stays

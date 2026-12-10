@@ -119,7 +119,7 @@ async function previewFocus(node, item) {
 
 export function focusControls(node, item, index, redraw) {
   const box = element("div");
-  box.style.cssText = "display:flex;flex-direction:column;gap:4px";
+  box.style.cssText = "display:flex;flex-direction:column;gap:4px;min-width:0";
   const set = (changes) => {
     const items = read(node);
     Object.assign(items[index], changes);
@@ -128,12 +128,14 @@ export function focusControls(node, item, index, redraw) {
   };
   const labelled = (text, control) => {
     const label = element("label");
-    label.style.cssText = "display:flex;gap:5px;align-items:center;justify-content:space-between;white-space:nowrap";
-    label.append(element("span", { textContent: text }), control);
+    label.style.cssText = "display:flex;gap:5px;align-items:center;justify-content:space-between;white-space:nowrap;min-width:0";
+    const caption = element("span", { textContent: text });
+    caption.style.cssText = "overflow:hidden;text-overflow:ellipsis";
+    label.append(caption, control);
     return label;
   };
   const preset = element("select");
-  preset.style.cssText = `${CONTROL};flex:1`;
+  preset.style.cssText = `${CONTROL};flex:1;max-width:100%`;
   for (const [value, title] of FOCUS) preset.append(new Option(title, value));
   const current = item.focus || "";
   const own = item.focus_own || (current && !FOCUS.some(([value]) => value === current));
@@ -153,11 +155,11 @@ export function focusControls(node, item, index, redraw) {
   // remembered without a redraw, which would rebuild the card under the pointer
   summary.addEventListener("click", () => { const items = read(node); items[index].focus_open = !details.open; write(node, items); });
   const grid = element("div");
-  grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding-top:4px";
+  grid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;padding-top:4px;overflow:hidden";
   const crop = element("input", { type: "checkbox", checked: item.focus_crop !== false });
   crop.addEventListener("change", () => set({ focus_crop: crop.checked }));
   const background = element("select");
-  background.style.cssText = CONTROL;
+  background.style.cssText = `${CONTROL};width:100%;max-width:100%`;
   for (const [value, title] of [["keep", "keep (crop only)"], ["grey", "cut out on grey"], ["white", "cut out on white"], ["black", "cut out on black"]]) background.append(new Option(title, value));
   background.value = item.focus_background || "keep";
   background.addEventListener("change", () => set({ focus_background: background.value }));
@@ -166,13 +168,13 @@ export function focusControls(node, item, index, redraw) {
   const numbers = background.value === "keep" ? FOCUS_NUMBERS.filter(([name]) => name !== "focus_grow" && name !== "focus_feather") : FOCUS_NUMBERS;
   for (const [name, title, fallback, step] of numbers) {
     const input = element("input", { type: "number", step, value: item[name] ?? fallback });
-    input.style.cssText = `${CONTROL};width:72px`;
+    input.style.cssText = `${CONTROL};width:100%`;
     input.addEventListener("change", () => set({ [name]: input.value === "" ? fallback : Number(input.value) }));
     grid.append(labelled(title, input));
   }
   details.append(summary, grid);
   const preview = element("button", { type: "button", textContent: "Preview what the model receives" });
-  preview.style.cssText = `${CONTROL};cursor:pointer`;
+  preview.style.cssText = `${CONTROL};cursor:pointer;width:100%;max-width:100%`;
   preview.addEventListener("click", () => previewFocus(node, read(node)[index]));
   box.append(details, preview);
   return box;
@@ -404,10 +406,12 @@ function append(node, kind, file) {
 }
 
 // dropped and pasted files go to the lane of their own type
-async function addFiles(node, files, redraw) {
+async function addFiles(node, files, redraw, kinds = LANES.map(([name]) => name)) {
   for (const file of files) {
+    const kind = file.type.startsWith("video") ? "video" : file.type.startsWith("audio") ? "audio" : "image";
+    if (!kinds.includes(kind)) continue;
     const path = await upload(file);
-    append(node, file.type.startsWith("video") ? "video" : file.type.startsWith("audio") ? "audio" : "image", path);
+    append(node, kind, path);
   }
   redraw();
 }
@@ -436,7 +440,8 @@ function pickFromMedia(node, kind, redraw) {
   picker.addEventListener("change", async () => { for (const file of picker.files || []) added(await upload(file), status); });
 }
 
-export function referenceBoard(node) {
+export function referenceBoard(node, options = {}) {
+  const kinds = options.kinds || LANES.map(([name]) => name);
   const root = element("div");
   root.style.cssText = "position:relative;width:100%;height:100%;min-width:0;overflow:hidden;contain:layout paint;border-radius:8px;background:linear-gradient(180deg,#0006,#0002)";
   const list = element("div");
@@ -450,14 +455,14 @@ export function referenceBoard(node) {
   root.addEventListener("drop", async (event) => {
     if (!event.dataTransfer.files.length) return;
     event.preventDefault();
-    await addFiles(node, event.dataTransfer.files, redraw);
+    await addFiles(node, event.dataTransfer.files, redraw, kinds);
   });
-  pasteNode(node, root, ["image", "video", "audio"], (files) => addFiles(node, files, redraw));
+  pasteNode(node, root, kinds, (files) => addFiles(node, files, redraw, kinds));
 
   const redraw = () => {
     list.replaceChildren();
     const items = read(node);
-    for (const [kind, lane, accept] of LANES) {
+    for (const [kind, lane, accept] of LANES.filter(([name]) => kinds.includes(name))) {
       const group = element("div");
       group.style.cssText = "display:flex;flex-direction:column;gap:6px;border:1px solid #fff2;border-radius:9px;padding:6px;background:#ffffff08";
       const head = element("div");
@@ -488,7 +493,8 @@ export function referenceBoard(node) {
       group.append(grid, entries.length ? hint : hint);
       list.append(group);
     }
-    const note = element("div", { textContent: "Order sets <Picture N>, <Video N> and <Audio N>. Drag a card to reorder." });
+    const tags = [["image", "<Picture N>"], ["video", "<Video N>"], ["audio", "<Audio N>"]].filter(([name]) => kinds.includes(name)).map(([, tag]) => tag).join(", ");
+    const note = element("div", { textContent: `Order sets ${tags}. Drag a card to reorder.` });
     note.style.cssText = "font:11px sans-serif;opacity:.55;text-align:center";
     list.append(note);
   };

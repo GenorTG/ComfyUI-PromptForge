@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 // Prompt Writer presets: the model and how it writes. The chooser sits in the panel under the settings, so the node keeps its height.
-const NODES = ["PROMPTFORGE_V2_IMAGE_PROMPT_WRITER", "PROMPTFORGE_V2_H3_PROMPT_WRITER"];
+const NODES = ["PROMPTFORGE_V2_IMAGE_PROMPT_WRITER", "PROMPTFORGE_V2_H3_PROMPT_WRITER", "PROMPTFORGE_V2_H3_WRITER_SETTINGS"];
 const FIELDS = ["temperature", "top_p", "top_k", "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "max_tokens", "retries", "checks",
   "agentic", "revisions", "length_words", "llm_quantization", "llm_context_size"];
 const TAGS = /^(\s*\[[^\]]+\])+\s*/;
@@ -99,12 +99,59 @@ export function writerPresetChooser(node) {
 }
 
 function addChooser(node) {
-  const text = node.promptforgeV2Output;
-  const host = text?.parentElement;
-  if (!host || host.querySelector(".pfwp")) return !!host;
-  const { bar, note } = writerPresetChooser(node);
-  host.insertBefore(note, text);
-  host.insertBefore(bar, note);
+  if (node.promptforgeWriterPresetChooser) return true;
+  node.promptforgeWriterPresetChooser = true;
+  let presets = {};
+  const labelOf = (key) => presets[key]?.label || key;
+  const keyOf = (label) => Object.keys(presets).find((key) => labelOf(key) === label) || "";
+  const pick = node.addWidget("combo", "saved writer preset", "", (label) => {
+    const preset = presets[keyOf(label)];
+    if (!preset) return;
+    const missing = apply(node, preset);
+    say(preset.label || keyOf(label), `${preset.source || "applied"}${missing}`);
+  }, { values: [] });
+  pick.serialize = false;
+  const fill = (selected = "") => {
+    const labels = Object.keys(presets).map(labelOf);
+    pick.options.values = labels;
+    const wanted = selected ? labelOf(selected) : labelOf(keyOf(pick.value));
+    pick.value = labels.includes(wanted) ? wanted : (labels[0] || "");
+    remove.disabled = !presets[keyOf(pick.value)]?.user;
+    node.setDirtyCanvas?.(true, true);
+  };
+  const say = (summary, detail = "") => {
+    const toast = app.extensionManager?.toast;
+    if (toast) toast.add({ severity: "info", summary, detail, life: 4000 });
+    else console.info(`[PromptForge] ${summary}: ${detail}`);
+  };
+  const save = node.addWidget("button", "Save writer preset", null, async () => {
+    const name = window.prompt("Name for this writer preset", presets[keyOf(pick.value)]?.user ? presets[keyOf(pick.value)].label : "");
+    if (!name?.trim()) return;
+    const core = String(widget(node, "writer_llm")?.value || "").replace(TAGS, "").replace(SIZE, "").trim();
+    const settings = {};
+    for (const field of FIELDS) if (widget(node, field)) settings[field] = widget(node, field).value;
+    const response = await api.fetchApi("/promptforge/v2/writer-presets", { method: "POST", body: JSON.stringify({ name: name.trim(), settings, model: core ? [core] : [] }) });
+    const answer = await response.json();
+    if (!response.ok) return say("Writer preset", answer.error || "Could not save the preset.");
+    presets = answer.presets;
+    fill(answer.key);
+    say("Writer preset", `Saved "${name.trim()}".`);
+  });
+  save.serialize = false;
+  const remove = node.addWidget("button", "Delete writer preset", null, async () => {
+    const key = keyOf(pick.value);
+    if (!presets[key]?.user) return say("Writer preset", "Pick one of your saved presets first.");
+    const response = await api.fetchApi(`/promptforge/v2/writer-presets?key=${encodeURIComponent(key)}`, { method: "DELETE" });
+    if (!response.ok) return say("Writer preset", "Could not delete the preset.");
+    presets = (await response.json()).presets;
+    fill("");
+    say("Writer preset", "Deleted.");
+  });
+  remove.serialize = false;
+  fetchPresets().then((data) => { presets = data; fill(""); });
+  const size = node.computeSize?.();
+  if (size && (node.size?.[1] || 0) < size[1]) node.setSize?.([node.size[0], size[1]]);
+  node.setDirtyCanvas?.(true, true);
   return true;
 }
 

@@ -19,6 +19,8 @@ import os
 import re
 import struct
 import time
+import urllib.error
+import urllib.request
 from collections import Counter
 from pathlib import Path
 
@@ -553,7 +555,7 @@ def _output_cap(preset, video_seconds=5):
     """Hard output cap for a preset, so a compact family does not get a 2000-word prompt."""
     key = (preset or "").lower()
     if "minimax" in key or "h3" in key:
-        return 1100 if video_seconds > 10 else 900  # the action brief asks for 650-900 words
+        return 1800 if video_seconds > 10 else 1400  # the action brief asks for at least 900 words
     return OUTPUT_CAPS.get(key, 0)
 
 
@@ -1105,6 +1107,9 @@ PRESET_OPTIONS = ["auto"] + _PRESETS
 MODE_OPTIONS = ["text_only", "inputs"]
 QUANT_OPTIONS = ["auto", "fp16", "q8", "q6", "q5", "q4"]
 GGUF_QUANT_ORDER = ("q8", "q6", "q5", "q4")
+# fit-check outcomes remembered per model: the first picture call with the video models staged coarsens the quant,
+# and a later text-only call with free VRAM would flip back to the slow finer quant and reload it; keep the coarse decision
+_GGUF_QUANT_MEMO = {}
 
 
 def _gguf_quant_order(quantization, quant_files):
@@ -2024,6 +2029,101 @@ except Exception:
     pass
 
 
+# ---------------- external writer API ----------------
+API_BACKENDS = ["local", "api"]
+API_TYPES = ["auto", "chat completions", "anthropic"]
+
+
+def _api_config(backend="local", url="", key="", kind="auto", model="auto", custom=""):
+    return {"llm_backend": backend if backend in API_BACKENDS else "local", "api_url": (url or "").strip(),
+            "api_key": (key or "").strip(), "api_type": kind if kind in API_TYPES else "auto",
+            "api_model": (model or "auto").strip() or "auto", "api_model_custom": (custom or "").strip()}
+
+
+def _api_kind(url, kind):
+    return "anthropic" if kind == "anthropic" or kind == "auto" and "anthropic" in (url or "").lower() else "chat completions"
+
+
+def _api_endpoint(url, kind, target):
+    base = (url or "").strip().rstrip("/")
+    if not base:
+        raise ValueError("[PromptForge] set the API endpoint URL.")
+    for suffix in ("/chat/completions", "/messages", "/models"):
+        if base.endswith(suffix):
+            base = base[:-len(suffix)]
+            break
+    return base + ("/" if base.endswith("/v1") else "/v1/") + target
+
+
+def _api_headers(kind, key):
+    headers = {"Content-Type": "application/json"}
+    if kind == "anthropic":
+        if key:
+            headers["x-api-key"] = key
+        headers["anthropic-version"] = "2023-06-01"
+    elif key:
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
+def _api_post(url, kind, key, payload, timeout=300):
+    request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=_api_headers(kind, key), method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:1200]
+        raise ValueError(f"[PromptForge] API request failed ({exc.code}): {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise ValueError(f"[PromptForge] cannot reach the API endpoint: {exc.reason}") from exc
+    try:
+        data = json.loads(body)
+    except ValueError as exc:
+        raise ValueError(f"[PromptForge] the API did not return JSON: {body[:500]}") from exc
+    if isinstance(data, dict) and data.get("error"):
+        error = data["error"]
+        message = error.get("message") if isinstance(error, dict) else error
+        raise ValueError(f"[PromptForge] API error: {message}")
+    return data
+
+
+def _api_models(url, key, kind):
+    kind = _api_kind(url, kind)
+    # a model list is a plain GET
+    endpoint = _api_endpoint(url, kind, "models")
+    request = urllib.request.Request(endpoint, headers=_api_headers(kind, key), method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            data = json.loads(response.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:1200]
+        raise ValueError(f"[PromptForge] could not load models ({exc.code}): {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise ValueError(f"[PromptForge] cannot reach the API endpoint: {exc.reason}") from exc
+    items = data.get("data") if isinstance(data, dict) else data
+    if isinstance(items, dict):
+        items = items.get("data") or items.get("models") or []
+    models = []
+    for item in items if isinstance(items, list) else []:
+        name = item.get("id") or item.get("name") or item.get("model") if isinstance(item, dict) else item
+        if name and name not in models:
+            models.append(str(name))
+    return sorted(models), kind
+
+
+try:
+    @PromptServer.instance.routes.post("/promptforge/api/models")
+    async def _promptforge_api_models(request):
+        data = await request.json()
+        try:
+            models, kind = await asyncio.to_thread(_api_models, data.get("url", ""), data.get("key", ""), data.get("type", "auto"))
+        except Exception as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response({"models": models, "kind": kind})
+except Exception:
+    pass
+
+
 class PROMPTFORGE_PromptEnhancer:
     # a dict keeps the loaded writer between calls (one writer run makes several); None unloads it after every call
     resident = None
@@ -2037,7 +2137,7 @@ class PROMPTFORGE_PromptEnhancer:
                    "200 tags, H3 by clip length). Set length_words to override the cap. REQUEST returns the exact text sent to the writer.")
 
     @classmethod
-    def VALIDATE_INPUTS(cls, enhancement_preset=None):
+    def VALIDATE_INPUTS(cls, enhancement_preset=None, **kwargs):
         if enhancement_preset in (None, "auto"):
             return True
         if modern_preset(enhancement_preset) in _PRESETS:
@@ -2082,6 +2182,12 @@ class PROMPTFORGE_PromptEnhancer:
                 "action": ("PROMPTFORGE_ACTION", {"tooltip": "From a PromptForge Action node: a pose, place, camera, light and outfit as a binding brief."}),
                 "use_action": ("BOOLEAN", {"default": True, "tooltip": "Off ignores the connected Action node and writes from your own text alone; use it for custom scenes while the node stays connected."}),
                 "length_words": ("INT", {"default": 0, "min": 0, "max": 10000, "tooltip": "Hard output cap in words (tags for Anima). 0 = automatic for the preset: Krea 460, Krea edit 440, MOSS 580, MOSS edit 240, Qwen 440, Qwen edit 240, Anima 200 tags, H3 750-900. Set a number to override."}),
+                "llm_backend": (API_BACKENDS, {"default": "local", "tooltip": "local runs the model picked on the Model node. api sends the same request to an external chat-completions or Anthropic endpoint and loads no local model."}),
+                "api_url": ("STRING", {"default": "", "tooltip": "Base URL of the external endpoint, for example https://api.openai.com/v1. A full /chat/completions or /messages URL also works."}),
+                "api_key": ("STRING", {"default": "", "tooltip": "API key for the endpoint. Leave empty for a local server that needs none."}),
+                "api_type": (API_TYPES, {"default": "auto", "tooltip": "auto picks Anthropic when the URL contains 'anthropic', otherwise an OpenAI-style chat-completions endpoint."}),
+                "api_model": (["auto"], {"default": "auto", "tooltip": "Model loaded from the endpoint with the button on the node. Pick one here, or type a custom name in the field below."}),
+                "api_model_custom": ("STRING", {"default": "", "tooltip": "A model name typed by hand; wins over the loaded list when it is not empty."}),
             },
         }
 
@@ -2122,12 +2228,22 @@ class PROMPTFORGE_PromptEnhancer:
         action=None,
         use_action=True,
         length_words=0,
+        llm_backend="local",
+        api_url="",
+        api_key="",
+        api_type="auto",
+        api_model="auto",
+        api_model_custom="",
         **kwargs,
     ):
         if enhancement_preset == "auto" and pipe:
             enhancement_preset = _family_preset(pipe.get("family"), any(value is not None for value in (image, image2, image3)), video is not None)
         print("[PromptForge] request received.")
         cfg = model if isinstance(model, dict) else {}
+        api = _api_config(llm_backend, api_url, api_key, api_type, api_model, api_model_custom)
+        if api["llm_backend"] != "api" and cfg.get("llm_backend") == "api":
+            api = _api_config(cfg.get("llm_backend"), cfg.get("api_url"), cfg.get("api_key"), cfg.get("api_type"),
+                              cfg.get("api_model"), cfg.get("api_model_custom"))
         enhancement_preset = modern_preset(enhancement_preset)
         source = cfg.get("source", "safetensors")
         safetensors_model = cfg.get("safetensors_model", "auto")
@@ -2222,31 +2338,29 @@ class PROMPTFORGE_PromptEnhancer:
         }
 
         eff_local = (local_model_path or "").strip()
-        if source == "connected clip":
+        if api["llm_backend"] == "api":
+            # an external endpoint needs no local model, so the Model node's source checks do not apply
+            engine, model_name, clip_for_generate = "api", "", None
+        elif source == "connected clip":
             if clip is None:
                 raise ValueError("[PromptForge] Source is 'connected clip' but no CLIP input is connected.")
             engine = "text_encoder"
             model_name = "auto"
             clip_for_generate = clip
-        elif source == "GGUF":
-            engine = "gguf"
-            model_name = gguf_model
-            clip_for_generate = None
         else:
-            engine = "text_encoder"
-            model_name = safetensors_model
+            engine = "gguf" if source == "GGUF" else "text_encoder"
+            model_name = gguf_model if source == "GGUF" else safetensors_model
             clip_for_generate = None
-
-        if eff_local:
-            is_gguf = eff_local.lower().endswith(".gguf")
-            if source == "GGUF" and not is_gguf:
-                raise ValueError("[PromptForge] Source is GGUF but local_model_path is not a .gguf file.")
-            if source != "GGUF" and is_gguf:
-                raise ValueError("[PromptForge] Source is safetensors but local_model_path points to a .gguf file; select the GGUF source.")
-        elif source == "safetensors" and model_name == "none":
-            raise ValueError("[PromptForge] No safetensors model available; add one to the model dirs or set local_model_path.")
-        elif source == "GGUF" and model_name == "none":
-            raise ValueError("[PromptForge] No GGUF model available; add a .gguf to the model dirs or set local_model_path.")
+            if eff_local:
+                is_gguf = eff_local.lower().endswith(".gguf")
+                if source == "GGUF" and not is_gguf:
+                    raise ValueError("[PromptForge] Source is GGUF but local_model_path is not a .gguf file.")
+                if source != "GGUF" and is_gguf:
+                    raise ValueError("[PromptForge] Source is safetensors but local_model_path points to a .gguf file; select the GGUF source.")
+            elif source == "safetensors" and model_name == "none":
+                raise ValueError("[PromptForge] No safetensors model available; add one to the model dirs or set local_model_path.")
+            elif source == "GGUF" and model_name == "none":
+                raise ValueError("[PromptForge] No GGUF model available; add a .gguf to the model dirs or set local_model_path.")
 
         preset_l = (enhancement_preset or "").lower()
         anima = "anima" in preset_l
@@ -2256,7 +2370,7 @@ class PROMPTFORGE_PromptEnhancer:
         elif short_form:
             minimum = 220
         elif any(word in preset_l for word in ("minimax", "h3")):
-            minimum = 1600 if use_action else 1200
+            minimum = 2200 if use_action else 1600
         elif "edit" in preset_l:
             minimum = 350
         elif any(word in preset_l for word in ("moss", "krea", "qwen", "anima", "pony", "illustrious", "flux", "image")):
@@ -2309,6 +2423,7 @@ class PROMPTFORGE_PromptEnhancer:
                 disable_thinking=True,
                 auto_retry=auto_retry,
                 min_chars=min_chars,
+                api=api,
             )
         answer, thinking, best_answer = "", "", ""
         best_words = best_complete = 0
@@ -2387,7 +2502,12 @@ class PROMPTFORGE_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # Generation dispatch
     # ------------------------------------------------------------------ #
-    def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None):
+    def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None, api=None):
+        if api and api.get("llm_backend") == "api":
+            return self._generate_api(system_prompt=system_prompt, user_prompt=user_prompt, mode=mode, image=image, image2=image2,
+                                      image3=image3, video=video, frame_count=frame_count, max_tokens=max_tokens,
+                                      temperature=temperature, top_p=top_p, top_k=top_k, repetition_penalty=repetition_penalty,
+                                      presence_penalty=presence_penalty, api=api)
         # max_tokens caps the whole reply; thinking_budget is the share of it the reasoning may take
         thinking_budget = 0 if disable_thinking else int(thinking_budget)
         try:
@@ -2417,6 +2537,45 @@ class PROMPTFORGE_PromptEnhancer:
             gc.collect()
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
+
+    def _generate_api(self, system_prompt, user_prompt, mode, image, image2, image3, video, frame_count,
+                      max_tokens, temperature, top_p, top_k, repetition_penalty, presence_penalty, api):
+        model = (api.get("api_model_custom") or "").strip() or (api.get("api_model") or "").strip()
+        if not model or model == "auto":
+            raise ValueError("[PromptForge] pick a model from the API list or enter a custom model name.")
+        url, key = api.get("api_url", ""), api.get("api_key", "")
+        kind = _api_kind(url, api.get("api_type", "auto"))
+        images = self._mode_images(mode, image, image2, image3, video, frame_count) if mode != "text_only" else []
+        data_urls = [self._pil_data_url(im) for im in images]
+        payload = {"model": model, "max_tokens": int(max_tokens), "temperature": float(temperature), "stream": False}
+        if kind == "anthropic":
+            payload["system"] = system_prompt
+            payload["top_p"] = float(top_p)
+            if top_k:
+                payload["top_k"] = int(top_k)
+            payload["messages"] = [{"role": "user", "content": [{"type": "text", "text": user_prompt}] +
+                                    [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data_url.split(",", 1)[1]}}
+                                     for data_url in data_urls]}]
+        else:
+            payload["messages"] = [{"role": "system", "content": system_prompt},
+                                   {"role": "user", "content": user_prompt if not data_urls else
+                                    [{"type": "text", "text": user_prompt}] +
+                                    [{"type": "image_url", "image_url": {"url": data_url}} for data_url in data_urls]}]
+            payload["top_p"] = float(top_p)
+            if repetition_penalty and repetition_penalty != 1.0:
+                payload["frequency_penalty"] = float(repetition_penalty) - 1.0
+            if presence_penalty:
+                payload["presence_penalty"] = float(presence_penalty)
+        print(f"[PromptForge] external writer: {kind} model {model}" + (f" with {len(images)} image(s)" if images else ""), flush=True)
+        data = _api_post(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload)
+        if kind == "anthropic":
+            parts = data.get("content") or []
+            return "".join(part.get("text", "") for part in parts if isinstance(part, dict) and part.get("type") == "text").strip()
+        message = (data.get("choices") or [{}])[0].get("message") or {}
+        content = message.get("content")
+        if isinstance(content, list):
+            return "".join(part.get("text", "") for part in content if isinstance(part, dict)).strip()
+        return (content or message.get("reasoning_content") or "").strip()
 
     # ------------------------------------------------------------------ #
     # GGUF / llama.cpp engine
@@ -2470,20 +2629,26 @@ class PROMPTFORGE_PromptEnhancer:
             print(f"[PromptForge] this request needs about {estimated} tokens; context raised from {int(context_size)} to {n_ctx} so nothing is cut off.")
 
         if entry is not None and quantization == "auto" and int(gpu_layers) < 0:
-            # a finer quant with layers on the CPU writes several times slower than a coarser one held whole (Q8 with pictures on 16 GB: 11 vs 135 tok/s)
-            try:
-                room = torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved()
-            except Exception:
-                room = 0
-            if room and _gguf_memory_estimate(gguf_path, n_ctx, -1, mmproj) > room:
-                # the coarsest local quant when none fits whole: it leaves the fewest layers on the CPU
-                qf = entry.get("quant_files") or {}
-                coarser = [path for key in GGUF_QUANT_ORDER[GGUF_QUANT_ORDER.index(next((k for k in qf if qf[k] == gguf_path.name), "q8")) + 1:]
-                           if (path := _find_gguf(entry, key, download=False, exact=True)) is not None]
-                if coarser:
-                    smaller = next((path for path in coarser if _gguf_memory_estimate(path, n_ctx, -1, mmproj) <= room), coarser[-1])
-                    print(f"[PromptForge] {gguf_path.name} does not fit the free VRAM whole; writing with {smaller.name}.")
-                    gguf_path = smaller
+            remembered = _GGUF_QUANT_MEMO.get(str(gguf_path))
+            if remembered is not None and Path(remembered).is_file():
+                # this model already settled on a coarser quant; keep it instead of re-checking and flipping back to a slower finer one
+                gguf_path = Path(remembered)
+            else:
+                # a finer quant with layers on the CPU writes several times slower than a coarser one held whole (Q8 with pictures on 16 GB: 11 vs 135 tok/s)
+                try:
+                    room = torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved()
+                except Exception:
+                    room = 0
+                if room and _gguf_memory_estimate(gguf_path, n_ctx, -1, mmproj) > room:
+                    # the coarsest local quant when none fits whole: it leaves the fewest layers on the CPU
+                    qf = entry.get("quant_files") or {}
+                    coarser = [path for key in GGUF_QUANT_ORDER[GGUF_QUANT_ORDER.index(next((k for k in qf if qf[k] == gguf_path.name), "q8")) + 1:]
+                               if (path := _find_gguf(entry, key, download=False, exact=True)) is not None]
+                    if coarser:
+                        smaller = next((path for path in coarser if _gguf_memory_estimate(path, n_ctx, -1, mmproj) <= room), coarser[-1])
+                        print(f"[PromptForge] {gguf_path.name} does not fit the free VRAM whole; writing with {smaller.name}.")
+                        _GGUF_QUANT_MEMO[str(gguf_path)] = str(smaller)
+                        gguf_path = smaller
 
         kv_type = _kv_type_value(kv_cache_type)
         flash_types = {"auto": -1, "on": 1, "off": 0}

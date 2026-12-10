@@ -1,6 +1,7 @@
 """V2 intent, local writer adapters and inspectable positive prompt output."""
 import importlib
 import json
+import os
 import math
 import re
 from collections import Counter, OrderedDict
@@ -10,6 +11,7 @@ import gc
 import hashlib
 
 import folder_paths
+from .. import data_store
 from aiohttp import web
 from server import PromptServer
 
@@ -22,11 +24,28 @@ from comfy_api.latest import io, ui
 
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
 from . import lorebook as _lorebook
+from . import auto_loras as auto_lora_library
+from .. import lora_loader
 
 
 Pipe = io.Custom(PIPE)
 Writer = io.Custom("PROMPTFORGE_V2_WRITER_MODEL")
 INVALIDATE = ("text", "writer", "positive", "negative", "latent", "samples", "images", "video", "audio")
+STYLE_CHOICES = ["none", "realistic natural photo", "ultra HD editorial photo", "smartphone candid photo", "35mm film photo", "anime illustration", "3D render", "oil painting"]
+STYLE_TEXT = {
+    "realistic natural photo": "Photographic realism in natural light: real skin with pores and faint blemishes, a smooth flat or softly rounded stomach, a relaxed slightly asymmetric face, brows a little uneven, lips barely parted, a faint half-smile, focused eyes with small catchlights, unfiltered skin, no plastic finish, no perfect symmetry. Natural body weight, soft breasts with slight asymmetry, visible collarbone, a smooth stomach that stays smooth when seated.",
+    "ultra HD editorial photo": "Professional editorial photograph, crisp microdetail, high microcontrast, 85mm lens, controlled soft key light, clean colour, sharp focus on the eyes, natural skin texture. Relaxed slightly asymmetric face, faint half-smile, lips barely parted, no plastic finish.",
+    "smartphone candid photo": "Casual smartphone photo, available light, slight sensor noise and motion blur, candid framing, natural colour, unpolished everyday feel. A caught mid-breath half-smile, relaxed jaw, asymmetric eyes, no posing.",
+    "35mm film photo": "35mm film photograph, Kodak Portra 400, fine grain, soft halation, natural colour, candid moment.",
+    "anime illustration": "2D anime illustration, flat cel shading, crisp linework, simple geometric highlights, limited palette. Translate the reference face shape, eye shape, nose and lips into anime and keep them recognisable.",
+    "3D render": "Clean 3D render, smooth subdivided surfaces, soft area-light shading, crisp antialiased edges.",
+    "oil painting": "Oil painting, visible brushwork, canvas texture, soft blended edges, painterly highlights."
+}
+
+
+_SEX_REQUEST = re.compile(r"(?i)\b(?:sex|cock|penis|pussy|vagina|anal|missionary|doggy|cowgirl)\b")
+
+API_FIELDS = ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom")
 
 
 def _services():
@@ -95,6 +114,33 @@ def validation_issues(text, family=None):
     if re.search(r"\b(?:as an AI|I'm sorry|I am sorry|I refuse|unable to (?:help|assist))\b", masked, re.I):
         issues.append("refusal instead of prompt")
     return issues
+
+
+_PICTURE_TAG = re.compile(r"(?<!<)\bPicture\s+(\d+)\b(?!>)")
+
+
+def _picture_tags(text):
+    """Image edits address the attachments as <Picture n>; repair a bare tag, leave a real one alone."""
+    return _PICTURE_TAG.sub(r"<Picture \1>", text)
+
+
+_KREA_POSE_REQUEST = re.compile(r"(?i)\b(?:keep|same|exact)\b[^.]{0,30}\bpose\b|\bpose\b[^.]{0,30}\b(?:keep|same|exact)\b")
+# an idea that names an act or a position already decides the pose, so the photo's pose is not locked
+_KREA_POSE_CHANGE = re.compile(r"(?i)\b(?:cowgirl|reverse cowgirl|missionary|doggy|spoon\w*|scissor\w*|sex|fuck\w*|riding|rides?|on all fours|on (?:his|her|their) (?:back|stomach|belly|chest)|lying|lies|seated|sitting|sits|kneeling|kneels|bent over|squat\w*)\b")
+_KREA_POSE_WORDS = re.compile(r"(?i)\b(?:seated|sits?|sitting|standing|stands?|upright|lap|knees?|thighs?|hands?|arms?|posture|weight|stance)\b")
+_CAMERA_NOTE_HEAD = "\nCamera, chosen by the user"
+_KREA_CLOTHES = re.compile(r"(?i)\b(?:wears?|wearing|sweater|turtleneck|jeans|denim|dress|bikini|top|pants|shorts|skirt|gloves?|socks?|nude|naked|bare|clothing|garment)\b")
+
+
+def _krea_pose_locked(request):
+    """Only an in-place request that keeps the photo's pose locks it; the camera note's own "keep pose" and an idea that names an act do not."""
+    idea = request.split(_CAMERA_NOTE_HEAD)[0].split(_POSITION_REFERENCE)[0]
+    return bool(_KREA_POSE_REQUEST.search(idea)) and not _KREA_POSE_CHANGE.search(idea)
+
+
+def _krea_pose_break(text):
+    """A pose-changing idea: keep the writer's pose words, but drop its claim that the photo's exact pose stays."""
+    return " ".join(one for one in re.split(r"(?<=[.!?])\s+", text) if not (re.search(r"(?i)\bpose\b", one) and "<Picture" in one))
 
 
 def _strip_context_echo(text):
@@ -435,14 +481,20 @@ def _action_text(action, subjects, notes, camera):
     return "\n".join(lines)
 
 
-def _writer_choice(model, quantization, context_size, local_path, mmproj_path):
+def _writer_choice(model, quantization, context_size, local_path, mmproj_path, backend="local", api_url="", api_key="",
+                   api_type="auto", api_model="auto", api_model_custom=""):
     """The writer model picked on a Prompt Writer node; empty means the default, found when the model is needed."""
     return {"model": model or "", "quantization": quantization or "auto", "context_size": int(context_size or 0),
-            "local_model_path": local_path or "", "mmproj_path": mmproj_path or ""}
+            "local_model_path": local_path or "", "mmproj_path": mmproj_path or "",
+            "llm_backend": backend if backend in ("local", "api") else "local", "api_url": (api_url or "").strip(),
+            "api_key": (api_key or "").strip(), "api_type": api_type or "auto",
+            "api_model": (api_model or "auto").strip() or "auto", "api_model_custom": (api_model_custom or "").strip()}
 
 
 def _model_label(config):
     """What to call the writer model in a report: the picked entry without its status tags, or the connected encoder."""
+    if config.get("llm_backend") == "api":
+        return "api: " + ((config.get("api_model_custom") or "").strip() or config.get("api_model") or "auto")
     name = config.get("local_model_path") or config.get("gguf_model" if config.get("source") == "GGUF" else "safetensors_model") or ""
     name = re.sub(r"^(?:\[[^\]]*\]\s*)+", "", str(name)).strip()
     return name or ("the connected text encoder" if config.get("clip") is not None else "unknown")
@@ -453,8 +505,12 @@ def writer_from_pipe(pipe, clip=None):
     choice = pipe["settings"].get("writer_llm")
     if not choice:
         return None
+    if choice.get("llm_backend") == "api":
+        # the endpoint needs no local model, so its picker is never resolved or downloaded
+        return {"source": "api", **{name: choice.get(name, "") for name in API_FIELDS}}
     config, _ = _services().PROMPTFORGE_Model().build(choice["model"] or _services()._DEFAULT_MODEL, choice["quantization"], choice["context_size"], choice["local_model_path"], choice["mmproj_path"],
                                                       clip=clip if clip is not None else pipe["artifacts"].get("writer_clip"))
+    config.update({name: choice.get(name, config.get(name)) for name in API_FIELDS})
     return config
 
 
@@ -504,7 +560,8 @@ class ImagePrompt(io.ComfyNode):
                                    tooltip="Where the negative goes. Encoder only: it is encoded exactly as written into the negative embedding, which a sampler with cfg above 1 uses, "
                                            "and the writer never sees it. Writer only: the writer keeps it out of the scene and nothing is encoded. Both: the writer gets it and so does the encoder. "
                                            "At cfg 1 the encoded negative has no effect unless NAG is on."),
-                    io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu.")],
+                    io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu."),
+                    io.Combo.Input("style", options=STYLE_CHOICES, default="none", optional=True, tooltip="Binding rendering style sent to the enhancer and the prompt. none adds nothing.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
 
     @classmethod
@@ -515,12 +572,13 @@ class ImagePrompt(io.ComfyNode):
     @classmethod
     def execute(cls, pipe=None, source="raw", text="", negative="", action="", subject_1="", subject_2="", subject_3="",
                 camera="auto", notes="", text_in=None, soundscape="", music="N/A", generation=None,
-                shot="auto", angle="auto", idea_advanced="", negative_goes_to=NEGATIVE_TARGETS[0]):
+                shot="auto", angle="auto", idea_advanced="", negative_goes_to=NEGATIVE_TARGETS[0], style="none"):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         target = negative_goes_to if negative_goes_to in NEGATIVE_TARGETS else NEGATIVE_TARGETS[0]
         # the encoder reads "negative", the writer reads "avoid"
         encoded, avoid = ("" if target == "writer only" else negative), ("" if target == "encoder only" else negative)
         audio = (generation or cls.GENERATION) == "minimax"
+        style_direction = STYLE_TEXT.get(style or "none")
         if text_in:
             text = text_in
         if cls.H3 and pipe["family"] != "minimax_h3":
@@ -530,7 +588,7 @@ class ImagePrompt(io.ComfyNode):
             request, facts, speech = _advanced.compose(idea_advanced, audio, text_in or "", soundscape, music)
             shot, angle = _advanced.camera(idea_advanced)
             request += _camera_note(shot, angle)
-            result = _store_prompt(pipe, "idea", request, encoded, avoid, origin="advanced", facts=facts, speech=speech, shot=shot, angle=angle,
+            result = _store_prompt(pipe, "idea", request, encoded, avoid, origin="advanced", facts=facts, speech=speech, shot=shot, angle=angle, style=style,
                                    **({"soundscape": soundscape, "music": music} if audio else {}))
             return io.NodeOutput(result, request)
         if source == "action":
@@ -551,7 +609,9 @@ class ImagePrompt(io.ComfyNode):
                 text += _POSITION_REFERENCE + arrangement
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
-        result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot, angle=angle,
+        if source == "raw" and style_direction:
+            text += "\n\nStyle: " + style_direction
+        result = _store_prompt(pipe, source, text, encoded, avoid, action=action if source == "action" else "", shot=shot, angle=angle, style=style,
                                **({"soundscape": soundscape, "music": music} if audio else {}))
         return io.NodeOutput(result, text)
 
@@ -639,8 +699,15 @@ def _writer_context(pipe, h3):
         for frame_index in sorted({round(i * (len(frames) - 1) / 3) for i in range(4)}):
             images.append(frames[frame_index])
             mapping.append(f"Video {index}: frame {frame_index}, visual context only")
-    contact_sheet = len(images) > 3
-    writer_images = [_contact_sheet(images, mapping)] if contact_sheet else [image.unsqueeze(0) for image in images]
+    # a picture only the writer sees: it rides along as an extra image and is never counted as a <Picture n>
+    guide_settings = pipe["settings"].get("writer_reference", {})
+    guide = artifacts.get("writer_reference_image") if guide_settings.get("enabled", True) else None
+    extra = []
+    if guide is not None:
+        extra = [guide.unsqueeze(0) if guide.ndim == 3 else guide[:1]]
+        mapping.append("Writer reference: a visual guide only, never an edit target and never cited as <Picture n>")
+    contact_sheet = len(images) > 3 or (extra and len(images) >= 3)
+    writer_images = [_contact_sheet(images + extra, mapping)] if contact_sheet else [image.unsqueeze(0) for image in images] + extra
     audios = list(artifacts.get("reference_audios") or [])
     audio = artifacts.get("reference_audio")
     if not audios and audio is not None:
@@ -662,8 +729,9 @@ def _writer_context(pipe, h3):
                "audio": audio_context, "descriptions": references.get("descriptions", []),
                "audio_semantics": "unavailable" if audios else "no audio reference",
                "continuity": pipe["settings"].get("continuity", {}),
+               "writer_reference": str(guide_settings.get("instructions", "")) if extra else "",
                "media": pipe["settings"].get("media", {})}
-    return writer_images, video, mode_key, context
+    return writer_images, video, mode_key, context, picture_count
 
 
 def _write(encoder, service, config, system, text, images, video, seed, max_tokens, temperature, thinking=False,
@@ -672,7 +740,7 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
     model_name = config.get("gguf_model", "auto") if source == "GGUF" else config.get("safetensors_model", "auto")
     # a resident video model starves the writer: the 9 GB encoder then streams from RAM at single-digit tok/s;
     # once the writer is loaded for this run, the next calls reuse it
-    if not encoder.resident:
+    if config.get("llm_backend") != "api" and not encoder.resident:
         comfy.model_management.unload_all_models()
         gc.collect()
         comfy.model_management.soft_empty_cache()
@@ -689,7 +757,8 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
         image=images[0] if images else None, image2=images[1] if len(images) > 1 else None,
         image3=images[2] if len(images) > 2 else None, video=video, frame_count=16, seed=seed,
         clip=config.get("clip"), local_model_path=config.get("local_model_path", ""),
-        mmproj_path=config.get("mmproj_path", ""), disable_thinking=not thinking, auto_retry=False, thinking_budget=thinking_tokens, converse=converse)
+        mmproj_path=config.get("mmproj_path", ""), disable_thinking=not thinking, auto_retry=False, thinking_budget=thinking_tokens, converse=converse,
+        api=config)
     if converse is not None:
         return result
     answer, thinking = service._split_thinking(result)
@@ -1260,7 +1329,17 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Int.Input("llm_context_size", default=0, min=0, max=262144, optional=True, display_name="writer context size", tooltip="0 picks the largest that fits."),
                     io.String.Input("llm_local_path", default="", optional=True, display_name="writer model path", tooltip="A model file or folder outside the list."),
                     io.String.Input("llm_mmproj_path", default="", optional=True, display_name="writer vision file", tooltip="The mmproj file for a vision GGUF outside the list."),
-                    io.Clip.Input("clip", optional=True, tooltip="Write with this connected text encoder instead of the picked model.")],
+                    io.Clip.Input("clip", optional=True, tooltip="Write with this connected text encoder instead of the picked model."),
+                    io.Combo.Input("llm_backend", options=["local", "api"], default="local", optional=True,
+                                   tooltip="local runs the picked writer model. api sends the request to an external chat-completions or Anthropic endpoint and loads no local model."),
+                    io.String.Input("api_url", default="", optional=True, tooltip="External endpoint base URL, for example https://api.openai.com/v1. A full /chat/completions or /messages URL also works."),
+                    io.String.Input("api_key", default="", optional=True, tooltip="API key for the endpoint; empty is fine for local servers."),
+                    io.Combo.Input("api_type", options=["auto", "chat completions", "anthropic"], default="auto", optional=True),
+                    io.Combo.Input("api_model", options=["auto"], default="auto", optional=True, tooltip="Model loaded with the button on the node."),
+                    io.String.Input("api_model_custom", default="", optional=True, tooltip="A model name typed by hand; wins over the loaded list."),
+                    io.Combo.Input("auto_loras", options=["off", "on"], default="off", optional=True,
+                                   tooltip="On: after writing, the writer also reads your auto-LoRA list for this family (the button on the node) and adds the ones that fit, "
+                                           "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
 
     @classmethod
@@ -1271,14 +1350,18 @@ class ImagePromptWriter(io.ComfyNode):
     @classmethod
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.55, top_p=.9, top_k=40, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks="strict", thinking="off",
                 style_prefix="", text=None, length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
-                writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None):
+                writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
+                llm_backend="local", api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", auto_loras="off"):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
-        choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path)
+        choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
+                                llm_backend, api_url, api_key, api_type, api_model, api_model_custom)
         # kept for nodes further on that write too (Sequence); the model itself loads only when an idea or action is written
         pipe = evolve(pipe, section="writer_llm", settings=choice, artifacts={"writer_clip": clip} if clip is not None else None)
         if text and not _prompt(pipe).get("text"):
             pipe = _store_prompt(pipe, "raw", text, "")
         prompt = _prompt(pipe)
+        style = prompt.get("style") or "none"
+        style_direction = STYLE_TEXT.get(style)
         if prompt.get("source") == "raw":
             text = prompt["text"]
             result = evolve(pipe, artifacts={"text": text, "writer": {
@@ -1289,17 +1372,21 @@ class ImagePromptWriter(io.ComfyNode):
             raise ValueError("Connect a Prompt node and select raw, idea or action before writing.")
         if writer_model is None:
             writer_model = writer_from_pipe(pipe)
+        writer_model = dict(writer_model or {})
+        writer_model.update({name: choice[name] for name in API_FIELDS})
+        if writer_model.get("llm_backend") != "api" and not writer_model.get("source"):
+            raise ValueError("Pick a writer model or switch the writer backend to api.")
         if cls.H3 and pipe["family"] != "minimax_h3":
             raise ValueError("H3 Prompt Writer requires a minimax_h3 pipe.")
-        if agentic and writer_model.get("source") != "GGUF":
+        if agentic and writer_model.get("source") != "GGUF" and writer_model.get("llm_backend") != "api":
             raise ValueError("Agentic writing (beta) needs a GGUF writer model: only llama.cpp can hold a reply to its format. Pick one or turn agentic off.")
         attempts = (int(retries) if retries not in (None, "", "off") else 0) + 1
-        images, video, mode, context = _writer_context(pipe, cls.H3)
+        images, video, mode, context, picture_count = _writer_context(pipe, cls.H3)
         service = _services()
         override = bool(writer_preset) and writer_preset != "auto"
         preset = writer_preset if override else (H3_PRESETS[mode] if cls.H3 else
                   KREA_TWO_PEOPLE if pipe["family"] == "krea2" and len(pipe["artifacts"].get("krea_references") or ()) == 2 else
-                  service._family_preset(pipe["family"], bool(images), video is not None))
+                  service._family_preset(pipe["family"], bool(picture_count), video is not None))
         if preset not in service.PROMPTFORGE_PRESETS:
             raise ValueError(f"Writer template is unavailable: {preset}")
         # a picked template from another family still writes; the report says why it may read wrong
@@ -1327,11 +1414,12 @@ class ImagePromptWriter(io.ComfyNode):
             idea = prompt["text"].split(_POSITION_REFERENCE)[0]
             if any(entry.get("position_reference") == "replace" for entry in lore):
                 user_text = requested = idea
-            budget = 5  # entries across books: more makes the part prompts long and the encoder slow
+            # respect the Lorebook node's max_entries: the old fixed 5-entry cap ignored it
+            budget = min(64, sum(int(entry.get("max_entries", 4)) for entry in lore))
             for entry in lore:
                 if budget <= 0:
                     break
-                found = _lorebook.matched(entry["book"], idea, min(entry["max_entries"], budget), entry.get("semantic", False), entry.get("threshold", .45))
+                found = _lorebook.matched(entry["book"], idea, min(entry["max_entries"], budget), entry.get("semantic", False), entry.get("threshold", .45), entry.get("entry_toggles"))
                 lore_entries += found
                 budget -= len(found)
             lore_entries = list({(entry.get("comment") or entry["key"][0]): entry for entry in lore_entries}.values())
@@ -1368,6 +1456,31 @@ class ImagePromptWriter(io.ComfyNode):
             else:
                 # without this a small writer adds garments that then contradict the act
                 user_text += "\n\nA person the request gives no clothing is fully naked: write them as naked and mention no garment at all, not even to say it is absent."
+        # the old hard-appended notes are instructions now: the writer says these things in its own words.
+        # PF_GUARDS switches them for tests: all (default), none, or comma-separated names
+        guards = open("/tmp/pf_guards").read().strip() if os.path.exists("/tmp/pf_guards") else os.getenv("PF_GUARDS", "all")
+        on = lambda name: guards == "all" or (guards != "none" and name in guards.split(","))
+        if explicit and _SEX_REQUEST.search(requested):
+            user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join, and say the join is wet — "
+                          "a little slickness there and a faint shine on the entering shaft, the rest of the skin dry.")
+            if male and on("anatomy"):
+                user_text += " Describe one penis growing from his pubic bone: one shaft, one glans at its tip, the scrotum below the base, the whole thing firm and attached."
+            if cls.H3 and on("motion"):
+                user_text += (" The thrust runs along one line: his hips travel forward into her and back again along the frame's horizontal axis, deep and forceful, "
+                              "once per beat, while both torsos stay planted on the bed and the camera holds still so the body motion carries the shot.")
+            if cls.H3 and on("travel"):
+                user_text += (" Each stroke is a short back-and-forward: the shaft slides back only a little and the head never clears her lips, then his pelvis carries it in deep again. "
+                              "The shaft keeps one angle and stays inside her the whole clip; let the summary say he stays inside her throughout.")
+            if cls.H3 and on("root"):
+                user_text += " The root of the shaft and his scrotum stay visible against his own pelvis, with a clear stretch of shaft showing between his body and her vulva."
+            if cls.H3 and on("hand"):
+                user_text += " Both his hands rest beside her shoulders once he is inside, and the shaft holds itself."
+            if cls.H3 and on("scale"):
+                user_text += " Keep the size gap the references show: she is a small, light woman under a bigger man, and his body covers hers."
+            if cls.H3 and on("take"):
+                user_text += " This clip is one continuous take: whatever is joined at the start stays joined to the end, and the join stays in frame."
+        if pipe["family"] == "krea2" and _krea_pose_locked(prompt.get("text", "")):
+            user_text += "\n\nThis edit keeps the photo's pose: write the subject in the exact pose, hand positions and framing of <Picture 1>, and invent no new pose."
         # with its own sound call the picture writer never sees the sound: a small writer draws whatever it reads, a humming fridge included
         sound_brief = "\n\n" + "\n".join(directions) + "\nWrite overall_soundscape and non_diegetic_music from these directions." if directions else ""
         if not sound_sections:
@@ -1376,13 +1489,18 @@ class ImagePromptWriter(io.ComfyNode):
             user_text = _advanced.INSTRUCTION + (_advanced.VIDEO_INSTRUCTION if cls.H3 else "") + "\n\n" + user_text
         if preset == "MOSS Image Edit":
             pass
-        elif pipe["family"] == "minimax_image":
+        elif pipe["family"] in ("minimax_image", "moss_image"):
             # it draws posters and pages too, so no "one photograph" line; its edits address pictures by tag
-            user_text += "\n\n" + _PICTURE_EDIT if images else ""
+            user_text += "\n\n" + _PICTURE_EDIT if picture_count else ""
         elif not cls.H3 and pipe["family"] != "anima":
             user_text += "\n\n" + _ONE_FRAME
         if prompt.get("brief"):
             user_text += "\n\n" + _NOTES_HEAD + prompt["brief"]
+        if context.get("writer_reference"):
+            user_text += ("\n\n# Visual guide for you only\n" + context["writer_reference"]
+                          + "\nThe picture attached for this is a guide for writing, never an edit target: never cite it as <Picture n> and never write that it is in the scene.")
+        if style_direction:
+            user_text += "\n\nStyle direction, binding: " + style_direction
         user_text += _position_note(requested)
         if cls.H3:
             if not length_words and not preset.endswith("(legacy)"):
@@ -1397,7 +1515,7 @@ class ImagePromptWriter(io.ComfyNode):
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, repetition_penalty, presence_penalty, max_tokens, thinking,
                                    checks, thinking_tokens, agentic, revisions, video, *images)
-        if request_key in _WRITTEN:
+        if request_key in _WRITTEN and auto_loras != "on":
             _WRITTEN.move_to_end(request_key)
             saved = _WRITTEN[request_key]
             result = evolve(pipe, artifacts={"text": saved["text"], "writer": {**saved["writer"], "context": context, "reused": True}},
@@ -1424,6 +1542,10 @@ class ImagePromptWriter(io.ComfyNode):
                                        top_p, top_k, repetition_penalty, presence_penalty)
                     text = max(text, direct, key=lambda reply: len(reply.split()))
                 text = _strip_context_echo(text)
+                if pipe["family"] == "krea2" and not _krea_pose_locked(prompt.get("text", "")):
+                    text = _krea_pose_break(text)
+                if pipe["family"] in ("minimax_image", "moss_image") and picture_count:
+                    text = _picture_tags(text)
                 if prompt.get("brief"):
                     text = _strip_notes_echo(text)
                 if pipe["family"] == "anima":
@@ -1514,7 +1636,7 @@ class ImagePromptWriter(io.ComfyNode):
                         reviewed, records[-1]["steps"] = _write(
                             encoder, service, writer_model, _agent.SYSTEM, prompt["text"] + "\n\n" + text, [], None, attempt_seed, min(max_tokens, 1024), 0,
                             top_p=.95, top_k=20, repetition_penalty=1.0,
-                            converse=lambda turn: _agent.review(turn, prompt["text"], text, pipe["family"] == "anima", bool(images), check, revisions, attempt_seed))
+                            converse=lambda turn: _agent.review(turn, prompt["text"], text, pipe["family"] == "anima", bool(picture_count), check, revisions, attempt_seed))
                         if reviewed != text:
                             text, issues = reviewed, check(reviewed)
                             records[-1].update(draft=records[-1]["text"], text=text, validation=issues)
@@ -1522,6 +1644,24 @@ class ImagePromptWriter(io.ComfyNode):
                                 records[-1]["dropped_facts"] = _dropped_facts(prompt.get("facts") or prompt.get("text", ""), text)
                     writer = {"status": "valid", "model": _model_label(writer_model), "lorebook": [entry.get("comment") or entry["key"][0] for entry in lore_entries], "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
                               "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
+                    if auto_loras == "on":
+                        try:
+                            chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
+                                                (int(seed) + 7919) % (2**32 - 1), temperature)
+                        except Exception as error:
+                            print(f"[PromptForge] auto LoRAs skipped: {error}", flush=True)
+                            chosen = []
+                        if chosen:
+                            pipe, _ = _apply_auto(pipe, chosen)
+                            writer["auto_loras"] = chosen
+                            # only the wording this entry allows (own words and/or the LoRA's metadata); none means none
+                            words = [word for entry in chosen for word in auto_lora_library.trigger_words(entry)]
+                            missing = [word for word in dict.fromkeys(words) if word.lower() not in text.lower()][:12]
+                            if missing:
+                                text = text.rstrip() + "\n\nTrigger words: " + ", ".join(missing) + "."
+                            issues = validation_issues(text, pipe["family"])
+                            writer["validation"] = issues
+                            print("[PromptForge] auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen), flush=True)
                     _WRITTEN[request_key] = {"text": text, "writer": writer}
                     while len(_WRITTEN) > KEPT_PROMPTS:
                         _WRITTEN.popitem(last=False)
@@ -1534,7 +1674,7 @@ class ImagePromptWriter(io.ComfyNode):
                 feedback += "".join("\n" + issue for issue in issues if issue.startswith(("spoken line missing", "quoted text missing")))
                 if any(issue.startswith(("a shot starts after", "a shot or action is timed after")) for issue in issues):
                     feedback += "\n" + _clip_length_line(float(context.get("duration") or 5))
-            dump = Path(folder_paths.get_user_directory()) / "promptforge" / "PromptForge_writer_failed.json"
+            dump = data_store.path("PromptForge_writer_failed.json")
             dump.parent.mkdir(parents=True, exist_ok=True)
             dump.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
             reasons = "; ".join(f"attempt {index + 1}: {', '.join(record['validation'])}" for index, record in enumerate(records))
@@ -1546,6 +1686,66 @@ class ImagePromptWriter(io.ComfyNode):
 
 class H3PromptWriter(ImagePromptWriter):
     H3 = True
+
+
+AUTO_PICK_SYSTEM = """You add optional LoRAs on top of a prompt that is already written.
+Only the LoRAs listed in the request exist. Pick one only when the request clearly calls for what it does; pick several only when each has its own job.
+Never pick one the request does not need, never invent a name, and never change the prompt's subject or act to fit a LoRA.
+Reply with JSON only and nothing else: {"loras": [{"name": "<name from the list>", "strength": 0.8, "why": "a few words"}]}
+Use {"loras": []} when none fits. Keep a strength near the entry's own unless the scene needs a little more or less."""
+
+
+def _auto_pick(encoder, service, config, family, idea, written, seed, temperature):
+    """The LoRAs the writer itself picks for this request, empty when none fits or the family has no list."""
+    listed = auto_lora_library.block(family)
+    if not listed:
+        return []
+    request = ("LoRAs for this model family (the only ones you may add):\n" + listed +
+               "\n\nRequest:\n" + idea.strip()[:4000] +
+               "\n\nWritten prompt:\n" + written[:4000] +
+               "\n\nPick the ones that fit. For every LoRA you pick, also make sure its trigger wording is in the prompt.")
+    reply, _ = _write(encoder, service, config, AUTO_PICK_SYSTEM, request, [], None, seed, 512,
+                      max(0.1, min(0.4, temperature)), False, .9, 20, 1.05, .2)
+    chosen = _parse_auto(reply, family)
+    if not chosen:
+        print("[PromptForge] auto LoRAs: none chosen (" + " ".join(reply.split())[:400] + ")", flush=True)
+    return chosen
+
+
+def _parse_auto(reply, family):
+    """The picked names from a reply that may be fenced, wrapped in prose, or missing its braces."""
+    library = {entry["name"].strip().lower(): entry for entry in auto_lora_library.usable(family)}
+    chosen, seen = [], set()
+    for match in re.finditer(r'"name"\s*:\s*"([^"]+)"', reply):
+        entry = library.get(match.group(1).strip().lower())
+        if entry is None or entry["name"] in seen:
+            continue
+        seen.add(entry["name"])
+        window = reply[match.end():match.end() + 400]
+        strength = re.search(r'"strength"\s*:\s*(-?[\d.]+)', window)
+        why = re.search(r'"why"\s*:\s*"([^"]*)"', window)
+        try:
+            value = round(float(strength.group(1)), 2) if strength else entry["strength"]
+        except ValueError:
+            value = entry["strength"]
+        chosen.append({**entry, "strength": max(-2.0, min(2.0, value)), "why": (why.group(1) if why else "").strip()})
+    return chosen
+
+
+def _apply_auto(pipe, chosen):
+    """Load the chosen LoRAs on top of the stack's model and report them; (pipe, loader triggers)."""
+    base = pipe["artifacts"].get("model")
+    if base is None or not chosen:
+        return pipe, ""
+    state = json.dumps({"items": [{"name": entry["file"], "on": True, "model": entry["strength"], "clip": entry.get("clip", entry["strength"])} for entry in chosen]})
+    model, clip, triggers, report = lora_loader.PROMPTFORGE_LoraLoader().load(
+        base, state, 0, True, clip=pipe["artifacts"].get("clip"))
+    result = evolve(pipe, section="auto_loras", settings={"enabled": True, "items": chosen},
+                    artifacts={"model": model, "clip": clip,
+                               "lora_triggers": ", ".join(filter(None, (pipe["artifacts"].get("lora_triggers"), triggers))),
+                               "lora_report": "\n".join(filter(None, (pipe["artifacts"].get("lora_report"), "auto LoRAs:", report)))},
+                    invalidate=("positive", "negative", "latent", "images", "audio", "second_pass"))
+    return result, triggers
 
 
 # writer options the Director passes to its writer; the node keeps them off the Director
@@ -1583,15 +1783,27 @@ class H3WriterSettings(io.ComfyNode):
                                     io.Int.Input("llm_context_size", default=20480, min=0, max=262144, optional=True),
                                     io.String.Input("llm_local_path", default="", optional=True),
                                     io.String.Input("llm_mmproj_path", default="", optional=True),
-                                    io.Clip.Input("clip", optional=True)],
+                                    io.Clip.Input("clip", optional=True),
+                                    io.Combo.Input("llm_backend", options=["local", "api"], default="local", optional=True),
+                                    io.String.Input("api_url", default="", optional=True),
+                                    io.String.Input("api_key", default="", optional=True),
+                                    io.Combo.Input("api_type", options=["auto", "chat completions", "anthropic"], default="auto", optional=True),
+                                    io.Combo.Input("api_model", options=["auto"], default="auto", optional=True),
+                                    io.String.Input("api_model_custom", default="", optional=True)],
                             outputs=[Pipe.Output("pipe")])
+
+    @classmethod
+    def validate_inputs(cls, **kwargs):
+        return True
 
     @classmethod
     def execute(cls, pipe=None, writer_preset="auto", style_prefix="", max_tokens=4096, temperature=.55, top_p=.9, top_k=40, repetition_penalty=1.05,
                 presence_penalty=.4, thinking="off", checks="strict", retries="1", length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
-                writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None):
+                writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
+                llm_backend="local", api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom=""):
         pipe = ensure_pipe(pipe, family="minimax_h3")
-        pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path),
+        pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
+                                                                          llm_backend, api_url, api_key, api_type, api_model, api_model_custom),
                       artifacts={"writer_clip": clip} if clip is not None else None)
         options = dict(zip(WRITER_OPTIONS, (writer_preset, style_prefix, max_tokens, temperature, top_p, top_k, repetition_penalty, presence_penalty,
                                             thinking, checks, retries, length_words, thinking_tokens, agentic, revisions)))

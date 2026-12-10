@@ -15,6 +15,8 @@ from threading import Lock
 from aiohttp import web
 from server import PromptServer
 
+from .. import data_store
+
 FAMILIES = ("image", "h3")
 CATEGORIES = {
     "image": ("SFW - portrait and expression", "SFW - solo pose", "SFW - couple pose",
@@ -27,6 +29,7 @@ ASPECTS = ("16:9", "9:16")
 PEOPLE = (1, 2, 3)
 
 DIR = Path(__file__).resolve().parent.parent / "presets" / "actions"
+USER_DIR = data_store.path("actions")
 _lock = Lock()
 _cache = {}
 
@@ -42,7 +45,8 @@ def _family(family):
 
 
 def _file(family, extra):
-    return DIR / f"{family}_actions{'_extra' if extra else ''}.json"
+    """The shipped file stays in the pack; what you save or hide lives in the PromptForge data folder."""
+    return USER_DIR / f"{family}_actions_extra.json" if extra else DIR / f"{family}_actions.json"
 
 
 def _read(path):
@@ -70,6 +74,12 @@ def _write(path, data):
     temp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     temp.replace(path)
     _cache.pop(path, None)
+
+
+def _read_user(family):
+    """The extra file of a family: the new one, or the old one until it has been moved."""
+    target = _file(family, True)
+    return _read(target) if target.is_file() else _read(DIR / f"{family}_actions_extra.json")
 
 
 def _role(value):
@@ -154,7 +164,7 @@ def merged(family):
     """Every preset of a family, shipped first, the extra file shadowing it."""
     _family(family)
     entries = _shipped(family)
-    for label, entry in _read(_file(family, True)).items():
+    for label, entry in _read_user(family).items():
         if entry is None:
             entries.pop(label, None)
         elif isinstance(entry, dict):
@@ -192,7 +202,7 @@ def save(family, label, entry):
     normalized = _normalize(family, label, entry, strict=True, existing=merged(family).get(label))
     with _lock:
         path = _file(family, True)
-        data = _read(path)
+        data = _read_user(family)
         data[label] = normalized
         _write(path, data)
     return normalized
@@ -204,7 +214,7 @@ def delete(family, label):
     label = str(label or "").strip()
     with _lock:
         path = _file(family, True)
-        data = _read(path)
+        data = _read_user(family)
         if data.get(label):
             del data[label]  # an override is removed, the shipped copy shows again
         elif label in _shipped(family) and label not in data:

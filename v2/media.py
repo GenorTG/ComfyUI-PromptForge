@@ -182,7 +182,9 @@ class VideoCleanup(io.ComfyNode):
         pipe = ensure_pipe(pipe)
         if images is not None:
             pipe = evolve(pipe, artifacts={"images": images})
-        frames = require(pipe, "images")
+        frames = pipe["artifacts"].get("images")
+        if frames is None:
+            return io.NodeOutput(pipe, None)
         if not enabled or not (denoise or deblur):
             return io.NodeOutput(pipe, frames)
         cleaned = rtx.clean(frames, denoise, denoise_quality, deblur, deblur_quality)
@@ -204,10 +206,13 @@ class FrameInterpolate(io.ComfyNode):
     @classmethod
     def execute(cls, pipe=None, enabled=False, multiplier=2, model_name=BLEND, batch_size=0, overlap=2, scale=1.0, auto=False):
         pipe = ensure_pipe(pipe)
-        frames = require(pipe, "images")
         fmt = pipe["settings"].get("format", {})
         timing = pipe["settings"].get("timing", {})
         fps = float(timing.get("fps", fmt.get("fps", 24)))
+        frames = pipe["artifacts"].get("images")
+        # a prompts-only run stops before any picture exists: pass the pipe on instead of failing this node
+        if frames is None:
+            return io.NodeOutput(pipe, None, fps)
         if not enabled:
             return io.NodeOutput(pipe, frames, fps)
         count = len(frames)
