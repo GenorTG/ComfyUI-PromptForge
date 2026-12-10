@@ -179,7 +179,8 @@ def matched(name, text, limit, semantic=False, threshold=.45, toggles=None):
         for index, entry in enumerate(entries):
             if index in disabled:
                 off.add(id(entry))
-                hits.append(([], False)); continue
+                hits.append(([], False))
+                continue
             keys = [key for key in entry.get("key") or () if key.strip() and _hit(key, text)
                     and (anal or key.lower().strip() not in ("anal", "anus", "anally"))]
             denied = any(key.strip() and not key.lstrip().startswith("/") and _key(key).search(text) and not _hit(key, text)
