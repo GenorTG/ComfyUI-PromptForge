@@ -436,10 +436,12 @@
         768,
         false,
         "fit",
+        "auto",
         "aligned",
         "aligned",
         1,
         1,
+        1.0,
         1.0
       ],
       "color": "#8a3b3b",
@@ -448,11 +450,13 @@
         "grounding_px": 768,
         "crop_to_mask": false,
         "fit_mode": "fit",
-        "position": "aligned",
+        "edit_lora": "auto",
         "position_a": "aligned",
-        "ref_boost": 1,
+        "position_b": "aligned",
         "ref_boost_a": 1,
-        "mask_boost": 1.0
+        "ref_boost_b": 1,
+        "mask_boost_a": 1.0,
+        "mask_boost_b": 1.0
       }
     },
     {
@@ -536,7 +540,6 @@
         "",
         "none",
         "in-place",
-        "auto",
         "fit base reference"
       ],
       "color": "#2a6b5f",
@@ -560,7 +563,6 @@
         "idea_advanced": "",
         "style": "none",
         "edit_mode": "in-place",
-        "edit_lora": "auto",
         "edit_frame": "fit base reference"
       }
     },

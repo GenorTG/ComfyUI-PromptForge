@@ -359,7 +359,6 @@
         "",
         "none",
         "off",
-        "auto",
         "fit base reference"
       ],
       "color": "#2a6b5f",
@@ -383,7 +382,6 @@
         "idea_advanced": "",
         "style": "none",
         "edit_mode": "off",
-        "edit_lora": "auto",
         "edit_frame": "fit base reference"
       }
     },

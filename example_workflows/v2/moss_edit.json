@@ -388,7 +388,6 @@
         "",
         "none",
         "in-place",
-        "auto",
         "fit base reference"
       ],
       "widgets_values_named": {
@@ -410,7 +409,6 @@
         "idea_advanced": "",
         "style": "none",
         "edit_mode": "in-place",
-        "edit_lora": "auto",
         "edit_frame": "fit base reference"
       },
       "color": "#2a6b5f",

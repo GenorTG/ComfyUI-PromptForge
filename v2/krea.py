@@ -495,7 +495,11 @@ def _forward(model, x, timesteps, context, sources, negative, edit, sampling, op
         source_tokens.append(model.first(tokens))
         reference_ids.append(_imgids_offset(batch, index, sh, sw, gh, gw, x.device))
         source_grids.append((sh, sw))
-    modes = [edit.get("position_a", "aligned")] * max(0, len(sources) - 1) + [edit.get("position", "aligned")]
+    def per_ref(prefix, default, suffix=("a", "b")):
+        """One value per reference picture: A for the first, B for the second, A again beyond."""
+        first, second = edit.get(f"{prefix}_{suffix[0]}", default), edit.get(f"{prefix}_{suffix[1]}", default)
+        return [first if index == 0 else second for index in range(len(sources))]
+    modes = per_ref("position", "aligned")
     reference_ids = _place_refs(reference_ids, modes, gh, gw)
     image_ids = torch.cat(reference_ids + [target_ids], dim=1)
     image = torch.cat(source_tokens + [target], dim=1)
@@ -509,13 +513,12 @@ def _forward(model, x, timesteps, context, sources, negative, edit, sampling, op
     if use_nag:
         negative = comfy.utils.repeat_to_batch_size(negative.to(context), batch)
         negative_text = model.txtmlp(model.txtfusion(model._unpack_context(negative), transformer_options=options))
-    boosts = [edit.get("ref_boost_a", 1.0)] * max(0, len(sources) - 1) + [edit.get("ref_boost", 1.0)]
-    mask_boost = float(edit.get("mask_boost", 1.0))
+    boosts = per_ref("ref_boost", 1.0)
+    mask_boosts = per_ref("mask_boost", 1.0)
     edit_masks = edit.get("masks") or [None] * len(sources)
-    if mask_boost != 1.0 and any(mask is not None for mask in edit_masks):
-        # a masked reference is the identity area only, so pushing it harder does not drag the rest of the photo along
-        boosts = [boost * mask_boost if index < len(edit_masks) and edit_masks[index] is not None else boost
-                  for index, boost in enumerate(boosts)]
+    # a masked reference is the identity area only, so pushing it harder does not drag the rest of the photo along
+    boosts = [boost * mask_boosts[index] if index < len(edit_masks) and edit_masks[index] is not None else boost
+              for index, boost in enumerate(boosts)]
 
     def position_and_mask(length):
         ids = torch.cat((torch.zeros(batch, length, 3, device=x.device, dtype=torch.float32), image_ids), dim=1)
@@ -599,15 +602,17 @@ class KreaEditPrepare(io.ComfyNode):
                 io.Int.Input("grounding_px", default=768, min=256, max=2048, step=64, tooltip="Size the text encoder sees each reference at. Higher keeps more of the likeness (try 1024 for people); lower follows the prompt more."),
                 io.Boolean.Input("crop_to_mask", default=False, tooltip="Crop each masked reference to its mask with a margin before use: the face gets the whole reference grid and nothing else of the photo (clothes, room, arms) is left to copy."),
                 io.Combo.Input("fit_mode", options=["fit", "crop"], default="fit", tooltip="How the reference is fitted to the format. fit keeps the whole photo, crop fills the frame."),
-                io.Combo.Input("position", options=["aligned", "beside", "bag"], default="aligned", tooltip="Where the main reference sits in the token grid. aligned is the trained position."),
-                io.Combo.Input("position_a", options=["aligned", "beside", "bag"], default="aligned", tooltip="Where the second reference sits. aligned is the trained position."),
-                io.Float.Input("ref_boost", default=1.0, min=0.0, max=1000.0, tooltip="Strength of the LAST reference (the second one when two are connected, the only one otherwise). With a mask it acts on the masked area only. 1 is neutral, 2 is a good start, higher copies it harder and above about 4 can hide the person.", step=0.1),
-                io.Float.Input("ref_boost_a", default=1.0, min=0.0, max=1000.0, tooltip="Strength of the FIRST reference when two are connected. With a mask it acts on the masked area only. 1 is neutral; lower it when that photo should only hint at the outfit or angle.", step=0.1),
-                io.Float.Input("mask_boost", default=1.0, min=0.1, max=8.0, step=0.1, optional=True,
-                               tooltip="Multiplies the boost of a reference that has a mask, so the masked identity area can be pushed without pushing the rest of that photo. 1 leaves the boosts as they are.")], outputs=[Pipe.Output("pipe")])
+                io.Combo.Input("edit_lora", options=["auto", "identity edit", "general edit", "off"], default="auto",
+                               tooltip="Which Krea edit LoRA runs for this job: auto follows the edit mode, identity copies a person, general changes the scene, off adds none. The LoRA stack no longer picks it."),
+                io.Combo.Input("position_a", options=["aligned", "beside", "bag"], default="aligned", tooltip="Picture A: where it sits in the token grid. aligned is the trained position."),
+                io.Combo.Input("position_b", options=["aligned", "beside", "bag"], default="aligned", tooltip="Picture B: where it sits in the token grid. aligned is the trained position."),
+                io.Float.Input("ref_boost_a", default=1.0, min=0.0, max=1000.0, step=0.1, tooltip="Picture A: how hard the reference is copied. With a mask it acts on the masked area only. 1 is neutral, 2 is a good start, above about 4 can hide the person."),
+                io.Float.Input("ref_boost_b", default=1.0, min=0.0, max=1000.0, step=0.1, tooltip="Picture B: how hard the reference is copied. 1 is neutral; lower it when that photo should only hint at the outfit or angle."),
+                io.Float.Input("mask_boost_a", default=1.0, min=0.1, max=8.0, step=0.1, tooltip="Picture A: multiplies its boost when it has a mask, so the masked identity area is pushed without the rest of that photo."),
+                io.Float.Input("mask_boost_b", default=1.0, min=0.1, max=8.0, step=0.1, tooltip="Picture B: multiplies its boost when it has a mask.")], outputs=[Pipe.Output("pipe")])
 
     @classmethod
-    def execute(cls, pipe=None, image=None, image_b=None, mask=None, mask_b=None, grounding_px=768, crop_to_mask=False, fit_mode="fit", position="aligned", position_a="aligned", ref_boost=1.0, ref_boost_a=1.0, mask_boost=1.0):
+    def execute(cls, pipe=None, image=None, image_b=None, mask=None, mask_b=None, grounding_px=768, crop_to_mask=False, fit_mode="fit", edit_lora="auto", position_a="aligned", position_b="aligned", ref_boost_a=1.0, ref_boost_b=1.0, mask_boost_a=1.0, mask_boost_b=1.0):
         pipe = ensure_pipe(pipe, family="krea2")
         if pipe["family"] != "krea2":
             raise ValueError("Krea Edit Prepare requires a krea2 pipe and an identity edit LoRA on the model.")
@@ -638,31 +643,18 @@ class KreaEditPrepare(io.ComfyNode):
             masks = [None if reference_mask is None else crop_mask for reference_mask, (_, crop_mask) in zip(masks, cropped)]
         source_latents = [_fit_encode_image(ref, pipe["artifacts"]["vae"], fmt["height"] // 8, fmt["width"] // 8, fit_mode)
                           for ref in references]
-        # placement and boost follow the edit job while these widgets still sit at their defaults; a hand set value always wins
+        # these are the values as set on the node: the edit mode never rewrites them
         models = pipe["settings"].get("models") or {}
         prompt_settings = pipe["settings"].get("prompt") or {}
         mode = prompt_settings.get("edit_mode") or models.get("edit_mode") or "off"
         override = prompt_settings.get("edit_lora") or models.get("edit_lora") or "auto"
-        identity = override == "identity edit" or (override == "auto" and mode in ("person into scene", "two people"))
-        # the saved edit workflows already carry boost 2, so those values also count as "not chosen by hand"
-        untouched = (position == "aligned" and position_a in ("aligned", "beside")
-                     and (ref_boost, ref_boost_a) in ((1.0, 1.0), (2.0, 2.0), (2.0, 1.0)))
-        if identity and untouched:
-            # the identity LoRA was trained with each reference pinned onto the output layout (aligned);
-            # moving it beside the canvas drops the layout pin and the people stop being copied
-            ref_boost = ref_boost_a = 2.0
-        elif mode == "restyle" and untouched:
-            # a photo reference at full weight drags even a styled checkpoint back to photography
-            ref_boost = ref_boost_a = 0.5
-        elif mode not in ("off", "") and untouched:
-            # both edit LoRAs copy the picture harder at 2 than at the neutral 1
-            ref_boost = ref_boost_a = 2.0
-        if untouched and mode not in ("off", "") and "grounding_px" not in prompt_settings:
-            # people need the encoder to see the face at more than 768 px
-            grounding_px = 1024 if identity else grounding_px
-        print(f"[Samurai Forge] krea prepare: mode {mode}, lora {override}, position {position}/{position_a}, boost {ref_boost}/{ref_boost_a}, mask_boost {mask_boost}, fit {fit_mode}, refs {len(references)}", flush=True)
-        settings = {"fit_mode": fit_mode, "position": position, "position_a": position_a, "mask_boost": float(mask_boost),
-                        "ref_boost": ref_boost, "ref_boost_a": ref_boost_a, "grounding_px": grounding_px}
+        # auto here follows the old model/prompt override first, then the edit mode
+        choice = edit_lora if edit_lora in ("identity edit", "general edit", "off") else (override if override in ("identity edit", "general edit") else "auto")
+        print(f"[Samurai Forge] krea prepare: mode {mode}, lora {choice}, position {position_a}/{position_b}, "
+              f"boost {ref_boost_a}/{ref_boost_b}, mask_boost {mask_boost_a}/{mask_boost_b}, fit {fit_mode}, refs {len(references)}", flush=True)
+        settings = {"fit_mode": fit_mode, "position_a": position_a, "position_b": position_b,
+                    "mask_boost_a": float(mask_boost_a), "mask_boost_b": float(mask_boost_b),
+                    "ref_boost_a": ref_boost_a, "ref_boost_b": ref_boost_b, "grounding_px": grounding_px}
         text_references = []
         for reference, reference_mask in zip(references, masks):
             if reference_mask is None:
@@ -673,8 +665,32 @@ class KreaEditPrepare(io.ComfyNode):
         masks = [None if reference_mask is None else _fit_reference(reference_mask.reshape(-1, *reference_mask.shape[-2:], 1), fmt["height"] // 8, fmt["width"] // 8, fit_mode)[..., 0]
                  for reference_mask in masks]
         artifacts = {"krea_references": references, "krea_text_references": text_references, "krea_source_latents": source_latents, "krea_masks": masks}
-        return io.NodeOutput(evolve(pipe, section="krea_edit", settings=settings, artifacts=artifacts,
-                                    invalidate=("positive", "negative", "latent", "images")))
+        result = evolve(pipe, section="krea_edit", settings=settings, artifacts=artifacts,
+                        invalidate=("positive", "negative", "latent", "images"))
+        if edit_lora != "off":
+            result = _apply_edit_lora(result, mode, choice)
+        return io.NodeOutput(result)
+
+
+def _apply_edit_lora(pipe, mode, choice):
+    """Load the edit LoRA picked on this node; the LoRA stack leaves the Krea edit LoRA to it."""
+    import json as _json
+    from . import edit_loras
+    from .. import lora_loader
+    wanted = {"identity edit": "identity", "general edit": "general"}.get(choice, "")
+    name = edit_loras.lora_for("krea2", mode, wanted)
+    model = pipe["artifacts"].get("model")
+    if not name or model is None:
+        return pipe
+    state = _json.dumps({"items": [{"name": name, "on": True, "model": 1.0, "clip": None,
+                                    "part": "all", "layers": "all", "rank": 0}]})
+    model, clip, triggers, report = lora_loader.SAMURAI_LoraLoader().load(
+        model, state, 0, True, clip=pipe["artifacts"].get("clip"))
+    print(f"[Samurai Forge] krea prepare: edit LoRA {name} ({choice}, mode {mode})", flush=True)
+    return evolve(pipe, artifacts={"model": model, "clip": clip,
+                                   "lora_triggers": ", ".join(filter(None, (pipe["artifacts"].get("lora_triggers"), triggers))),
+                                   "lora_report": "\n".join(filter(None, (pipe["artifacts"].get("lora_report"), "prepare edit LoRA:", report)))},
+                  invalidate=("positive", "negative", "latent", "images"))
 
 
 NODE_CLASS_MAPPINGS = {"SAMURAI_V2_KREA_EDIT_PREPARE": KreaEditPrepare}

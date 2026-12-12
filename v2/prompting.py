@@ -593,9 +593,6 @@ class ImagePrompt(io.ComfyNode):
                                    default="off", optional=True,
                                    tooltip="Edit workflows only: what this edit does. The Model node's edit switch marks the workflow; this picks the job, "
                                            "which chooses the edit LoRA, how many pictures are used and the writer template."),
-                    io.Combo.Input("edit_lora", options=["auto", "identity edit", "general edit"], default="auto", optional=True,
-                                   tooltip="Krea only: auto lets the mode choose (change in the picture -> general edit, carrying a person "
-                                           "into a new scene -> identity edit). override when the automatic pick is wrong."),
                     io.Combo.Input("edit_frame", options=["fit base reference", "custom size"], default="fit base reference", optional=True,
                                    tooltip="fit base reference: the output takes the ratio of the picture being edited. custom size: the Format node decides.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
@@ -1645,8 +1642,9 @@ class ImagePromptWriter(io.ComfyNode):
         on = lambda name: name not in minus and (guards == "all" or (guards != "none" and name in guards.split(",")))
         if explicit and _SEX_REQUEST.search(requested):
             user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join. "
-                          "Wetness belongs only at the join: her lips and the shaft at the point where they meet. "
-                          "Never put drops, drips, pools, streams or a wet sheen anywhere else. Never call the skin, the face, the body or the place wet.")
+                          "Wetness stays a small, local detail at the join: a faint shine on her lips and the entering shaft, no more. "
+                          "Never write drops, drips, strings, foam, ooze, caking, pools or a wet sheen anywhere else, and never call the skin, face, chin, chest, thighs, body or place wet. "
+                          "Saliva stays a small amount at the lips when the request includes the mouth, never running from it or covering the face.")
             if male and on("anatomy"):
                 user_text += (" He has exactly one penis and it is the only one in the frame: one shaft growing from his pubic bone, one glans at its tip, the scrotum below the base, "
                               "the whole thing firm and attached. When the shaft is named again later it is still that same one, not a second one. "

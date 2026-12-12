@@ -160,7 +160,7 @@ class LoraStack(io.ComfyNode):
         mode = (pipe["settings"].get("prompt") or {}).get("edit_mode") or models.get("edit_mode") or "off"
         if not models.get("edit_model"):
             mode = "off"
-        if mode not in ("off", ""):
+        if pipe["family"] != "krea2" and mode not in ("off", ""):
             # a mode cannot run without its edit LoRA; on a fresh install fetch it before the stack reads the list
             from . import edit_loras
             broken = edit_loras.ensure(pipe["family"], mode)
@@ -173,7 +173,8 @@ class LoraStack(io.ComfyNode):
         if override in ("identity edit", "general edit"):
             # the user's pick wins over the mode's own rule
             wanted = "identity" if override == "identity edit" else "general"
-        if mode not in ("off", "") and state["items"]:
+        # Krea 2 edit LoRAs are chosen on the Krea Edit Prepare node now; the stack only handles the others
+        if pipe["family"] != "krea2" and mode not in ("off", "") and state["items"]:
             if pipe["family"] == "moss_image":
                 marks = ("moss_image_edit", "moss image edit", "edit")
             else:
