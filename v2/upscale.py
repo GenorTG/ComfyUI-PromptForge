@@ -61,11 +61,56 @@ def target_size(samples, scale, unit=2):
     return max(unit, unit * round(height * scale / unit)), max(unit, unit * round(width * scale / unit))
 
 
+_SESQUI_NODE = {}
+
+
+def _sesqui_node():
+    """The SesquiLSR pack's own node, when installed: it knows the architecture its weights were trained for."""
+    if "node" in _SESQUI_NODE:
+        return _SESQUI_NODE["node"]
+    import importlib.util
+    from pathlib import Path
+    node = None
+    roots = Path(__file__).resolve().parents[2]
+    for folder in roots.iterdir() if roots.is_dir() else ():
+        candidate = folder / "nodes.py"
+        if not candidate.is_file() or folder.name == "ComfyUI-SamuraiForge":
+            continue
+        try:
+            if "sesqui_lsr" not in candidate.read_text(encoding="utf-8", errors="ignore"):
+                continue
+            spec = importlib.util.spec_from_file_location(f"samurai_sesqui_{folder.name}", candidate)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            found = getattr(module, "SesquiLatentUpscale", None)
+            if found is not None:
+                node = found
+                break
+        except Exception:  # a broken or unrelated pack must not stop the upscale
+            continue
+    _SESQUI_NODE["node"] = node
+    return node
+
+
 def sesqui_upscale(samples, format, name, height, width):
     try:
         import sesqui_lsr as sesqui
     except ImportError as exc:
         raise ValueError("SesquiLSR is not installed; clone it into custom_nodes or pick bicubic.") from exc
+    # prefer the installed pack's own inference path: weights and model code stay in step
+    node = _sesqui_node()
+    if node is not None:
+        scale = height / samples.shape[-2]
+        latent = {"samples": samples}
+        try:
+            result = node().upscale(latent, "Flux2" if format == "Flux 2" else "Wan 2.1", scale, True)
+            samples = result[0]["samples"] if isinstance(result, tuple) else result["samples"]
+            if samples.shape[-2:] != (height, width):
+                # the pack rounds the target size; keep the node's own divisible-by target
+                samples = torch.nn.functional.interpolate(samples.float(), size=(height, width), mode="bilinear").to(samples.dtype)
+            return samples
+        except Exception as error:  # different pack versions name things differently; fall back to our path
+            print(f"[Samurai Forge] SesquiLSR's own node could not upscale ({type(error).__name__}: {error}); trying the direct path.", flush=True)
     # Wan latents are already raw VAE latents; Flux2 needs its batch-norm adaptor
     adaptor = sesqui.make_flux2() if format == "Flux 2" else sesqui.make_identity(16)
     model = sesqui.LatentUpscaler(in_channels=FORMATS[format][2])
@@ -142,17 +187,25 @@ def upscale_latent(pipe, latent, method, scale):
         if name is None:
             print(f"[Samurai Forge] no {prefix}* model in latent_upscale_models; using bicubic", flush=True)
             format = None
+
     result = dict(latent)
     if format is None:
         result["samples"] = comfy.utils.common_upscale(samples, width, height, method if plain else "bicubic", "disabled")
-    elif samples.ndim == 5:
-        # Anima keeps a length-1 temporal axis; the learned upscaler works per frame
-        batch, channels, frames, old_height, old_width = samples.shape
-        frames_4d = samples.movedim(2, 0).reshape(batch * frames, channels, old_height, old_width)
-        upscaled = sesqui_upscale(frames_4d, format, name, height, width)
-        result["samples"] = upscaled.reshape(frames, batch, channels, height, width).movedim(0, 2)
     else:
-        result["samples"] = sesqui_upscale(samples, format, name, height, width)
+        try:
+            if samples.ndim == 5:
+                # Anima keeps a length-1 temporal axis; the learned upscaler works per frame
+                batch, channels, frames, old_height, old_width = samples.shape
+                frames_4d = samples.movedim(2, 0).reshape(batch * frames, channels, old_height, old_width)
+                upscaled = sesqui_upscale(frames_4d, format, name, height, width)
+                result["samples"] = upscaled.reshape(frames, batch, channels, height, width).movedim(0, 2)
+            else:
+                result["samples"] = sesqui_upscale(samples, format, name, height, width)
+        except Exception as error:
+            # weights trained for a newer architecture than the installed SesquiLSR pack, or a missing dependency
+            print(f"[Samurai Forge] {format} upscaler unusable ({type(error).__name__}: {error}); using bicubic. "
+                  f"Update the SesquiLSR pack so it matches its weights.", flush=True)
+            result["samples"] = comfy.utils.common_upscale(samples, width, height, "bicubic", "disabled")
     if "noise_mask" in latent:
         mask = latent["noise_mask"]
         if mask.shape[-2:] != result["samples"].shape[-2:]:

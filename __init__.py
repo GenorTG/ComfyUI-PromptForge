@@ -3505,4 +3505,18 @@ for _new_key, _node in list(NODE_CLASS_MAPPINGS.items()):
     NODE_CLASS_MAPPINGS.setdefault(_old_key, _node)
     NODE_DISPLAY_NAME_MAPPINGS.setdefault(_old_key, NODE_DISPLAY_NAME_MAPPINGS[_new_key])
 
+def _report_missing_dependencies():
+    """Say once, in plain words, which optional packages are missing and how to install them."""
+    import importlib.util
+    needed = {"llama_cpp": "the local prompt writer (llama-cpp-python)", "gguf": "GGUF text encoders (gguf)",
+              "av": "video writing (av)", "transformers": "the writer and some encoders (transformers)",
+              "bitsandbytes": "quantized models (bitsandbytes)"}
+    missing = [text for module, text in needed.items() if importlib.util.find_spec(module) is None]
+    if missing:
+        print("[Samurai Forge] missing optional packages: " + "; ".join(missing), flush=True)
+        print("[Samurai Forge] install them with: pip install -r " + str(Path(__file__).resolve().parent / "requirements.txt"), flush=True)
+
+
+_report_missing_dependencies()
+
 WEB_DIRECTORY = "./web"

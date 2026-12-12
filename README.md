@@ -12,8 +12,41 @@ copyright notice if you redistribute the code.
 
 1. Install through ComfyUI Manager (search **SamuraiForge** or **Samurai Forge**) and restart ComfyUI,
    or clone this repository into `ComfyUI/custom_nodes/` and restart.
-2. Dependencies from `pyproject.toml` are installed by the manager. If you install by hand, install
-   them with ComfyUI's Python.
+2. Dependencies from `pyproject.toml` are installed by the manager. If you install by hand, run:
+   ```
+   python -m pip install -r custom_nodes/ComfyUI-SamuraiForge/requirements.txt
+   ```
+   using the Python that runs ComfyUI (`python_embeded\python.exe` on the portable build).
+3. On startup the pack prints which of these are missing, if any:
+   `[Samurai Forge] missing optional packages: …` with the exact install command.
+
+### Dependencies, and what needs them
+
+| Package | Needed for |
+|---|---|
+| `llama-cpp-python` | the **local** prompt writer (GGUF text models). Not needed if you always write through an external API endpoint. |
+| `gguf` | GGUF text encoders and GGUF writer models |
+| `transformers`, `accelerate`, `bitsandbytes` | safetensors writer models, vision descriptions, quantized models |
+| `av` | writing video with audio |
+| `flash-linear-attention` | some Anima builds (harmless to omit on other families) |
+
+`llama-cpp-python` compiles on install. If pip tries to build it and fails, use a prebuilt wheel:
+
+```
+python -m pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+```
+
+For CUDA, replace `cpu` with your CUDA tag (`cu121`, `cu122`, `cu123`, `cu124`) and match the
+torch build ComfyUI already uses. A CPU-only wheel still writes prompts, just slower.
+
+### Optional: SesquiLSR latent upscaling
+
+The learned latent upscaler (`SesquiLSR Wan 2.1` / `SesquiLSR Flux 2`) uses the separate
+**SesquiLSR** node pack and its weights in `models/latent_upscale_models/` (`upscaler_Wan21*`,
+`upscaler_Flux2*`). Keep the pack and the weights from the same release: if the weights were trained
+for a newer architecture than the installed pack, the upscale prints a warning and falls back to
+bicubic instead of failing the run. The pack's own node is used when present, so its architecture
+knowledge applies.
 3. Put your model files in the normal ComfyUI model folders (checkpoints, `text_encoders`, `vae`,
    `loras`, `diffusion_models`, `upscale_models`). The pack never downloads a model on its own;
    the small helper files it needs (for example SAM3 checkpoints) are fetched only when you start
