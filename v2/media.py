@@ -15,12 +15,17 @@ from comfy_api.latest import io, InputImpl
 from comfy_extras import nodes_audio
 
 from ..frame_interpolation import AUTO_TOOLTIP, SAMURAI_FrameInterpolate, _checkpoints, BLEND
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, prompt_reset, require
 from . import focus as reference_focus, rtx
 
 Pipe = io.Custom(PIPE)
 CATEGORY = "Samurai Forge V2/References"
-INVALIDATE = ("text", "writer", "positive", "negative", "latent", "images", "audio")
+INVALIDATE = ("positive", "negative", "latent", "images", "audio")
+
+
+def _invalid(pipe):
+    """A changed reference rewrites a written prompt; typed text stays."""
+    return (*prompt_reset(pipe), *INVALIDATE)
 
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/media")
@@ -98,7 +103,7 @@ class LoadImage(io.ComfyNode):
             artifacts.update(reference_image_bank=bank, reference_images=[bank[k] for k in sorted(bank)])
         else:
             artifacts[role] = image
-        return io.NodeOutput(evolve(pipe, "media", refs, artifacts, INVALIDATE), image, mask)
+        return io.NodeOutput(evolve(pipe, "media", refs, artifacts, _invalid(pipe)), image, mask)
 
 
 class LoadVideo(io.ComfyNode):
@@ -137,7 +142,7 @@ class LoadVideo(io.ComfyNode):
         artifacts = {"reference_video": frames, "reference_video_fps": fps, "reference_video_audio": audio}
         if role == "continue":
             artifacts.update(continue_video=frames, continue_audio=audio, continue_fps=fps)
-        return io.NodeOutput(evolve(pipe, "media", settings, artifacts, INVALIDATE), frames, audio, fps)
+        return io.NodeOutput(evolve(pipe, "media", settings, artifacts, _invalid(pipe)), frames, audio, fps)
 
 
 class LoadAudio(io.ComfyNode):

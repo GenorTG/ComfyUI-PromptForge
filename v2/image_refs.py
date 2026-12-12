@@ -8,7 +8,7 @@ import torch
 import comfy.model_management
 from comfy_api.latest import io
 
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, prompt_reset
 from . import focus, masking, media
 from .h3 import grown
 
@@ -18,6 +18,8 @@ Pipe = io.Custom(PIPE)
 # a changed reference changes the conditioning, the latent and the Krea source latents alike
 DIRTY = ("positive", "negative", "latent", "images", "audio", "video", "first_pass_audio",
          "krea_source_latents", "krea_references", "krea_text_references", "krea_masks")
+# a different set of pictures changes what should be written; typed text stays
+DIRTY_PROMPT = (*DIRTY, "text", "writer")
 MASK_MODES = ["no mask", "mask only", "crop to mask"]
 
 
@@ -167,7 +169,7 @@ class ImageReferences(io.ComfyNode):
         masks = [entry["mask"] for entry in entries]
         pipe = finish_frame(pipe, images)
         refs = dict(pipe["settings"].get("references", {}), selected_names=[entry["name"] for entry in entries], descriptions=descriptions)
-        out = evolve(pipe, section="references", settings=refs, invalidate=DIRTY,
+        out = evolve(pipe, section="references", settings=refs, invalidate=DIRTY if (pipe["settings"].get("prompt") or {}).get("source") == "raw" else DIRTY_PROMPT,
                      artifacts={"reference_images": images, "reference_masks": masks})
         return io.NodeOutput(out, at(images, 0), at(images, 1), at(images, 2), at(images, 3),
                              at(masks, 0), at(masks, 1), at(masks, 2), at(masks, 3))

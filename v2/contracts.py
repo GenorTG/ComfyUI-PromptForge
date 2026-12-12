@@ -147,6 +147,12 @@ def second_pass_model(pipe):
     return model
 
 
+def prompt_reset(pipe):
+    """The writer's own output, dropped when its inputs change. Text the user typed is kept: it is not derived."""
+    source = (pipe["settings"].get("prompt") or {}).get("source")
+    return () if source == "raw" else ("text", "writer")
+
+
 def require(pipe, *artifact_names):
     validate(pipe)
     missing = [name for name in artifact_names if pipe["artifacts"].get(name) is None]

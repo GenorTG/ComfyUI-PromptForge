@@ -133,7 +133,6 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            4,
             21
           ]
         },
@@ -209,7 +208,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 4
+          "link": null
         },
         {
           "name": "model",
@@ -226,9 +225,7 @@
         {
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
-          "links": [
-            14
-          ]
+          "links": []
         }
       ],
       "title": "Preview",
@@ -754,7 +751,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            13
+            22
           ]
         }
       ],
@@ -799,7 +796,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 13
+          "link": 22
         },
         {
           "name": "prompt",
@@ -879,7 +876,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 14
+          "link": null
         },
         {
           "name": "model",
@@ -902,7 +899,6 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            15,
             20
           ]
         },
@@ -962,7 +958,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 15
+          "link": null
         }
       ],
       "outputs": [
@@ -1208,14 +1204,6 @@
       "CLIP"
     ],
     [
-      4,
-      2,
-      0,
-      3,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
       6,
       8,
       0,
@@ -1264,30 +1252,6 @@
       "IMAGE"
     ],
     [
-      13,
-      9,
-      0,
-      10,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      14,
-      3,
-      0,
-      12,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      15,
-      12,
-      0,
-      13,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
       16,
       13,
       0,
@@ -1332,6 +1296,14 @@
       2,
       0,
       9,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      22,
+      9,
+      0,
+      10,
       0,
       "SAMURAI_V2_PIPE"
     ]

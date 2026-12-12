@@ -575,7 +575,10 @@ class ImageEncode(io.ComfyNode):
             refs = refs[:allowance]
         if task == "edit" and pipe["family"] == "krea2":
             if not refs:
-                raise ValueError("Run Krea Edit Prepare before Krea edit encoding.")
+                raise ValueError(
+                    "Krea edit encoding needs Krea Edit Prepare first. Its pipe input and output must be on the same line as "
+                    "Encode (Sampling Settings -> Krea Edit Prepare -> Encode); a disconnected Prepare means its placement, "
+                    "boost and mask settings would be ignored, so the run stops here instead.")
             seen = artifacts["krea_text_references"][:allowance] if allowance else artifacts["krea_text_references"]
             pos, neg = (encode_grounded(clip, text, seen, pipe["settings"]["krea_edit"]["grounding_px"]) for text in (positive, negative))
         elif task == "edit" and pipe["family"] == "moss_image":

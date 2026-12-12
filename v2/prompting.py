@@ -1988,13 +1988,45 @@ def _auto_pick(encoder, service, config, family, idea, written, seed, temperatur
     return chosen
 
 
+def _loose(text):
+    """Letters and digits only, lowercased: 'Doggystyle - ... SDXL Illu' still matches its file name."""
+    return re.sub(r"[^a-z0-9]+", "", str(text).lower())
+
+
+def _match_auto(name, usable):
+    """The entry a picked name refers to: exact, then a prefix the model truncated, then the file name."""
+    wanted = _loose(name)
+    if len(wanted) < 4:
+        return None
+    exact = [entry for entry in usable if _loose(entry["name"]) == wanted or _loose(entry["file"]) == wanted]
+    if exact:
+        return exact[0]
+    # the writer often cuts a long name or repeats only its beginning
+    partial = [entry for entry in usable
+               if _loose(entry["name"]).startswith(wanted[:32]) or wanted.startswith(_loose(entry["name"])[:32])
+               or _loose(entry["file"]).startswith(wanted[:32])]
+    if len(partial) == 1:
+        return partial[0]
+    if partial:
+        # several share the prefix: keep the longest common run, and only if one is clearly closer
+        ranked = sorted(partial, key=lambda entry: -len(os.path.commonprefix([wanted, _loose(entry["name"])])))
+        if len(os.path.commonprefix([wanted, _loose(ranked[0]["name"])])) > len(os.path.commonprefix([wanted, _loose(ranked[1]["name"])])) + 4:
+            return ranked[0]
+    return None
+
+
 def _parse_auto(reply, family):
     """The picked names from a reply that may be fenced, wrapped in prose, or missing its braces."""
-    library = {entry["name"].strip().lower(): entry for entry in auto_lora_library.usable(family)}
-    chosen, seen = [], set()
+    usable = auto_lora_library.usable(family)
+    library = {entry["name"].strip().lower(): entry for entry in usable}
+    chosen, seen, unmatched = [], set(), []
     for match in re.finditer(r'"name"\s*:\s*"([^"]+)"', reply):
-        entry = library.get(match.group(1).strip().lower())
-        if entry is None or entry["name"] in seen:
+        picked = match.group(1).strip()
+        entry = library.get(picked.lower()) or _match_auto(picked, usable)
+        if entry is None:
+            unmatched.append(picked)
+            continue
+        if entry["name"] in seen:
             continue
         seen.add(entry["name"])
         window = reply[match.end():match.end() + 400]
@@ -2005,6 +2037,8 @@ def _parse_auto(reply, family):
         except ValueError:
             value = entry["strength"]
         chosen.append({**entry, "strength": max(-2.0, min(2.0, value)), "why": (why.group(1) if why else "").strip()})
+    if unmatched:
+        print("[Samurai Forge] auto LoRAs: the writer named entries that are not offered: " + "; ".join(unmatched)[:300], flush=True)
     return chosen
 
 

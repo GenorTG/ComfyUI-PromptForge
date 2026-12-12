@@ -510,6 +510,44 @@ const SIZES = {
 };
 
 // with the size taken from the pipe's Format node, the node's own size settings only confuse: show them when that is turned off
+// moss_edit_format only means something for MOSS Image: follow the pipe to the model and hide it otherwise
+function upstreamFamily(node) {
+  const seen = new Set();
+  let current = node;
+  for (let depth = 0; depth < 40 && current; depth += 1) {
+    if (current.type === "SAMURAI_V2_IMAGE_MODEL" || current.type === "SAMURAI_V2_H3_MODEL") {
+      return widget(current, "family")?.value || "";
+    }
+    const linkId = current.inputs?.find((entry) => entry.name === "pipe")?.link;
+    const link = linkId != null ? (app.graph?.getLink?.(linkId) ?? app.graph?.links?.get?.(linkId) ?? app.graph?.links?.[linkId]) : null;
+    if (!link || seen.has(link.origin_id)) return "";
+    seen.add(link.origin_id);
+    current = app.graph?.getNodeById?.(link.origin_id);
+  }
+  return "";
+}
+
+function gateMossFormat(node) {
+  const item = widget(node, "moss_edit_format");
+  if (!item) return;
+  const size = item.computeSize;
+  const apply = () => {
+    const hidden = upstreamFamily(node) !== "moss_image";
+    item.hidden = hidden;
+    if (hidden) item.computeSize = () => [0, -4];
+    else if (size) item.computeSize = size;
+    else delete item.computeSize;
+    if (item.inputEl) item.inputEl.style.display = hidden ? "none" : "";
+  };
+  node.samuraiforgeGateMoss = apply;
+  const configure = node.onConfigure;
+  node.onConfigure = function () { const result = configure?.apply(this, arguments); requestAnimationFrame(apply); return result; };
+  const added = node.onConnectionsChange;
+  node.onConnectionsChange = function () { const result = added?.apply(this, arguments); apply(); return result; };
+  apply();
+  setTimeout(apply, 500);
+}
+
 function followPipeFormat(node) {
   const toggle = widget(node, "pipe_format");
   if (!toggle) return;
@@ -553,7 +591,7 @@ app.registerExtension({
       const media = /^SAMURAI_V2_LOAD_(IMAGE|VIDEO|AUDIO)$/.exec(nodeData.name);
       if (media) node.samuraiforgeV2Refresh = mediaUI(node, media[1].toLowerCase());
       if (nodeData.name === "SAMURAI_V2_H3_PREVIEW_SAVE") encoderPresetUI(node);
-      if (nodeData.name === "SAMURAI_V2_IMAGE_ENCODE") followPipeFormat(node);
+      if (nodeData.name === "SAMURAI_V2_IMAGE_ENCODE") { followPipeFormat(node); gateMossFormat(node); }
       if (/_(PROMPT_INSPECT|RUN_INSPECT|PROMPT_WRITER|WRITER_SETTINGS|SAVE_METADATA)$/.test(nodeData.name)) {
         // the writer shows its text only after a run: its box starts small and the node can be made as short as its settings
         const output = panel(node, "output_inspector", /_PROMPT_WRITER$/.test(nodeData.name) ? 64 : 100);

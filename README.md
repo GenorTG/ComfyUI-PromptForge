@@ -107,7 +107,8 @@ same inputs. New work should use the V2 nodes.
 
 A complete node-by-node reference with every input and output is in **[docs/NODES.md](docs/NODES.md)**.
 Registry version statuses, why a release gets flagged, and the `tools/registry.py` helper are in
-**[docs/REGISTRY.md](docs/REGISTRY.md)**.
+**[docs/REGISTRY.md](docs/REGISTRY.md)**. What the pipe carries, the order stages run in, and what a
+node recomputes when an input changes are in **[docs/PIPE.md](docs/PIPE.md)**.
 
 ## Example workflows
 
