@@ -34,9 +34,9 @@ def _config():
         return {}
 
 
-def _save(key):
+def _save(key, url=""):
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    CONFIG.write_text(json.dumps({"key": key}, indent=1), encoding="utf-8")
+    CONFIG.write_text(json.dumps({"key": key, "url": url.strip().rstrip("/")}, indent=1), encoding="utf-8")
     try:
         CONFIG.chmod(0o600)
     except OSError:
@@ -120,6 +120,15 @@ def _peer(url, key=""):
     return url
 
 
+def _key_for(url, given=""):
+    """The key for this peer: the one the caller sent, or the stored one only for the stored address."""
+    given = (given or "").strip()
+    if given:
+        return given
+    config = _config()
+    return (config.get("key") or "") if (config.get("url") or "").rstrip("/") == url.rstrip("/") else ""
+
+
 @PromptServer.instance.routes.get("/samuraiforge/lorebooks/server")
 async def _server(request):
     return web.json_response({"key_set": bool(_config().get("key")), "books": len(_local_books())})
@@ -128,7 +137,8 @@ async def _server(request):
 @PromptServer.instance.routes.post("/samuraiforge/lorebooks/server")
 async def _set_server(request):
     body = await request.json()
-    _save(str(body.get("key") or "").strip())
+    # the key is stored with its address, so it is only ever sent back to that instance
+    _save(str(body.get("key") or "").strip(), str(body.get("url") or ""))
     return web.json_response({"ok": True, "key_set": bool(_config().get("key"))})
 
 
@@ -184,6 +194,7 @@ async def _sync(request):
     body = await request.json()
     url, key, direction = str(body.get("url") or ""), str(body.get("key") or ""), str(body.get("direction") or "both")
     url = _peer(url, key)
+    key = _key_for(url, key)
     if direction not in ("pull", "push", "both"):
         return web.json_response({"error": "direction must be pull, push or both"}, status=400)
     report = {"pulled": [], "pushed": [], "skipped": []}

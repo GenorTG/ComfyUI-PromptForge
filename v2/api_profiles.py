@@ -97,7 +97,8 @@ def listing():
         if plain:  # the first read of an older profile encrypts what it holds
             entry["key_enc"] = _hide(plain)
             dirty = True
-        profiles[name] = {"url": entry.get("url", ""), "key": _show(entry.get("key_enc", "")),
+        # the key never leaves the server: the page only needs to know that one is stored
+        profiles[name] = {"url": entry.get("url", ""), "has_key": bool(entry.get("key_enc")),
                           "type": entry.get("type", "auto"), "model": entry.get("model", ""),
                           "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node"}
     if dirty:
@@ -118,7 +119,10 @@ def save(body):
     for entry in profiles.values():  # fold anything still plaintext
         if isinstance(entry, dict) and entry.pop("key", ""):
             entry["key_enc"] = _hide(entry["key"])
-    profiles[name[:60]] = {"url": url, "key_enc": _hide(str(body.get("key") or "").strip()),
+    key = str(body.get("key") or "").strip()
+    if not key:  # editing a profile without retyping the key keeps the stored one
+        key = _show((profiles.get(name[:60]) or {}).get("key_enc", ""))
+    profiles[name[:60]] = {"url": url, "key_enc": _hide(key),
                            "type": kind if kind in TYPES else "auto", "model": str(body.get("model") or "").strip(),
                            "sampling": sampling if sampling in SAMPLING else "node"}
     _write(profiles)
@@ -150,6 +154,22 @@ def saved(name):
             "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node"}
 
 
+def key_for_url(name, url):
+    """The profile's key only for the address it was saved for; another host never receives it."""
+    entry = saved(name)
+    if not entry or not entry.get("key"):
+        return ""
+    wanted = (entry.get("url") or "").strip().rstrip("/")
+    given = (url or "").strip().rstrip("/")
+    return entry["key"] if wanted and wanted == given else ""
+
+
+def is_loopback(request):
+    """True for a caller on this machine: the secret-bearing routes are for the local page only."""
+    peer = request.remote or ""
+    return peer in ("127.0.0.1", "::1", "localhost")
+
+
 def delete(name):
     profiles = _read()
     if profiles.pop(name, None) is None:
@@ -168,6 +188,9 @@ async def _list(request):
 
 @routes.get("/samuraiforge/v2/api-profiles/env")
 async def _env(request):
+    # the env file holds a plaintext key: only the local page may read it
+    if not is_loopback(request):
+        return web.json_response({"error": "The env key is only readable on this machine."}, status=403)
     return web.json_response(env_defaults())
 
 

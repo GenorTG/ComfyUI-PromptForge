@@ -70,7 +70,7 @@ async function apply(node, name) {
   if (!profile) return;
   set(node, "llm_backend", "api");
   set(node, "api_url", profile.url || "");
-  set(node, "api_key", profile.key ? MASK : "");
+  set(node, "api_key", profile.has_key ? MASK : "");
   set(node, "api_type", profile.type || "auto");
   set(node, "api_sampling", profile.sampling || "node");
   const custom = widget(node, "api_model_custom");
@@ -95,8 +95,8 @@ async function keyToSave(node) {
   const typed = String(widget(node, "api_key")?.value || "");
   const name = String(widget(node, "api_profile")?.value || "");
   if (name && (!typed || !typed.replace(/\*/g, ""))) {
-    const data = await fetchProfiles();
-    return data.profiles?.[name]?.key || "";
+    // the server keeps the key for this profile and fills it in when the name is sent back empty
+    return "";
   }
   return typed;
 }

@@ -2063,10 +2063,11 @@ def _api_config(backend="local", url="", key="", kind="auto", model="auto", cust
     from .v2 import api_profiles as _profiles
     picked = profile or _profiles.only_name()
     stored = _profiles.saved(picked) if picked else {}
-    if not (key or "").strip() or not (key or "").strip("*"):
-        key = stored.get("key", "") or key
     if not (url or "").strip():
         url = stored.get("url", "")
+    # the key only travels to the address it was saved for
+    if not (key or "").strip() or not (key or "").strip("*"):
+        key = _profiles.key_for_url(picked, url) or key
     if (model or "").strip() in ("", "auto") and not (custom or "").strip():
         custom = stored.get("model", "")
     if kind in ("", None, "auto") and stored.get("type"):

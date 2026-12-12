@@ -498,7 +498,8 @@ def _writer_choice(model, quantization, context_size, local_path, mmproj_path, b
     if not api_profile and (masked or backend == "api"):
         api_profile = api_profiles.only_name()
     profile = api_profiles.saved(api_profile) if api_profile else {}
-    key = (profile.get("key", "") if masked else "") or typed
+    # the key only travels to the address it was saved for
+    key = (api_profiles.key_for_url(api_profile, api_url) if masked and api_profile else "") or typed
     # the profile carries the address, kind and model too: a workflow only names it
     if not (api_url or "").strip():
         api_url = profile.get("url", "")

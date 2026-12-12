@@ -131,6 +131,15 @@ def _peer(url, key=""):
     return url
 
 
+def _key_for(url, given=""):
+    """The key for this peer: the one the caller sent, or the stored one only for the stored address."""
+    given = (given or "").strip()
+    if given:
+        return given
+    config = _config()
+    return (config.get("key") or "") if (config.get("url") or "").rstrip("/") == url.rstrip("/") else ""
+
+
 @PromptServer.instance.routes.get("/samuraiforge/prompts/server")
 async def _server(request):
     return web.json_response({"key_set": bool(_config().get("key")),
@@ -141,7 +150,9 @@ async def _server(request):
 async def _set_server(request):
     body = await request.json()
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    CONFIG.write_text(json.dumps({"key": str(body.get("key") or "").strip()}, indent=1), encoding="utf-8")
+    # stored with its address, so the key is only ever sent back to that instance
+    CONFIG.write_text(json.dumps({"key": str(body.get("key") or "").strip(),
+                                  "url": str(body.get("url") or "").strip().rstrip("/")}, indent=1), encoding="utf-8")
     try:
         CONFIG.chmod(0o600)
     except OSError:
@@ -228,6 +239,7 @@ async def _sync(request):
     body = await request.json()
     url, key, direction = str(body.get("url") or ""), str(body.get("key") or ""), str(body.get("direction") or "both")
     url = _peer(url, key)
+    key = _key_for(url, key)
     if direction not in ("pull", "push", "both"):
         return web.json_response({"error": "direction must be pull, push or both"}, status=400)
     report = {"pulled": [], "pushed": [], "skipped": []}
