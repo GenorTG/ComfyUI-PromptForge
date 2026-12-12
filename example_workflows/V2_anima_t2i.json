@@ -71,7 +71,6 @@
         "(same as first)",
         false,
         "fit base reference",
-        "auto",
         "off"
       ],
       "color": "#2b5278",
@@ -87,7 +86,6 @@
         "second_model": "(same as first)",
         "edit_model": false,
         "edit_frame": "fit base reference",
-        "edit_lora": "auto",
         "edit_mode": "off"
       }
     },

@@ -81,14 +81,12 @@ class ImageModel(io.ComfyNode):
             io.Combo.Input("edit_frame", options=["fit base reference", "custom size"], default="fit base reference", optional=True,
                            tooltip="fit base reference: the output takes the closest supported ratio and orientation of the picture being edited "
                                    "(Picture 1), whatever the Format node says. custom size: Format decides and the references are only references."),
-            io.Combo.Input("edit_lora", options=["auto", "identity edit", "general edit"], default="auto", optional=True,
-                           tooltip="The Prompt node's pick, carried here for the early stages; set it there."),
             io.Combo.Input("edit_mode", options=list(EDIT_MODES), default="off", optional=True,
                            tooltip="What the edit does. The family decides which modes apply; the one that fits drives the edit LoRA, the reference placement and the writer template. restyle is carried by a styled checkpoint or a style LoRA, not by the prompt."),
         ], [Pipe.Output("pipe"), io.Model.Output("model"), io.Clip.Output("clip"), io.Vae.Output("vae"), io.String.Output("info")])
 
     @classmethod
-    def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default", second_model="(same as first)", edit_model=False, edit_mode="off", edit_frame="fit base reference", edit_lora="auto"):
+    def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default", second_model="(same as first)", edit_model=False, edit_mode="off", edit_frame="fit base reference"):
         if family not in FAMILIES:
             raise ValueError("Unsupported image family: " + family)
         # VAELoader handles built-in approximate VAEs as well as ordinary files
@@ -110,8 +108,7 @@ class ImageModel(io.ComfyNode):
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device, "edit_model": bool(edit_model),
                                                        "edit_mode": edit_mode if edit_mode in EDIT_MODES_FAMILY.get(family, ["off"]) else "off",
-                                                       "edit_frame": edit_frame if edit_frame in ("fit base reference", "custom size") else "fit base reference",
-                                                       "edit_lora": edit_lora if edit_lora in ("auto", "identity edit", "general edit") else "auto"},
+                                                       "edit_frame": edit_frame if edit_frame in ("fit base reference", "custom size") else "fit base reference"},
                       {"model": model_obj, "clip": clip_obj, "vae": vae_obj})
         if second_model and second_model != "(same as first)" and second_model != model:
             stage2 = loader.SAMURAI_Loader().load(

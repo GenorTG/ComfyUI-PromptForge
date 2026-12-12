@@ -647,9 +647,8 @@ class KreaEditPrepare(io.ComfyNode):
         models = pipe["settings"].get("models") or {}
         prompt_settings = pipe["settings"].get("prompt") or {}
         mode = prompt_settings.get("edit_mode") or models.get("edit_mode") or "off"
-        override = prompt_settings.get("edit_lora") or models.get("edit_lora") or "auto"
-        # auto here follows the old model/prompt override first, then the edit mode
-        choice = edit_lora if edit_lora in ("identity edit", "general edit", "off") else (override if override in ("identity edit", "general edit") else "auto")
+        # the pick lives on this node only
+        choice = edit_lora if edit_lora in ("identity edit", "general edit", "off") else "auto"
         print(f"[Samurai Forge] krea prepare: mode {mode}, lora {choice}, position {position_a}/{position_b}, "
               f"boost {ref_boost_a}/{ref_boost_b}, mask_boost {mask_boost_a}/{mask_boost_b}, fit {fit_mode}, refs {len(references)}", flush=True)
         settings = {"fit_mode": fit_mode, "position_a": position_a, "position_b": position_b,

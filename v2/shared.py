@@ -169,10 +169,6 @@ class LoraStack(io.ComfyNode):
                                  "Download it on its model page and put it in the loras folder.")
         wanted = {"in-place": "general", "add object": "general", "remove object": "general", "swap background": "general",
                   "restyle": "general", "person into scene": "identity", "two people": "identity", "two references": "general"}.get(mode)
-        override = ((pipe["settings"].get("prompt") or {}).get("edit_lora") or models.get("edit_lora") or "auto")
-        if override in ("identity edit", "general edit"):
-            # the user's pick wins over the mode's own rule
-            wanted = "identity" if override == "identity edit" else "general"
         # Krea 2 edit LoRAs are chosen on the Krea Edit Prepare node now; the stack only handles the others
         if pipe["family"] != "krea2" and mode not in ("off", "") and state["items"]:
             if pipe["family"] == "moss_image":
