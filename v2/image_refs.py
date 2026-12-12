@@ -12,6 +12,8 @@ from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve
 from . import focus, masking, media
 from .h3 import grown
 
+refined = masking.refined
+
 Pipe = io.Custom(PIPE)
 # a changed reference changes the conditioning, the latent and the Krea source latents alike
 DIRTY = ("positive", "negative", "latent", "images", "audio", "video", "first_pass_audio",
@@ -36,18 +38,6 @@ def sockets(group):
 
 def at(values, index):
     return values[index] if len(values) > index else None
-
-
-def refined(mask, grow=0, feather=0, fill=False, clear=False, min_fraction=0.005):
-    """A mask with the islands dropped, the holes closed, then grown and feathered."""
-    value = mask.reshape(-1, *mask.shape[-2:]).float()
-    if clear:
-        value = masking.clear_disconnected(value, min_fraction)
-    if fill:
-        value = masking.fill_holes(value)
-    if grow or feather:
-        value = media.MaskPrepare.execute(value, False, int(grow), int(feather)).args[0]
-    return value.clamp(0, 1)
 
 
 def finish_frame(pipe, images):

@@ -148,6 +148,26 @@ def fill_holes(mask):
     return value
 
 
+def refined(mask, grow=0, feather=0, fill=False, clear=False, min_fraction=0.005):
+    """A mask with the islands dropped, the holes closed, then grown and feathered."""
+    value = mask.reshape(-1, *mask.shape[-2:]).float()
+    if clear:
+        value = clear_disconnected(value, min_fraction)
+    if fill:
+        value = fill_holes(value)
+    if grow or feather:
+        value = value.unsqueeze(1)
+        if grow:
+            radius = abs(grow)
+            value = F.max_pool2d(value if grow > 0 else -value, 2 * radius + 1, stride=1, padding=radius)
+            if grow < 0:
+                value = -value
+        if feather:
+            value = F.avg_pool2d(F.pad(value, (feather,) * 4, mode="replicate"), 2 * feather + 1, stride=1)
+        value = value.squeeze(1)
+    return value.clamp(0, 1)
+
+
 def clear_disconnected(mask, min_fraction=0.005):
     """Drop mask islands smaller than `min_fraction` of the picture; the largest island always stays."""
     value = mask.clone()

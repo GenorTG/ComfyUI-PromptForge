@@ -15,6 +15,10 @@ from . import masking
 # the settings a reference carries; the same names are widgets on Load Reference Image and fields of a Reference Manager row
 DEFAULTS = {"focus": "", "focus_crop": True, "focus_background": "keep", "focus_padding": 0.15, "focus_threshold": 0.5,
             "focus_grow": 0, "focus_feather": 2}
+# the shared mask settings of a reference row; they decide what the encoder is given
+MASK_SETTINGS = ("mask_mode", "crop_padding", "mask_grow", "mask_feather", "fill_holes", "clear_disconnected", "min_island")
+MASK_OVERLAY = (1.0, 0.47, 0.13)
+MASK_OPACITY = 0.4
 # keep only crops the box around the subject; a colour also paints out everything outside the mask
 BACKGROUNDS = {"keep": None, "grey": 0.5, "white": 1.0, "black": 0.0}
 _CACHE = OrderedDict()  # the last few focused pictures, so a preview or a rerun does not mask them again
@@ -77,16 +81,33 @@ def apply(path, image, settings, checkpoint="auto", loaded=None):
     return result
 
 
+def overlay(image, mask, color=MASK_OVERLAY, opacity=MASK_OPACITY):
+    """The picture the model receives with the mask painted over it, so the boosted area is visible."""
+    alpha = (mask[..., None] * opacity).to(image)
+    tint = torch.tensor(color, device=image.device, dtype=image.dtype).view(1, 1, 1, 3)
+    return image * (1 - alpha) + tint * alpha
+
+
 def _preview_png(filename, settings, checkpoint):
     from .media import LoadImage
+    focus_settings = {name: settings[name] for name in DEFAULTS if name in settings}
+    mask_settings = {name: settings[name] for name in MASK_SETTINGS if name in settings}
     # no prompt is executing: the server's progress hook has no prompt or node to report to and raises
     hook = comfy.utils.PROGRESS_BAR_HOOK
     comfy.utils.set_progress_bar_global_hook(None)
     try:
         with torch.inference_mode():
-            image = LoadImage.execute(filename=filename, sam3_checkpoint=checkpoint, **settings).args[1]
+            image, mask = LoadImage.execute(filename=filename, sam3_checkpoint=checkpoint, **focus_settings).args[1:3]
     finally:
         comfy.utils.set_progress_bar_global_hook(hook)
+    mode = str(mask_settings.get("mask_mode") or "no mask")
+    if mode != "no mask" and mask is not None:
+        mask = masking.refined(mask, int(mask_settings.get("mask_grow") or 0), int(mask_settings.get("mask_feather") or 0),
+                               bool(mask_settings.get("fill_holes")), bool(mask_settings.get("clear_disconnected")),
+                               float(mask_settings.get("min_island", 0.5)) / 100)
+        if mode == "crop to mask" and (mask > .5).any():
+            image, mask = compose(image, mask, "keep", True, float(mask_settings.get("crop_padding", 0.15)))
+        image = overlay(image, mask)
     picture = Image.fromarray((image[0].clamp(0, 1).numpy() * 255).astype(np.uint8))
     picture.thumbnail((900, 900))
     buffer = bytes_io.BytesIO()
@@ -99,7 +120,7 @@ async def focus_preview(request):
     body = await request.json()
     if PromptServer.instance.prompt_queue.get_current_queue()[0]:
         return web.Response(status=409, text="A generation is running; preview the focus when it has finished.")
-    settings = {name: body["settings"][name] for name in DEFAULTS if name in body.get("settings", {})}
+    settings = {name: body["settings"][name] for name in (*DEFAULTS, *MASK_SETTINGS) if name in body.get("settings", {})}
     try:
         data = await asyncio.get_running_loop().run_in_executor(None, _preview_png, str(body.get("file", "")), settings, str(body.get("checkpoint", "auto")))
     except ValueError as exc:

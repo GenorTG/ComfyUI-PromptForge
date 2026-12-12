@@ -109,6 +109,11 @@ async function previewFocus(node, item) {
   backdrop.addEventListener("click", () => { if (url) URL.revokeObjectURL(url); backdrop.remove(); });
   document.body.append(backdrop);
   const settings = Object.fromEntries(FOCUS_NAMES.filter((name) => item[name] !== undefined).map((name) => [name, item[name]]));
+  for (const name of ["mask_mode", "crop_padding", "mask_grow", "mask_feather", "fill_holes", "clear_disconnected", "min_island"]) {
+    // an empty per-picture value means "node default", so the preview sees what the run will use
+    const value = item[name] !== undefined && item[name] !== "" ? item[name] : widget(node, name)?.value;
+    if (value !== undefined) settings[name] = value;
+  }
   try {
     const response = await api.fetchApi("/samuraiforge/v2/focus-preview", { method: "POST", body: JSON.stringify({ file: item.file, settings, checkpoint: widget(node, "sam3_checkpoint")?.value || "auto" }) });
     if (!response.ok) throw new Error(await response.text());
