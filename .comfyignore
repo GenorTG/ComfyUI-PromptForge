@@ -1,0 +1,7 @@
+.env
+node.zip
+__pycache__/
+workflows/
+scripts/
+tests/
+lorebooks/

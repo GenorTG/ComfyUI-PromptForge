@@ -1,0 +1,266 @@
+"""The sampler's live preview, served to the sidebar of any browser.
+
+The built-in preview socket messages go only to the browser that queued the prompt, so
+this owns the frames itself: the sampler hands over a short decoded run of frames, they are
+held in memory and `GET /promptforge/live.mjpg` plays them at the workflow's preview fps.
+The H3 tiny preview decoder (or the latent colour table) decodes, independent of the
+global preview setting.
+"""
+import asyncio
+import io
+import time
+
+import torch
+import torch.nn as nn
+from PIL import Image
+import folder_paths
+import latent_preview
+import comfy.utils
+from comfy.taesd.taehv import TAEHV, conv
+from aiohttp import web
+from server import PromptServer
+
+from .. import preview_decoder
+
+ENABLED = True
+LATENT2RGB = "latent2rgb (instant, no file)"
+routes = PromptServer.instance.routes
+
+LATEST = {"frames": [], "time": 0.0, "fps": 10}
+
+
+def clear():
+    """Forget the last run's frames: a refreshed page must not show that sampling."""
+    LATEST["frames"] = []
+    LATEST["time"] = 0.0
+
+
+class FactorFrames:
+    """Projects latent frames through the model's colour table; never fails, always colour."""
+
+    def __init__(self, latent_format, frames):
+        self.factors = torch.tensor(latent_format.latent_rgb_factors, dtype=torch.float32)
+        bias = getattr(latent_format, "latent_rgb_factors_bias", None)
+        self.bias = torch.tensor(bias, dtype=torch.float32) if bias is not None else None
+        self.frames = max(1, frames)
+
+    def take(self, x0):
+        x0 = x0.tensors[0] if x0.is_nested else x0
+        count = x0.shape[2]
+        picks = list(range(count)) if self.frames >= count else sorted({round(i * (count - 1) / max(1, self.frames - 1)) for i in range(self.frames)})
+        video = x0[0][:, picks].float().cpu()
+        rgb = torch.einsum("cthw,cr->thwr", video, self.factors)
+        if self.bias is not None:
+            rgb = rgb + self.bias
+        rgb = ((rgb + 1) / 2).clamp(0, 1)
+        return [Image.fromarray((frame * 255).byte().numpy()) for frame in rgb]
+
+
+class TinyVaeFrames:
+    """Frames decoded by the tiny VAE chosen in the workflow, through the same loader the override uses."""
+
+    def __init__(self, decoder, frames):
+        self.decoder, self.frames = decoder, max(1, frames)
+
+    def take(self, x0):
+        x0 = x0.tensors[0] if getattr(x0, "is_nested", False) else x0
+        if x0.ndim != 5:
+            return []
+        count = max(1, min(self.frames, x0.shape[2]))
+        images = []
+        for frame in self.decoder.frames(x0, list(range(count))):
+            array = (frame.clamp(0, 1).to(torch.float32).cpu().numpy() * 255).round().astype("uint8")
+            images.append(Image.fromarray(array[..., :3]))
+        return images
+
+
+class Sequence:
+    """Decodes a short run of frames per step into PIL images."""
+
+    def __init__(self, model, frames):
+        self.model = model
+        self.frames = max(1, frames)
+
+    def take(self, x0):
+        x0 = x0.tensors[0] if x0.is_nested else x0
+        device = next(self.model.parameters()).device
+        if device != x0.device:
+            self.model.to(x0.device)
+        x0 = x0.to(dtype=torch.float32)
+        count = max(1, min(self.frames, x0.shape[2]))
+        with torch.no_grad():
+            out = self.model.decode(x0[:1, :, :count])
+        if out.ndim == 4:
+            out = out[:, :, None]
+        images = []
+        for frame in out[0][-self.frames:]:
+            array = (frame.clamp(0, 1).movedim(0, -1).to(torch.float32).cpu().numpy() * 255).round().astype("uint8")
+            images.append(Image.fromarray(array[..., :3]))
+        return images or [Image.fromarray(torch.zeros(8, 8, 3, dtype=torch.uint8).numpy())]
+
+
+def _h3_decoder(path):
+    """The H3 preview decoder: TAEHV with the single-patch final layer its file was trained with."""
+    weights = comfy.utils.load_torch_file(path, safe_load=True)
+    model = TAEHV(latent_channels=24)
+    model.patch_size = 1
+    model.decoder[22] = conv(64, 3)
+    model.load_state_dict({"decoder." + key: value for key, value in weights.items()}, strict=False)
+    return model
+
+
+def previewer_for(model, choice=None, frames=4):
+    """A previewer for this latent: the decoder chosen in the workflow, a fallback file, or the colour table."""
+    latent_format = model.model.latent_format
+    wanted = (choice or "").strip()
+    # the decoder picked in the workflow first: the colour table is only the fallback
+    if wanted and wanted != LATENT2RGB:
+        decoder = preview_decoder.load(wanted)
+        if decoder is not None:
+            return TinyVaeFrames(decoder, frames)
+    if latent_format.latent_rgb_factors is not None:
+        return FactorFrames(latent_format, frames)
+    files = [entry for entry in folder_paths.get_filename_list("vae_approx") if entry.endswith(".safetensors")]
+    if wanted == LATENT2RGB:
+        pool = []
+    elif wanted:
+        pool = [wanted] + [entry for entry in files if entry != wanted]
+    else:
+        pool = [entry for entry in files if "minimaxH3Preview" in entry] + [entry for entry in files if "minimaxH3Preview" not in entry]
+    for entry in pool:
+        path = folder_paths.get_full_path("vae_approx", entry)
+        if not path:
+            continue
+        if "minimaxH3Preview" in entry or wanted == entry:
+            try:
+                return Sequence(_h3_decoder(path), frames)
+            except Exception as error:
+                print(f"[PromptForge] preview decoder {entry} failed: {error}", flush=True)
+        try:
+            weights = comfy.utils.load_torch_file(path, safe_load=True)
+            if not any(key.startswith("decoder.") for key in weights):
+                weights = {"decoder." + key: value for key, value in weights.items()}
+            decoder = latent_preview.VAE(weights)
+        except Exception:
+            continue
+        if decoder.first_stage_model is not None:
+            decoder.first_stage_model.show_progress_bar = False
+            return latent_preview.TAEHVPreviewerImpl(decoder)
+    if latent_format.latent_rgb_factors is not None:
+        print("[PromptForge] live preview: using the latent colour table", flush=True)
+        return FactorFrames(latent_format, frames)
+        return latent_preview.Latent2RGBPreviewer(latent_format.latent_rgb_factors, latent_format.latent_rgb_factors_bias,
+                                                  latent_format.latent_rgb_factors_reshape)
+    return None
+
+
+def _jpeg(image, size, quality):
+    width, height = image.size
+    scale = min(size / max(width, 1), size / max(height, 1))
+    if abs(scale - 1) > 0.02:
+        image = image.resize((max(1, round(width * scale)), max(1, round(height * scale))), Image.BICUBIC)
+    buffer = io.BytesIO()
+    image.convert("RGB").save(buffer, format="JPEG", quality=quality)
+    return buffer.getvalue()
+
+
+def set_frames(frames, fps=10, quality=80):
+    """Frames already scaled by the caller (numpy uint8, NHWC)."""
+    images = []
+    for frame in frames:
+        buffer = io.BytesIO()
+        Image.fromarray(frame).convert("RGB").save(buffer, format="JPEG", quality=quality)
+        images.append(buffer.getvalue())
+    LATEST["frames"] = images
+    LATEST["time"] = time.time()
+    LATEST["fps"] = max(1, min(60, int(fps or 10)))
+
+
+def push_latent(x0, latent_format, size=768, quality=85, frames=1):
+    """A still image sampling step through the colour table, for the same Live tab."""
+    if getattr(latent_format, "latent_rgb_factors", None) is None:
+        return
+    video = x0 if x0.ndim == 5 else x0.unsqueeze(2)
+    try:
+        images = FactorFrames(latent_format, frames).take(video)
+    except Exception:
+        return
+    set_preview(images[-1], size, quality, 10)
+
+
+def push_decoded(x0, vae, size=640, quality=80):
+    """A still step for latents that carry no colour table: decode one frame through the workflow VAE."""
+    if vae is None:
+        return False
+    samples = x0.tensors[0] if hasattr(x0, "tensors") else x0
+    if samples.ndim == 5:
+        samples = samples[:, :, 0]
+    try:
+        with torch.no_grad():
+            image = vae.decode(samples[:1].float())
+        image = image[0, ..., :3].clamp(0, 1).cpu()
+    except Exception:
+        return False
+    frame = (image.numpy() * 255).round().astype("uint8")
+    set_preview([Image.fromarray(frame)], size, quality, 10)
+    return True
+
+
+def set_preview(images, size=768, quality=80, fps=10):
+    if not isinstance(images, list):
+        images = [images]
+    LATEST["frames"] = [_jpeg(image, size, quality) for image in images if image is not None]
+    print(f"[PromptForge] live store: {len(LATEST['frames'])} frames", flush=True)
+    LATEST["time"] = time.time()
+    LATEST["fps"] = max(1, min(60, int(fps or 10)))
+
+
+@routes.post("/promptforge/live/clear")
+async def reset(request):
+    clear()
+    return web.json_response({"ok": True})
+
+
+@routes.get("/promptforge/live")
+async def single(request):
+    if not LATEST["frames"]:
+        return web.Response(status=204)
+    return web.Response(body=LATEST["frames"][-1], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"})
+
+
+@routes.get("/promptforge/live.webp")
+async def animated(request):
+    frames = LATEST["frames"]
+    if not frames:
+        return web.Response(status=204)
+    if len(frames) == 1:
+        return web.Response(body=frames[0], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"})
+    pictures = [Image.open(io.BytesIO(frame)) for frame in frames]
+    buffer = io.BytesIO()
+    pictures[0].save(buffer, "WEBP", save_all=True, append_images=pictures[1:], duration=int(1000 / max(1, LATEST["fps"])), loop=0, quality=92)
+    return web.Response(body=buffer.getvalue(), content_type="image/webp",
+                        headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", "X-Preview-Time": str(LATEST["time"])})
+
+
+@routes.get("/promptforge/live.mjpg")
+async def stream(request):
+    boundary = "promptforgeframes"
+    response = web.StreamResponse(headers={
+        "Content-Type": f"multipart/x-mixed-replace; boundary={boundary}",
+        "Cache-Control": "no-store",
+        "X-Accel-Buffering": "no",
+    })
+    await response.prepare(request)
+    index = 0
+    try:
+        while True:
+            await asyncio.sleep(1 / (LATEST["fps"] or 10))
+            frames = LATEST["frames"]
+            if not frames:
+                continue
+            frame = frames[index % len(frames)]
+            index += 1
+            await response.write(f"--{boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(frame)}\r\n\r\n".encode() + frame + b"\r\n")
+    except (asyncio.CancelledError, ConnectionResetError):
+        pass
+    return response

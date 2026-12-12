@@ -1,0 +1,277 @@
+{
+  "1": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_MODEL",
+    "inputs": {
+      "family": "moss_image",
+      "model": "[unet] MOSS Image/realism/Dirty-MossV2-CONVROT8.safetensors",
+      "clip": "[te] Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8/qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8.safetensors",
+      "vae": "flux2-vae.safetensors",
+      "weight_dtype": "auto",
+      "optimize_for": "balanced",
+      "clip_device": "default",
+      "edit_model": true,
+      "edit_mode": "in-place",
+      "edit_frame": "fit base reference"
+    }
+  },
+  "4": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+    "inputs": {
+      "sizing": "megapixels",
+      "preset": "krea square 1024x1024",
+      "aspect": "closest to input",
+      "megapixels": 1.5,
+      "orientation": "portrait",
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1,
+      "seed": 0,
+      "pipe": [
+        "1",
+        0
+      ],
+      "divisible_by": "32"
+    }
+  },
+  "28": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_REFERENCES",
+    "inputs": {
+      "items": "[{\"kind\": \"image\", \"file\": \"promptforge_test/ref_adult.png\", \"name\": \"Picture 1\", \"description\": \"\", \"enabled\": true}, {\"kind\": \"image\", \"file\": \"promptforge_test/ref_clean2.png\", \"name\": \"Picture 2\", \"description\": \"\", \"enabled\": false}]",
+      "mask_mode": "no mask",
+      "crop_padding": 0.15,
+      "mask_grow": 0,
+      "mask_feather": 0,
+      "fill_holes": false,
+      "clear_disconnected": false,
+      "min_island": 0.5,
+      "sam3_checkpoint": "auto",
+      "pipe": [
+        "4",
+        0
+      ]
+    }
+  },
+  "2": {
+    "class_type": "PROMPTFORGE_V2_LORA_STACK",
+    "inputs": {
+      "loras": "{\"filter\":\"all\",\"items\":[{\"name\":\"MOSS Image/tool/moss_image_edit_lora_rank_64_bf16.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1}]}",
+      "layer_controls": "auto",
+      "seed": 0,
+      "skip_mismatched": true,
+      "balance": false,
+      "balance_floor": 0.0,
+      "pipe": [
+        "28",
+        0
+      ]
+    }
+  },
+  "29": {
+    "class_type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
+    "inputs": {
+      "image": "",
+      "enabled": false,
+      "instructions": "",
+      "pipe": [
+        "2",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_PROMPT",
+    "inputs": {
+      "source": "raw",
+      "text": "",
+      "negative": "",
+      "subject_1": "",
+      "subject_2": "",
+      "subject_3": "",
+      "camera": "auto",
+      "shot": "auto",
+      "angle": "auto",
+      "notes": "",
+      "soundscape": "",
+      "music": "N/A",
+      "generation": "image",
+      "negative_goes_to": "writer and encoder",
+      "idea_advanced": "",
+      "pipe": [
+        "29",
+        0
+      ],
+      "edit_mode": "in-place",
+      "edit_lora": "auto",
+      "edit_frame": "fit base reference"
+    }
+  },
+  "11": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
+    "inputs": {
+      "writer_preset": "MOSS Image Edit",
+      "seed": 1,
+      "max_tokens": 4096,
+      "style_prefix": "",
+      "temperature": 0.55,
+      "top_p": 0.9,
+      "top_k": 40,
+      "repetition_penalty": 1.05,
+      "presence_penalty": 0.4,
+      "thinking": "off",
+      "checks": "off",
+      "retries": "off",
+      "length_words": 0,
+      "thinking_tokens": 2048,
+      "agentic": false,
+      "revisions": 1,
+      "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+      "llm_quantization": "auto",
+      "llm_context_size": 0,
+      "llm_local_path": "",
+      "llm_mmproj_path": "",
+      "pipe": [
+        "10",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "PROMPTFORGE_V2_PROMPT_INSPECT",
+    "inputs": {
+      "pipe": [
+        "11",
+        0
+      ]
+    }
+  },
+  "14": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+    "inputs": {
+      "seed": 0,
+      "steps": 25,
+      "cfg": 2.5,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "refine_denoise": 0.15,
+      "refine_steps": 8,
+      "use_nag": false,
+      "nag_phi": 4.0,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "easycache": false,
+      "easycache_threshold": 0.2,
+      "second_stage": false,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "refine_cfg": 0.0,
+      "pipe": [
+        "12",
+        0
+      ]
+    }
+  },
+  "13": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_ENCODE",
+    "inputs": {
+      "task": "edit",
+      "clip_skip": -1,
+      "pipe_format": true,
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1,
+      "pipe": [
+        "14",
+        0
+      ]
+    }
+  },
+  "15": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLE",
+    "inputs": {
+      "pipe_settings": true,
+      "steps": 10,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "pipe": [
+        "13",
+        0
+      ]
+    }
+  },
+  "16": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
+    "inputs": {
+      "method": "bicubic",
+      "scale": 1.0,
+      "mode": "percent simplified",
+      "percent": 100.0,
+      "megapixels": 2.0,
+      "pipe": [
+        "15",
+        0
+      ]
+    }
+  },
+  "21": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_REFINE",
+    "inputs": {
+      "pipe": [
+        "16",
+        0
+      ]
+    }
+  },
+  "17": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_DECODE",
+    "inputs": {
+      "pipe": [
+        "21",
+        0
+      ]
+    }
+  },
+  "18": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_SAVE",
+    "inputs": {
+      "filename_prefix": "PromptForge/moss_edit",
+      "save": true,
+      "pipe": [
+        "17",
+        0
+      ]
+    }
+  },
+  "22": {
+    "class_type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+    "inputs": {
+      "pipe": [
+        "18",
+        0
+      ]
+    }
+  },
+  "19": {
+    "class_type": "PROMPTFORGE_V2_PRESETS",
+    "inputs": {
+      "preset_name": "",
+      "presets": "{\"schema_version\":2,\"presets\":{}}",
+      "include_text": false,
+      "pipe": [
+        "22",
+        0
+      ]
+    }
+  },
+  "20": {
+    "class_type": "PROMPTFORGE_V2_RUN_INSPECT",
+    "inputs": {
+      "pipe": [
+        "19",
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,343 @@
+"""LoRAs the prompt writer may add on its own: what each one does, when it fits, and how strong.
+
+Every entry is stored in a sidecar next to its LoRA (`<file>.promptforge.json`), so it travels with the file.
+The sidecar keeps the file's sha256 and size, so an entry finds its LoRA again after a move, a rename or a re-download.
+Nothing is offered unless its entry is switched on. PromptForge's own data folder keeps the list for LoRAs outside
+every lora folder.
+"""
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import folder_paths
+from aiohttp import web
+from server import PromptServer
+
+from .. import data_store, lora_loader
+
+SUFFIX = ".promptforge.json"
+LEGACY = data_store.path("auto_loras.json")
+FAMILIES = {"krea2": "Krea 2", "moss_image": "MOSS Image", "minimax_image": "MiniMax H3 Image", "anima": "Anima", "minimax_h3": "MiniMax H3"}
+TRIGGER_SOURCES = ("own words", "own words and metadata", "metadata only", "none")
+NAME_MAX = 80
+_index = {}  # sidecar path -> ((mtime, size), entry)
+
+
+def _roots():
+    return [Path(path) for path in folder_paths.get_folder_paths("loras")]
+
+
+def lora_files():
+    """Every lora file with its folder-relative name."""
+    for name in folder_paths.get_filename_list("loras"):
+        path = folder_paths.get_full_path("loras", name)
+        if path:
+            yield name, Path(path)
+
+
+def sidecar(path):
+    return Path(str(path) + SUFFIX)
+
+
+def digest(path):
+    sha = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            sha.update(block)
+    return sha.hexdigest()
+
+
+def _relative(path):
+    for root in _roots():
+        try:
+            return path.relative_to(root).as_posix()
+        except ValueError:
+            continue
+    return str(path)
+
+
+def pretty_name(file):
+    """The name the writer calls a LoRA by: its file name without folder, extension or a stray sidecar suffix."""
+    stem = re.sub(r"(?i)\.(safetensors|ckpt|pt|pth|bin)$", "", Path(file).name)
+    stem = re.split(r"(?i)\.safetensors", stem)[0]
+    stem = re.sub(r"[_+]+", " ", stem)
+    stem = re.sub(r"\s{2,}", " ", stem).strip(" -.")
+    if len(stem) > 60:
+        stem = stem[:60].rsplit(" ", 1)[0] or stem[:60]
+    return (stem or Path(file).stem)[:NAME_MAX]
+
+
+def folder_of(file):
+    parent = Path(file).parent.as_posix()
+    return "" if parent == "." else parent
+
+
+def resolve(entry):
+    """The current folder-relative name of the entry's lora: its saved name, or a file with the same size and sha256."""
+    name = entry.get("file") or ""
+    if name and folder_paths.get_full_path("loras", name):
+        return name
+    want = entry.get("sha256")
+    if not want:
+        return ""
+    size = entry.get("size")
+    for candidate, path in lora_files():
+        if size and path.stat().st_size != size:
+            continue
+        try:
+            if digest(path) == want:
+                return candidate
+        except OSError:
+            continue
+    return ""
+
+
+def _read_sidecar(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _scanned():
+    """(every entry, by sidecar), re-reading only sidecars that changed."""
+    found = []
+    for _, path in lora_files():
+        place = sidecar(path)
+        try:
+            stat = place.stat()
+        except OSError:
+            continue
+        key = (stat.st_mtime_ns, stat.st_size)
+        cached = _index.get(str(place))
+        if cached is None or cached[0] != key:
+            data = _read_sidecar(place)
+            if data is None:
+                continue
+            cached = _index[str(place)] = (key, data)
+        entry = dict(cached[1])
+        entry.setdefault("file", _relative(path))
+        found.append(entry)
+    for path in list(_index):
+        if not Path(path).is_file():
+            _index.pop(path)
+    return found
+
+
+def _legacy():
+    data = data_store.read_json(LEGACY)
+    if not isinstance(data, dict):
+        return []
+    return [entry for listed in data.values() if isinstance(listed, list) for entry in listed if isinstance(entry, dict)]
+
+
+def entries(family=""):
+    """Every entry, from the sidecars and the legacy list; entries whose lora is gone are dropped."""
+    listed = []
+    seen = set()
+    for entry in [*_scanned(), *_legacy()]:
+        name = resolve(entry)
+        if not name:
+            continue
+        entry = {**entry, "file": name, "family": entry.get("family") or family_of(name),
+                 "name": pretty_name(name), "folder": folder_of(name)}
+        if family and entry["family"] != family:
+            continue
+        key = name
+        if key in seen:
+            continue
+        seen.add(key)
+        entry["words"] = metadata_words(name)
+        listed.append(entry)
+    return listed
+
+
+def available(family=""):
+    """LoRAs in the library that have no entry yet, so they can be picked straight from the list."""
+    found = []
+    for name, path in lora_files():
+        if sidecar(path).is_file():
+            continue
+        owner = family_of(name)
+        if family and owner and owner != family:
+            continue
+        found.append({"file": name, "name": pretty_name(name), "family": owner, "folder": folder_of(name)})
+    return found
+
+
+def family_of(name):
+    entry = lora_loader._describe(name) or {}
+    return entry.get("family") or ""
+
+
+def usable(family):
+    return [entry for entry in entries(family) if entry.get("enabled")]
+
+
+def metadata_words(file):
+    """The trained words a LoRA's sidecar carries, if any; a sidecar may hold them as one comma list."""
+    entry = lora_loader._describe(file) or {}
+    words = []
+    for value in entry.get("words") or []:
+        words += [part.strip() for part in str(value).split(",") if part.strip()]
+    return words
+
+
+def trigger_words(entry):
+    """The wording this entry allows for trigger words, in the order it is allowed."""
+    source = entry.get("triggers_source") or TRIGGER_SOURCES[0]
+    words = []
+    if source in (TRIGGER_SOURCES[0], TRIGGER_SOURCES[1]):
+        words += [word for word in re.split(r"[,\s]+", entry.get("triggers", "")) if word]
+    if source in (TRIGGER_SOURCES[1], TRIGGER_SOURCES[2]):
+        words += metadata_words(entry.get("file", ""))
+    return list(dict.fromkeys(words))
+
+
+def _clean(body, existing=None):
+    """A complete entry; the name comes from the file, `strength` and `clip` are clamped to something loadable."""
+    file = str(body.get("file") or (existing or {}).get("file") or "").strip()
+    if not file:
+        raise ValueError("Pick the LoRA file.")
+    path = folder_paths.get_full_path("loras", file)
+    if path is None:
+        raise ValueError(f"No LoRA called {file!r} in the loras folder.")
+    try:
+        strength = round(float(body.get("strength", (existing or {}).get("strength", 0.8))), 2)
+    except (TypeError, ValueError):
+        strength = 0.8
+    try:
+        clip = round(float(body.get("clip", (existing or {}).get("clip", strength))), 2)
+    except (TypeError, ValueError):
+        clip = strength
+    triggers = body.get("triggers", (existing or {}).get("triggers", ""))
+    if isinstance(triggers, list):
+        triggers = ", ".join(str(part).strip() for part in triggers if str(part).strip())
+    source = str(body.get("triggers_source", (existing or {}).get("triggers_source", TRIGGER_SOURCES[0])))
+    if source not in TRIGGER_SOURCES:
+        source = TRIGGER_SOURCES[0]
+    stat = Path(path).stat()
+    return {"name": pretty_name(file), "file": file, "family": family_of(file),
+            "sha256": digest(path), "size": stat.st_size,
+            "does": str(body.get("does", (existing or {}).get("does", ""))).strip(),
+            "triggers": str(triggers or "").strip(), "triggers_source": source,
+            "when": str(body.get("when", (existing or {}).get("when", ""))).strip(),
+            "strength": max(-2.0, min(2.0, strength)), "clip": max(-2.0, min(2.0, clip)),
+            "enabled": bool(body.get("enabled", (existing or {}).get("enabled", False)))}
+
+
+def save(body, fresh=False):
+    """Write the entry for this file. A fresh entry keeps the values it was posted with."""
+    file = str(body.get("file") or "").strip()
+    if not file:
+        raise ValueError("Pick the LoRA file.")
+    path = folder_paths.get_full_path("loras", file)
+    if path is None:
+        raise ValueError(f"No LoRA called {file!r} in the loras folder.")
+    place = sidecar(path)
+    entry = _clean(body, None if fresh else _read_sidecar(place))
+    data_store.write_json(place, entry)
+    with open(place, encoding="utf-8") as handle:
+        _index[str(place)] = ((place.stat().st_mtime_ns, place.stat().st_size), json.load(handle))
+    return entry
+
+
+def set_enabled(file, enabled):
+    """Switch one entry on or off without touching its wording."""
+    path = folder_paths.get_full_path("loras", file)
+    if path is None:
+        return False
+    place = sidecar(path)
+    entry = _read_sidecar(place)
+    if entry is None:
+        return False
+    entry["enabled"] = bool(enabled)
+    entry["name"] = pretty_name(file)
+    data_store.write_json(place, entry)
+    return True
+
+
+def delete(name_or_file):
+    """Remove the sidecar of the entry with this name (or file); False when there was none."""
+    for entry in entries():
+        if entry.get("name") != name_or_file and entry.get("file") != name_or_file:
+            continue
+        path = folder_paths.get_full_path("loras", entry["file"])
+        if path is None:
+            continue
+        place = sidecar(path)
+        if not place.is_file():
+            continue
+        place.unlink()
+        _index.pop(str(place), None)
+        return True
+    return False
+
+
+def block(family):
+    """The list as the writer reads it: one line per enabled LoRA, with its trigger wording and its conditions."""
+    listed = usable(family)
+    if not listed:
+        return ""
+    lines = []
+    for entry in listed:
+        parts = [entry["name"], f'file {entry["file"]}', f"strength {entry['strength']}"]
+        words = trigger_words(entry)
+        if words:
+            parts.append("word it reacts to: " + ", ".join(words))
+        if entry.get("does"):
+            parts.append("what it does: " + entry["does"])
+        if entry.get("when"):
+            parts.append("when it fits: " + entry["when"])
+        lines.append("- " + "; ".join(parts))
+    return "\n".join(lines)
+
+
+routes = PromptServer.instance.routes
+
+
+@routes.get("/promptforge/v2/auto-loras")
+async def _list(request):
+    family = request.query.get("family", "")
+    listed = entries(family)
+    return web.json_response({"families": FAMILIES, "entries": listed, "available": available(family)})
+
+
+@routes.post("/promptforge/v2/auto-loras")
+async def _save(request):
+    body = await request.json()
+    try:
+        entry = save(body, fresh=bool(body.get("fresh")))
+    except (ValueError, OSError) as error:
+        return web.json_response({"error": str(error)}, status=400)
+    return web.json_response({"entry": entry})
+
+
+@routes.post("/promptforge/v2/auto-loras/bulk")
+async def _bulk(request):
+    """Delete, offer or withdraw several entries at once; everything else on them stays as it is."""
+    body = await request.json()
+    files = [str(file) for file in body.get("files") or [] if str(file).strip()]
+    action = str(body.get("action") or "delete")
+    if not files:
+        return web.json_response({"error": "Nothing selected."}, status=400)
+    done = 0
+    for file in files:
+        if action == "delete":
+            done += delete(file)
+        else:
+            done += set_enabled(file, action == "enable")
+    return web.json_response({"done": done})
+
+
+@routes.delete("/promptforge/v2/auto-loras")
+async def _delete(request):
+    if not delete(request.query.get("name", "")):
+        return web.json_response({"error": "No such entry."}, status=404)
+    return web.json_response({"ok": True})
+
+
+NODE_CLASS_MAPPINGS = {}
+NODE_DISPLAY_NAME_MAPPINGS = {}
