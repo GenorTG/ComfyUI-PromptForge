@@ -18,7 +18,7 @@ from .refs import ReferenceManager, parse, _load
 from . import focus, h3_plan, media
 
 Pipe = io.Custom(PIPE)
-Writer = io.Custom("PROMPTFORGE_V2_WRITER_MODEL")
+Writer = io.Custom("SAMURAI_V2_WRITER_MODEL")
 
 
 def settings_for(node, values):

@@ -95,7 +95,7 @@ class SAMURAI_EmptyLatent:
             },
             "optional": {
                 "model": ("MODEL", {"tooltip": "When connected, its own latent format is used."}),
-                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a Samurai Forge Loader: sets the family."}),
+                "pipe": ("SAMURAI_PIPE", {"tooltip": "From a Samurai Forge Loader: sets the family."}),
             },
         }
 

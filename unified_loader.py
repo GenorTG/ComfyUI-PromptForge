@@ -121,7 +121,7 @@ class SAMURAI_Loader:
             }
         }
 
-    RETURN_TYPES = ("MODEL", "CLIP", "VAE", "VAE", "VAE", "STRING", "PROMPTFORGE_PIPE")
+    RETURN_TYPES = ("MODEL", "CLIP", "VAE", "VAE", "VAE", "STRING", "SAMURAI_PIPE")
     RETURN_NAMES = ("MODEL", "CLIP", "VAE", "AUDIO_VAE", "EXTRA_VAE", "INFO", "PIPE")
     FUNCTION = "load"
     CATEGORY = "🔮 Samurai Forge/Load"

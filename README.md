@@ -115,10 +115,9 @@ Samurai Forge.
 
 **Old workflows keep working.** The old `PROMPTFORGE_*` class keys are registered as aliases of the
 same nodes, so a graph saved before the rename loads and runs unchanged; the node menu shows both
-names until you rebuild a graph. The pack's internal pipe type strings (`PROMPTFORGE_PIPE`,
-`PROMPTFORGE_V2_PIPE`, `PROMPTFORGE_MODEL`, `PROMPTFORGE_H3_*`) were deliberately left unchanged for
-the same reason — they are invisible plumbing, and renaming them would break saved links. New graphs
-use the `SAMURAI_*` node ids.
+names until you rebuild a graph. Pipe type strings are `SAMURAI_*` now as well; links saved with the
+old `PROMPTFORGE_*` pipe types still execute (values travel by slot), and reconnecting or rebuilding
+a node refreshes them. New graphs use the `SAMURAI_*` node ids throughout.
 
 ## Troubleshooting
 

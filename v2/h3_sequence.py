@@ -22,7 +22,7 @@ from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, requir
 from .. import frame_buffer, video_save
 
 Pipe = io.Custom(PIPE)
-Writer = io.Custom("PROMPTFORGE_V2_WRITER_MODEL")
+Writer = io.Custom("SAMURAI_V2_WRITER_MODEL")
 
 
 def schema(key, title, inputs, outputs=None):

@@ -4,7 +4,7 @@ from copy import deepcopy
 
 from comfy_api.latest import io
 
-PIPE = "PROMPTFORGE_V2_PIPE"
+PIPE = "SAMURAI_V2_PIPE"
 VERSION = 2
 
 FAMILIES = {"IMAGE": "Image", "H3": "MiniMax H3", "KREA": "Krea 2", "ACE": "ACE-Step",

@@ -1908,7 +1908,7 @@ def _scan_configs(data):
 
 class SAMURAI_Model:
     CATEGORY = "🔮 Samurai Forge/Prompts"
-    RETURN_TYPES = ("PROMPTFORGE_MODEL", "STRING")
+    RETURN_TYPES = ("SAMURAI_MODEL", "STRING")
     RETURN_NAMES = ("MODEL", "REPORT")
     FUNCTION = "build"
     DESCRIPTION = "Samurai Forge model and runtime settings. One picker for clip / safetensors / GGUF; everything else is configured for the current GPU automatically."
@@ -2186,7 +2186,7 @@ class SAMURAI_PromptEnhancer:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "model": ("PROMPTFORGE_MODEL", {"tooltip": "MODEL output from a Samurai Forge Model node (source, model, quant and runtime settings)."}),
+                "model": ("SAMURAI_MODEL", {"tooltip": "MODEL output from a Samurai Forge Model node (source, model, quant and runtime settings)."}),
                 "prompt_text": ("STRING", {"default": "", "multiline": True, "tooltip": "Raw user request / media-derived text to enhance. Can be loose natural language, random idea, detailed description, keyword pile, anything."}),
                 "mode": (MODE_OPTIONS, {"default": "text_only", "tooltip": "text_only ignores all media; inputs uses every connected image (image / image2 / image3) and the sampled video frames."}),
                 "enhancement_preset": (PRESET_OPTIONS, {"default": "auto", "tooltip": "Preset system prompt: auto, or one of the Samurai Forge presets (Krea 2 T2I/Edit, MOSS Image T2I/Edit, Qwen Image T2I/Edit, Anima, MiniMax H3, generic styles...)."}),
@@ -2209,7 +2209,7 @@ class SAMURAI_PromptEnhancer:
                 "video": ("IMAGE", {"tooltip": "Video frames input. Use frame_count to control how many frames are sampled."}),
                 "frame_count": ("INT", {"default": 16, "min": 1, "max": 64, "tooltip": "Frames sampled from video input."}),
                 "negative_prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "What the generated prompt/scene must not contain."}),
-                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a Samurai Forge Loader. With enhancement_preset on auto, the preset for that model family is used."}),
+                "pipe": ("SAMURAI_PIPE", {"tooltip": "From a Samurai Forge Loader. With enhancement_preset on auto, the preset for that model family is used."}),
                 "dialogue": ("STRING", {"default": "", "multiline": True, "tooltip": "Video presets only (MiniMax H3). What the dialogue should be about and how it should sound, in your own words. Write 'no dialogue' for sounds only; then no lines, tags or speaker IDs are required. Empty (with language on auto) = no dialogue instructions."}),
                 "dialogue_language": ([DIALOGUE_AUTO, *DIALOGUE_LANGUAGES, DIALOGUE_OTHER], {"default": DIALOGUE_AUTO, "tooltip": "Language of the spoken lines. The list is what MiniMax H3 speaks reliably."}),
                 "dialogue_language_other": ("STRING", {"default": "", "tooltip": "Used when dialogue_language is 'other', for example Polish. Languages outside the list are only partially supported by the video model."}),

@@ -177,7 +177,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -442,7 +442,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 4,
           "slot_index": 6
@@ -492,7 +492,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -701,7 +701,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 5,
           "slot_index": 4
@@ -787,7 +787,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -1032,7 +1032,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 1,
           "slot_index": 8
@@ -1134,7 +1134,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -1378,7 +1378,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 3,
           "slot_index": 8
@@ -1444,7 +1444,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -1788,7 +1788,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 7,
           "slot_index": 15
@@ -1840,7 +1840,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -2184,7 +2184,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 9,
           "slot_index": 12
@@ -2200,7 +2200,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_WRITER_MODEL",
+          "type": "SAMURAI_V2_WRITER_MODEL",
           "pos": null,
           "link": null,
           "slot_index": 13
@@ -2412,7 +2412,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -2546,7 +2546,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 10,
           "slot_index": 0
@@ -2580,7 +2580,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -2758,7 +2758,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 12,
           "slot_index": 6
@@ -2856,7 +2856,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -3189,7 +3189,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 11,
           "slot_index": 12
@@ -3421,7 +3421,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -3646,7 +3646,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 13,
           "slot_index": 6
@@ -3744,7 +3744,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -3865,7 +3865,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 14,
           "slot_index": 2
@@ -3953,7 +3953,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -4036,7 +4036,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 16,
           "slot_index": 0
@@ -4104,7 +4104,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -4190,7 +4190,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 17,
           "slot_index": 1
@@ -4242,7 +4242,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -4369,7 +4369,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 19,
           "slot_index": 3
@@ -4387,7 +4387,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -4449,7 +4449,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 20,
           "slot_index": 0
@@ -4467,7 +4467,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": []
@@ -4535,7 +4535,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 15,
           "slot_index": 0
@@ -4601,7 +4601,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -4662,7 +4662,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": 7,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 18,
           "slot_index": 0
@@ -4680,7 +4680,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -4761,7 +4761,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "link": 8,
           "slot_index": 0
@@ -4905,7 +4905,7 @@
           "nameLocked": null,
           "removable": null,
           "shape": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "pos": null,
           "slot_index": 0,
           "links": [
@@ -4959,7 +4959,7 @@
       "outputs": [
         {
           "name": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "links": [
             3
           ],
@@ -5021,7 +5021,7 @@
       "inputs": [
         {
           "name": "pipe",
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "link": 2,
           "slot_index": 0
         },
@@ -5067,7 +5067,7 @@
       "outputs": [
         {
           "name": null,
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "links": [
             7
           ],
@@ -5077,7 +5077,7 @@
       "inputs": [
         {
           "name": "pipe",
-          "type": "PROMPTFORGE_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
           "link": 6,
           "slot_index": 0
         },
@@ -5105,7 +5105,7 @@
       0,
       4,
       8,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       2,
@@ -5113,7 +5113,7 @@
       0,
       25,
       0,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       3,
@@ -5121,7 +5121,7 @@
       0,
       8,
       8,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       4,
@@ -5129,7 +5129,7 @@
       0,
       2,
       6,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       5,
@@ -5137,7 +5137,7 @@
       0,
       3,
       4,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       6,
@@ -5145,7 +5145,7 @@
       0,
       26,
       0,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       7,
@@ -5153,7 +5153,7 @@
       0,
       10,
       15,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       8,
@@ -5161,7 +5161,7 @@
       0,
       24,
       0,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       9,
@@ -5169,7 +5169,7 @@
       0,
       11,
       12,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       10,
@@ -5177,7 +5177,7 @@
       0,
       12,
       0,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       11,
@@ -5185,7 +5185,7 @@
       0,
       14,
       12,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       12,
@@ -5193,7 +5193,7 @@
       0,
       13,
       6,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       13,
@@ -5201,7 +5201,7 @@
       0,
       15,
       6,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       14,
@@ -5209,7 +5209,7 @@
       0,
       16,
       2,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       15,
@@ -5217,7 +5217,7 @@
       0,
       21,
       0,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       16,
@@ -5225,7 +5225,7 @@
       0,
       17,
       0,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       17,
@@ -5233,7 +5233,7 @@
       0,
       18,
       1,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       18,
@@ -5241,7 +5241,7 @@
       0,
       22,
       0,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       19,
@@ -5249,7 +5249,7 @@
       0,
       19,
       3,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       20,
@@ -5257,7 +5257,7 @@
       0,
       20,
       0,
-      "PROMPTFORGE_V2_PIPE"
+      "SAMURAI_V2_PIPE"
     ],
     [
       21,

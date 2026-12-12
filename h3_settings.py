@@ -127,7 +127,7 @@ def _dialogue_inputs():
 
 class SAMURAI_H3Idea(_Settings):
     KEY = "idea"
-    RETURN_TYPES = ("PROMPTFORGE_H3_IDEA",)
+    RETURN_TYPES = ("SAMURAI_H3_IDEA",)
     RETURN_NAMES = ("idea",)
     DESCRIPTION = ("Your own text: what the video is about. The prompt writer turns it into a full MiniMax H3 prompt (or, with the writer off, your text is the prompt as it is). "
                    "Ideas you like can be saved and flipped through with the bar at the top. With a Parts node connected this is the general idea and each part has its own box. "
@@ -146,7 +146,7 @@ class SAMURAI_H3Idea(_Settings):
 
 class SAMURAI_H3Action(_Settings):
     KEY = "action"
-    RETURN_TYPES = ("PROMPTFORGE_H3_ACTION",)
+    RETURN_TYPES = ("SAMURAI_H3_ACTION",)
     RETURN_NAMES = ("action",)
     DESCRIPTION = ("Adult content from a preset instead of your own text: a solo act or a position with clearly defined roles, who is who, and a camera angle. Every role has its own picture picker, "
                    "so the female and the male each get their own reference picture (Picture 1, 2, 3 ...), the first frame, or none and only a description. The preset also recommends the frame shape: "
@@ -180,7 +180,7 @@ class SAMURAI_H3Action(_Settings):
 
 class SAMURAI_H3Writer(_Settings):
     KEY = "writer"
-    RETURN_TYPES = ("PROMPTFORGE_H3_WRITER",)
+    RETURN_TYPES = ("SAMURAI_H3_WRITER",)
     RETURN_NAMES = ("writer_settings",)
     DESCRIPTION = "How the prompt writer writes: template, sampling, retries and approval. It is the same for the Idea and the Action node. Not connected: the defaults."
 
@@ -215,7 +215,7 @@ class SAMURAI_H3Writer(_Settings):
 
 class SAMURAI_H3Parts(_Settings):
     KEY = "parts"
-    RETURN_TYPES = ("PROMPTFORGE_H3_PARTS",)
+    RETURN_TYPES = ("SAMURAI_H3_PARTS",)
     RETURN_NAMES = ("parts",)
     DESCRIPTION = ("For a long video made part by part: a box for what happens in each part (press + / -). Connect it, and set the Modes node to several parts. "
                    "Without this node the generator makes one clip. A box can start with (10s) for a part of its own length, or raw: to use it as the finished prompt.")
@@ -246,7 +246,7 @@ class SAMURAI_H3Parts(_Settings):
 
 class SAMURAI_H3Modes(_Settings):
     KEY = "modes"
-    RETURN_TYPES = ("PROMPTFORGE_H3_MODES",)
+    RETURN_TYPES = ("SAMURAI_H3_MODES",)
     RETURN_NAMES = ("modes",)
     DESCRIPTION = ("What kind of video this is. The mode decides how the video is encoded, not only the prompt template: "
                    "T2V text only (empty latent); I2V the first frame is encoded and anchored at frame 0; L2V the last frame is anchored at the end; "
@@ -267,7 +267,7 @@ class SAMURAI_H3Modes(_Settings):
 
 class SAMURAI_H3References(_Settings):
     KEY = "references"
-    RETURN_TYPES = ("PROMPTFORGE_H3_REFERENCES",)
+    RETURN_TYPES = ("SAMURAI_H3_REFERENCES",)
     RETURN_NAMES = ("references",)
     DESCRIPTION = ("Everything the video is built from besides the idea: the first and last frame (I2V, L2V, FL2V) and the reference pictures, videos and sounds (REF2V), each with a description. "
                    "They are numbered in the order of the slots: <Picture 1> is the first connected picture, <Video 1> the first video, <Audio 1> the first sound (the soundtracks of the videos come before the standalone sounds). "
@@ -299,7 +299,7 @@ class SAMURAI_H3References(_Settings):
 
 class SAMURAI_H3Format(_Settings):
     KEY = "format"
-    RETURN_TYPES = ("PROMPTFORGE_H3_FORMAT",)
+    RETURN_TYPES = ("SAMURAI_H3_FORMAT",)
     RETURN_NAMES = ("format",)
     DESCRIPTION = "How big and how long: aspect ratio, size in megapixels and the length of the clip (or of each part). The video is 24 frames per second."
 
@@ -317,7 +317,7 @@ class SAMURAI_H3Format(_Settings):
 
 class SAMURAI_H3Continuity(_Settings):
     KEY = "continuity"
-    RETURN_TYPES = ("PROMPTFORGE_H3_CONTINUITY",)
+    RETURN_TYPES = ("SAMURAI_H3_CONTINUITY",)
     RETURN_NAMES = ("continuity",)
     DESCRIPTION = "How each part continues from the previous one: what is carried forward, whether the story may cut, and how the joins are smoothed."
 
@@ -337,7 +337,7 @@ class SAMURAI_H3Continuity(_Settings):
 
 class SAMURAI_H3Sampling(_Settings):
     KEY = "sampling"
-    RETURN_TYPES = ("PROMPTFORGE_H3_SAMPLING",)
+    RETURN_TYPES = ("SAMURAI_H3_SAMPLING",)
     RETURN_NAMES = ("sampling",)
     DESCRIPTION = "How every part is sampled in the first stage: sampler, schedule, steps and cfg. A turbo LoRA wants 6 to 8 steps and cfg 1."
 
@@ -357,7 +357,7 @@ class SAMURAI_H3Sampling(_Settings):
 
 class SAMURAI_H3SecondStage(_Settings):
     KEY = "second_stage"
-    RETURN_TYPES = ("PROMPTFORGE_H3_SECOND_STAGE",)
+    RETURN_TYPES = ("SAMURAI_H3_SECOND_STAGE",)
     RETURN_NAMES = ("second_stage",)
     DESCRIPTION = "Connect this to make every part two-stage: the first stage is sampled small, its latent is upscaled with the MiniMax H3 latent upscaler, and a few more steps sample it again at the larger size. 6 first-stage steps plus 3 here is 9 steps per part."
 
@@ -385,7 +385,7 @@ class SAMURAI_H3SecondStage(_Settings):
 
 class SAMURAI_H3Preview(_Settings):
     KEY = "preview"
-    RETURN_TYPES = ("PROMPTFORGE_H3_PREVIEW",)
+    RETURN_TYPES = ("SAMURAI_H3_PREVIEW",)
     RETURN_NAMES = ("preview",)
     DESCRIPTION = "What you see while a part is sampled: a short loop of the latent frames, drawn in the generator node. Without this node the preview is a 4-frame loop."
 
@@ -404,7 +404,7 @@ class SAMURAI_H3Preview(_Settings):
 
 class SAMURAI_H3Performance(_Settings):
     KEY = "performance"
-    RETURN_TYPES = ("PROMPTFORGE_H3_PERFORMANCE",)
+    RETURN_TYPES = ("SAMURAI_H3_PERFORMANCE",)
     RETURN_NAMES = ("performance",)
     DESCRIPTION = ("Speed and memory settings of the diffusion model and of the final decode. The defaults (INT8 attention, feed-forward in 3 chunks, memory-sized decode) are the fast ones.")
 
@@ -427,7 +427,7 @@ class SAMURAI_H3Performance(_Settings):
 
 class SAMURAI_H3ContinueFrom(_Settings):
     KEY = "continue_from"
-    RETURN_TYPES = ("PROMPTFORGE_H3_CONTINUE",)
+    RETURN_TYPES = ("SAMURAI_H3_CONTINUE",)
     RETURN_NAMES = ("continue_from",)
     DESCRIPTION = "Extend a video you already have: the first part continues from its ending (frames and sound), and the result is the old video followed by the new parts."
 

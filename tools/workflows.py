@@ -421,7 +421,7 @@ def add_compare_node(catalogue, data):
     if "SAMURAI_V2_IMAGE_COMPARE" not in catalogue.info or "SAMURAI_V2_IMAGE_COMPARE" in kinds or len(saves) != 1 or any("_H3_" in kind for kind in kinds):
         return []
     save = saves[0]
-    link = next((link for link in data.get("links", []) if link[3] == save["id"] and link[5] == "PROMPTFORGE_V2_PIPE"), None)
+    link = next((link for link in data.get("links", []) if link[3] == save["id"] and link[5] == "SAMURAI_V2_PIPE"), None)
     if link is None:
         return []
     editor = Editor(catalogue, data)
@@ -938,7 +938,7 @@ def merge_director(catalogue, data):
             editor.disconnect(node["id"], "pipe")
 
     def pipe_of(node):
-        return [node["id"], next(i for i, output in enumerate(node["outputs"]) if output["type"] == "PROMPTFORGE_V2_PIPE")]
+        return [node["id"], next(i for i, output in enumerate(node["outputs"]) if output["type"] == "SAMURAI_V2_PIPE")]
 
     for before, node in zip(kept, [*kept[1:], director]):
         editor.connect(pipe_of(before), [node["id"], "pipe"])

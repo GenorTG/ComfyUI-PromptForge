@@ -331,7 +331,7 @@ class SAMURAI_LoraLoader:
             },
             "optional": {
                 "clip": ("CLIP",),
-                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a Samurai Forge Loader: the list switches to that model's family."}),
+                "pipe": ("SAMURAI_PIPE", {"tooltip": "From a Samurai Forge Loader: the list switches to that model's family."}),
                 "balance": ("BOOLEAN", {"default": False, "tooltip": "When the LoRAs together push harder than the strongest one alone, lower all strengths by the same factor (the report shows the numbers). Image models can go down to 0.85 of the set strengths; video and audio models are left alone unless balance_floor is set."}),
                 "balance_floor": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.05, "tooltip": "Lowest factor balance may apply. 0 = by model kind: 0.85 for image models, 1.0 (no change) for video and audio."}),
             },

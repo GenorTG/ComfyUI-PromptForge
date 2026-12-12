@@ -111,7 +111,7 @@ class SAMURAI_Sampler:
                 "runs": ("INT", {"default": 1, "min": 1, "max": 64, "tooltip": "Samples this many seeds (seed, seed+1 ...) and returns them as one batch."}),
             },
             "optional": {
-                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a Samurai Forge Loader: sets the family and fills recommended settings when connected."}),
+                "pipe": ("SAMURAI_PIPE", {"tooltip": "From a Samurai Forge Loader: sets the family and fills recommended settings when connected."}),
                 "sigmas": ("SIGMAS", {"tooltip": "Overrides the scheduler."}),
                 "custom_sigmas": ("STRING", {"default": "", "tooltip": "Comma separated descending sigmas, for example 1, 0.8, 0.5, 0. Overrides the scheduler."}),
                 "step_cache": (["off", "auto", "easycache", "lazycache"], {"default": "off", "tooltip": "Skips model calls on steps where the output barely changes. easycache is general and also handles audio+video models; lazycache is cheaper but rougher. auto = easycache when steps >= 15, else off. Useful for many-step runs; distilled 4-8 step models should stay off."}),

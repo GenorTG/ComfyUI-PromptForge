@@ -30,7 +30,7 @@ from .. import lora_loader
 
 
 Pipe = io.Custom(PIPE)
-Writer = io.Custom("PROMPTFORGE_V2_WRITER_MODEL")
+Writer = io.Custom("SAMURAI_V2_WRITER_MODEL")
 INVALIDATE = ("text", "writer", "positive", "negative", "latent", "samples", "images", "video", "audio")
 STYLE_CHOICES = ["none", "realistic natural photo", "ultra HD editorial photo", "smartphone candid photo", "35mm film photo", "anime illustration", "3D render", "oil painting"]
 STYLE_TEXT = {
