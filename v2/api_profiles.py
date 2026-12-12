@@ -103,7 +103,10 @@ def listing():
                           "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node"}
     if dirty:
         _write(profiles)
-    return {"profiles": profiles, "none": NONE, "env": env_defaults()}
+    # the env file's key is served only by the loopback-only /env route
+    env = env_defaults()
+    env["has_key"] = bool(env.pop("key", ""))
+    return {"profiles": profiles, "none": NONE, "env": env}
 
 
 def save(body):
