@@ -21,7 +21,8 @@ MODE_LORAS = {
               "swap background": ("Krea 2/tool/krea2_general_edit_v2.safetensors",),
               "restyle": ("Krea 2/tool/krea2_general_edit_v2.safetensors",),
               "person into scene": ("Krea 2/tool/krea2_identity_edit_v2.safetensors",),
-              "two people": ("Krea 2/tool/krea2_identity_edit_v2.safetensors",)},
+              "two people": ("Krea 2/tool/krea2_identity_edit_v2.safetensors",),
+              "two references": ("Krea 2/tool/krea2_general_edit_v2.safetensors",)},
     "moss_image": {"in-place": ("MOSS Image/tool/moss_image_edit_lora_rank_64_bf16.safetensors",)},
 }
 

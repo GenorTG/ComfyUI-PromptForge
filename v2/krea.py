@@ -626,7 +626,7 @@ class KreaEditPrepare(io.ComfyNode):
         if image is None:
             raise ValueError("Krea Edit Prepare needs a picture: add one to the Reference node, or connect its image here.")
         allowance = {"in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "swap background": 2,
-                     "person into scene": 1, "two people": 2}.get((pipe["settings"].get("prompt") or {}).get("edit_mode")
+                     "person into scene": 1, "two people": 2, "two references": 0}.get((pipe["settings"].get("prompt") or {}).get("edit_mode")
                                                                  or (pipe["settings"].get("models") or {}).get("edit_mode") or "off", 0)
         references = [image] + ([image_b] if image_b is not None else [])
         masks = [mask, mask_b][:len(references)]

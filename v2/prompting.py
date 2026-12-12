@@ -577,7 +577,7 @@ class ImagePrompt(io.ComfyNode):
                     io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu."),
                     io.Combo.Input("style", options=STYLE_CHOICES, default="none", optional=True, tooltip="Binding rendering style sent to the enhancer and the prompt. none adds nothing."),
                     io.Combo.Input("edit_mode", options=["off", "in-place", "add object", "remove object", "swap background", "restyle",
-                                                         "person into scene", "two people", "combine references", "character swap", "place or prop"],
+                                                         "person into scene", "two people", "two references", "combine references", "character swap", "place or prop"],
                                    default="off", optional=True,
                                    tooltip="Edit workflows only: what this edit does. The Model node's edit switch marks the workflow; this picks the job, "
                                            "which chooses the edit LoRA, how many pictures are used and the writer template."),
@@ -696,7 +696,7 @@ def image_edit_refs(pipe):
         return 0
     mode = (pipe["settings"].get("prompt") or {}).get("edit_mode") or models.get("edit_mode") or "off"
     return {"in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "swap background": 2,
-            "person into scene": 1, "two people": 2}.get(mode, 0)
+            "person into scene": 1, "two people": 2, "two references": 0}.get(mode, 0)
 
 
 def _writer_context(pipe, h3):
@@ -843,6 +843,14 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
         cleaned = re.sub(r"(?i)\bPicture\s*\d+\b", "Picture B", cleaned)
         # the writer sometimes writes image A / image B; the node and the preset say Picture A / Picture B
         cleaned = re.sub(r"(?i)\bimage\s+([AB])\b", r"Picture \1", cleaned)
+        # a small local writer sometimes plans aloud before writing; the answer starts at the first identity sentence
+        first = re.search(r"(?i)\bthe\b[^\n.:]{0,40}\bfrom the (?:first|second) photo\s*:", cleaned)
+        if first and first.start() > 0:
+            head = cleaned[:first.start()]
+            if re.search(r"(?i)\b(let me|i need|i should|i will|the user wants|we need|photo [ab]\s*:|identity sentence)\b", head):
+                cleaned = cleaned[first.start():].lstrip()
+        if "Subject:" in cleaned:
+            cleaned = re.sub(r"[ \t]*Subject:\s*", "\n\nSubject:\n", cleaned, count=1).strip()
     if family == "minimax_image":
         cleaned = re.sub(r"(?i)<Picture\s*(\d+)>", r"@Image\1", cleaned)
     return cleaned, thinking
@@ -1306,6 +1314,7 @@ _EDIT_PRESET = {
     ("krea2", "in-place"): "Krea 2 Edit", ("krea2", "add object"): "Krea 2 Edit", ("krea2", "remove object"): "Krea 2 Edit",
     ("krea2", "swap background"): "Krea 2 Edit", ("krea2", "restyle"): "Krea 2 Edit",
     ("krea2", "person into scene"): "Krea 2 Identity Edit", ("krea2", "two people"): "Krea 2 Edit - Two People",
+    ("krea2", "two references"): "Krea 2 Edit - Two References",
     ("moss_image", "in-place"): "MOSS Image Edit",
     ("minimax_image", "in-place"): "MiniMax Image Edit", ("minimax_image", "combine references"): "MiniMax Image Combine",
     ("minimax_image", "character swap"): "MiniMax Image Combine", ("minimax_image", "place or prop"): "MiniMax Image Combine",
@@ -1329,8 +1338,11 @@ _EDIT_JOB = {
                "model) or with the style LoRA the look came from, and let the words carry the content, not the medium.",
     "person into scene": "Picture 1 is the person to keep: face, hair, skin and body come from it. Pose, clothes, place, framing and "
                          "light are written new from the request.",
-    "two people": "Picture 1 and Picture 2 are two different people; keep both faces and bodies and give each their own. They share "
-                  "the scene the request describes.",
+    "two people": "Picture 1 and Picture 2 are two separate people, each in their own photo. Take only their likeness: face, hair, "
+                  "skin, body and any marks the request names. The clothes, pose, room, place, background, light and mood in those "
+                  "photos are NOT part of this picture. Build a new scene from the request alone and put both people into it.",
+    "two references": "Each picture supplies only what its own field says to take from it, and nothing else. Anything its field does "
+                      "not name (a face, a garment, a room, a light) is not copied from that picture.",
     "combine references": "Each picture supplies one part of the result, as its description says: a person, a place, a prop, an outfit "
                           "or a material. Picture 1 is the base the others are combined into. Keep every part where it is put.",
     "character swap": "Picture 1 is the source picture. The other pictures are the people to replace into it, by their descriptions. "
@@ -1369,6 +1381,10 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
         unit = "tags" if "tags" in preset.lower() else "words"
         parts.append(f"# Output length\nAt most {length} {unit}, set by the user. Spend them on the stated facts first, and never drop, merge or soften one." if length else
                      "# Output length\nThere is no length limit: describe everything the scene needs in full, and never drop, merge or soften a fact.")
+    if context.get("family") == "krea2":
+        parts.append("# Sentences\nOne fact per sentence, each sentence on its own. Keep every sentence short and direct and use at most "
+                     "one comma in it. Never chain facts into a long sentence and never run one sentence across lines. Name the exact "
+                     "place or body part a thing is on instead of adding it loosely to the scene.")
     if context.get("width") and context.get("height"):
         shape = {"landscape": "wide: a standing figure is placed once with scenery either side, and the subject is never repeated or doubled to fill the width",
                  "portrait": "tall: a wide pose (seated, lying, legs spread) is kept inside the width with space above and below, never cropped at the sides"}.get(context["orientation"], "square")
@@ -1616,8 +1632,9 @@ class ImagePromptWriter(io.ComfyNode):
         minus = {part[1:] for part in guards.split(",") if part.startswith("-")}
         on = lambda name: name not in minus and (guards == "all" or (guards != "none" and name in guards.split(",")))
         if explicit and _SEX_REQUEST.search(requested):
-            user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join, and say the join is wet — "
-                          "the lips and the shaft with a slick wet sheen, visibly moist where they meet, the rest of the skin only lightly damp.")
+            user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join. "
+                          "Wetness belongs only at the join: her lips and the shaft at the point where they meet. "
+                          "Never put drops, drips, pools, streams or a wet sheen anywhere else. Never call the skin, the face, the body or the place wet.")
             if male and on("anatomy"):
                 user_text += (" He has exactly one penis and it is the only one in the frame: one shaft growing from his pubic bone, one glans at its tip, the scrotum below the base, "
                               "the whole thing firm and attached. When the shaft is named again later it is still that same one, not a second one. "
@@ -1704,6 +1721,11 @@ class ImagePromptWriter(io.ComfyNode):
                 user_text += "\n\n" + (_ALL_TAGS if pipe["family"] == "anima" else _ALL_FACTS)
             if preset in _CLOSING:
                 user_text += "\n\n" + _CLOSING[preset]
+        if pipe["family"] == "krea2" and context.get("edit_mode") not in (None, "", "off"):
+            # the last thing a small writer reads is what it obeys: the identity lines and where the scene comes from
+            user_text += ("\n\n# Before anything else\nStart the reply with one identity sentence per photo. Each names hair, eyes, "
+                          "face shape and at most three lasting marks. Nothing comes before them. The clothes, pose, place and light of "
+                          "the new picture come from the request, never from the photos: never copy a garment, room or background from a photo.")
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
                                    checks, thinking_tokens, agentic, revisions, video, *images)

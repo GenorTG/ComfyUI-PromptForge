@@ -325,7 +325,8 @@ app.registerExtension({
       stateWidget.computeSize = () => [0, -4];
       this.promptforgeList = buildList(this, stateWidget);
       this.promptforgePipeFamily = () => {
-        const link = app.graph.links[this.inputs?.find((input) => input.name === "pipe")?.link];
+        const id = this.inputs?.find((input) => input.name === "pipe")?.link;
+        const link = app.graph.getLink?.(id) ?? app.graph.links?.get?.(id) ?? app.graph.links?.[id];
         return app.graph.getNodeById(link?.origin_id)?.promptforgeFamily?.() ?? "";
       };
       this.promptforgeOnPipe = () => this.promptforgeList.refreshFilter();

@@ -26,7 +26,8 @@ app.registerExtension({
       };
 
       const loaderNode = () => {
-        const link = app.graph.links[node.inputs?.find((input) => input.name === "pipe")?.link];
+        const id = node.inputs?.find((input) => input.name === "pipe")?.link;
+        const link = app.graph.getLink?.(id) ?? app.graph.links?.get?.(id) ?? app.graph.links?.[id];
         return app.graph.getNodeById(link?.origin_id);
       };
       const model = () => loaderNode()?.promptforgeModelInfo?.();

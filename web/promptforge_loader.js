@@ -40,7 +40,8 @@ app.registerExtension({
       function notifyLinked() {
         const slot = node.outputs?.find((output) => output.name === "PIPE");
         for (const id of slot?.links ?? []) {
-          app.graph.getNodeById(app.graph.links[id]?.target_id)?.promptforgeOnPipe?.(node);
+          const link = app.graph.getLink?.(id) ?? app.graph.links?.get?.(id) ?? app.graph.links?.[id];
+          app.graph.getNodeById(link?.target_id)?.promptforgeOnPipe?.(node);
         }
       }
 

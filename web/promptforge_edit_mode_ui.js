@@ -4,14 +4,18 @@ import { app } from "../../scripts/app.js";
 const PROMPT_NODES = ["PROMPTFORGE_V2_IMAGE_PROMPT", "PROMPTFORGE_V2_H3_PROMPT"];
 const MODEL_NODES = ["PROMPTFORGE_V2_IMAGE_MODEL", "PROMPTFORGE_V2_H3_MODEL"];
 const MODES = {
-  krea2: ["off", "in-place", "add object", "remove object", "swap background", "restyle", "person into scene", "two people"],
+  krea2: ["off", "in-place", "add object", "remove object", "swap background", "restyle", "person into scene", "two people", "two references"],
   moss_image: ["off", "in-place"],
   minimax_image: ["off", "in-place", "combine references", "character swap", "place or prop"],
 };
+// the stored value stays stable; the menu says what the mode really does
+const MODE_LABELS = { "two people": "two people into new scene" };
 const FIELD = "flex:1 1 110px;min-width:0;background:var(--comfy-input-bg,#0f1419);color:var(--input-text,#e7eef5);border:1px solid #3b4a56;border-radius:4px;padding:3px 5px;font:11px sans-serif";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const element = (tag, props = {}, css = "") => Object.assign(document.createElement(tag), props, css ? { style: css } : {});
+// the graph keeps links in a Map now; older builds expose a plain object
+const linkTo = (id) => app.graph?.getLink?.(id) ?? app.graph?.links?.get?.(id) ?? app.graph?.links?.[id];
 
 function hideNative(item) {
   if (!item) return;
@@ -28,7 +32,7 @@ function upstreamModel(node) {
     const input = current.inputs?.find((entry) => entry.name === "pipe" && entry.link != null);
     if (!input || seen.has(input.link)) break;
     seen.add(input.link);
-    current = app.graph?.getNodeById?.(app.graph.links?.[input.link]?.origin_id);
+    current = app.graph?.getNodeById?.(linkTo(input.link)?.origin_id);
   }
   return null;
 }
@@ -36,7 +40,7 @@ function upstreamModel(node) {
 function sync(node) {
   const model = upstreamModel(node);
   if (!model) return;
-  for (const name of ("edit_mode", "edit_frame", "edit_lora")) {
+  for (const name of ["edit_mode", "edit_frame", "edit_lora"]) {
     const from = widget(node, name);
     const to = widget(model, name);
     if (!from || !to) continue;
@@ -56,7 +60,7 @@ function upstreamReferences(node) {
     const input = current.inputs?.find((entry) => entry.name === "pipe" && entry.link != null);
     if (!input || seen.has(input.link)) break;
     seen.add(input.link);
-    current = app.graph?.getNodeById?.(app.graph.links?.[input.link]?.origin_id);
+    current = app.graph?.getNodeById?.(linkTo(input.link)?.origin_id);
   }
   return null;
 }
@@ -162,7 +166,7 @@ function attachPrompt(node) {
     sync(node);
     const family = widget(model, "family")?.value || "";
     const allowed = MODES[family] || [...new Set(Object.values(MODES).flat())];
-    if (mode.options.length !== allowed.length) mode.replaceChildren(...allowed.map((value) => new Option(value, value)));
+    if (mode.options.length !== allowed.length) mode.replaceChildren(...allowed.map((value) => new Option(MODE_LABELS[value] || value, value)));
     mode.value = widget(node, "edit_mode")?.value || "off";
     lora.value = widget(node, "edit_lora")?.value || "auto";
     frame.value = widget(node, "edit_frame")?.value || "fit base reference";

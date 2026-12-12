@@ -26,19 +26,19 @@ FAMILIES = {"krea2": "Krea 2", "moss_image": "MOSS Image", "anima": "Anima", "mi
 
 # what an edit can do, from each model's own supported use; the value picks the LoRA, the reference roles and the template
 EDIT_MODES = ["off", "in-place", "add object", "remove object", "swap background", "restyle", "person into scene",
-              "two people", "combine references", "character swap", "place or prop"]
+              "two people", "two references", "combine references", "character swap", "place or prop"]
 EDIT_MODES_FAMILY = {
-    "krea2": ["off", "in-place", "add object", "remove object", "swap background", "restyle", "person into scene", "two people"],
+    "krea2": ["off", "in-place", "add object", "remove object", "swap background", "restyle", "person into scene", "two people", "two references"],
     "moss_image": ["off", "in-place"],
     "minimax_image": ["off", "in-place", "combine references", "character swap", "place or prop"],
     "anima": ["off"],
 }
 # which reference a mode uses: 1 = the source only, 2 = source plus a second picture, 0 = all that are connected
 EDIT_REFS = {"off": 0, "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "swap background": 2,
-             "person into scene": 1, "two people": 2, "combine references": 0, "character swap": 0, "place or prop": 0}
+             "person into scene": 1, "two people": 2, "two references": 0, "combine references": 0, "character swap": 0, "place or prop": 0}
 # the LoRA the mode needs: krea identity edit clones a person, general edit changes the given picture
 EDIT_LORA = {"in-place": "general", "add object": "general", "remove object": "general", "swap background": "general",
-             "restyle": "general", "person into scene": "identity", "two people": "identity"}
+             "restyle": "general", "person into scene": "identity", "two people": "identity", "two references": "general"}
 # the layout the shipped edit LoRA (moss_image_edit_lora_rank_64_bf16) was trained with, per the official MOSS-Image edit template
 MOSS_EDIT_FORMAT = "Moss-Image-Edit"
 

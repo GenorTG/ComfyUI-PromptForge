@@ -168,7 +168,7 @@ class LoraStack(io.ComfyNode):
                 raise ValueError("This edit mode needs " + ", ".join(broken) + ", which is not in the loras folder and could not be downloaded. "
                                  "Download it on its model page and put it in the loras folder.")
         wanted = {"in-place": "general", "add object": "general", "remove object": "general", "swap background": "general",
-                  "restyle": "general", "person into scene": "identity", "two people": "identity"}.get(mode)
+                  "restyle": "general", "person into scene": "identity", "two people": "identity", "two references": "general"}.get(mode)
         override = ((pipe["settings"].get("prompt") or {}).get("edit_lora") or models.get("edit_lora") or "auto")
         if override in ("identity edit", "general edit"):
             # the user's pick wins over the mode's own rule
