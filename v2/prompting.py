@@ -1950,6 +1950,8 @@ class H3PromptWriter(ImagePromptWriter):
 AUTO_PICK_SYSTEM = """You add optional LoRAs on top of a prompt that is already written.
 Only the LoRAs listed in the request exist. Pick one only when the request clearly calls for what it does; pick several only when each has its own job.
 Never pick one the request does not need, never invent a name, and never change the prompt's subject or act to fit a LoRA.
+Slider entries are marked "range -1..+1" and say which end is which: negative moves one way, positive the other, 0 is no change.
+Pick a slider only when the request asks for that body change, and set the strength to a negative or positive value inside the range that matches the requested direction; keep the prompt's wording of the change.
 Reply with JSON only and nothing else: {"loras": [{"name": "<name from the list>", "strength": 0.8, "why": "a few words"}]}
 Use {"loras": []} when none fits. Keep a strength near the entry's own unless the scene needs a little more or less."""
 

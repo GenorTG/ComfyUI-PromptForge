@@ -21,6 +21,9 @@ LEGACY = data_store.path("auto_loras.json")
 FAMILIES = {"krea2": "Krea 2", "moss_image": "MOSS Image", "minimax_image": "MiniMax H3 Image", "anima": "Anima", "minimax_h3": "MiniMax H3"}
 TRIGGER_SOURCES = ("own words", "own words and metadata", "metadata only", "none")
 NAME_MAX = 80
+# words too common to say anything about the request; they never act as triggers
+STOPWORDS = {"a", "an", "and", "are", "at", "by", "for", "from", "her", "his", "in", "is", "its",
+             "of", "on", "or", "the", "their", "to", "with"}
 _index = {}  # sidecar path -> ((mtime, size), entry)
 
 
@@ -190,7 +193,7 @@ def trigger_words(entry):
     source = entry.get("triggers_source") or TRIGGER_SOURCES[0]
     words = []
     if source in (TRIGGER_SOURCES[0], TRIGGER_SOURCES[1]):
-        words += [word for word in re.split(r"[,\s]+", entry.get("triggers", "")) if word]
+        words += [word for word in re.split(r"[,\s]+", entry.get("triggers", "")) if word and word.lower() not in STOPWORDS]
     if source in (TRIGGER_SOURCES[1], TRIGGER_SOURCES[2]):
         words += metadata_words(entry.get("file", ""))
     return list(dict.fromkeys(words))
