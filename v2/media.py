@@ -14,16 +14,16 @@ from server import PromptServer
 from comfy_api.latest import io, InputImpl
 from comfy_extras import nodes_audio
 
-from ..frame_interpolation import AUTO_TOOLTIP, PROMPTFORGE_FrameInterpolate, _checkpoints, BLEND
+from ..frame_interpolation import AUTO_TOOLTIP, SAMURAI_FrameInterpolate, _checkpoints, BLEND
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
 from . import focus as reference_focus, rtx
 
 Pipe = io.Custom(PIPE)
-CATEGORY = "PromptForge V2/References"
+CATEGORY = "Samurai Forge V2/References"
 INVALIDATE = ("text", "writer", "positive", "negative", "latent", "images", "audio")
 
 
-@PromptServer.instance.routes.get("/promptforge/v2/media")
+@PromptServer.instance.routes.get("/samuraiforge/v2/media")
 async def media_files(request):
     root = Path(folder_paths.get_input_directory())
     extensions = {"image": {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"},
@@ -219,7 +219,7 @@ class FrameInterpolate(io.ComfyNode):
         if count < 2:
             return io.NodeOutput(pipe, frames, fps)
         # (N-1)*M+1 interpolated frames; the last one is held up to N*M so playback duration and audio length stay unchanged
-        result = PROMPTFORGE_FrameInterpolate().interpolate(frames, multiplier, model_name, batch_size, overlap, scale, auto=auto, hold=multiplier - 1)[0]
+        result = SAMURAI_FrameInterpolate().interpolate(frames, multiplier, model_name, batch_size, overlap, scale, auto=auto, hold=multiplier - 1)[0]
         fps *= multiplier
         out = evolve(pipe, "timing", {"fps": fps, "native_fps": timing.get("native_fps", fmt.get("fps", 24)),
                                      "frames": len(result), "duration": len(result) / fps}, {"images": result})

@@ -57,7 +57,7 @@ class PreviewSettings(io.ComfyNode):
         return nodes_schema("PREVIEW", "SETTINGS", "Live Preview", description="Live sampling preview override. For MiniMax H3, select taeh3 from models/vae_approx to watch a decoded video preview while sampling.",
                          inputs=[Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
                                  io.Boolean.Input("enabled", default=False, tooltip="Patch the sampler to send live preview frames to this node."),
-                                 io.Boolean.Input("override_default_preview", default=True, tooltip="Hide ComfyUI's own single-frame node preview while sampling; PromptForge's live preview and the progress bar stay."),
+                                 io.Boolean.Input("override_default_preview", default=True, tooltip="Hide ComfyUI's own single-frame node preview while sampling; Samurai Forge's live preview and the progress bar stay."),
                                  io.Int.Input("max_resolution", default=512, min=64, max=2048, step=16, tooltip="Maximum preview width or height."),
                                  io.Int.Input("preview_frames", default=4096, min=1, max=4096, tooltip="Frames encoded into each live preview update."),
                                  io.Int.Input("preview_fps", default=12, min=1, max=60, tooltip="Playback rate for the live preview."),
@@ -131,7 +131,7 @@ class H3Speedup(io.ComfyNode):
         settings = {"sol_attention": sol_attention, "sol_when": sol_when, "sol_tau": sol_tau, "sol_start_percent": sol_start_percent, "sol_end_percent": sol_end_percent,
                     "sol_extra_tokens": sol_extra_tokens, "attention_backend": attention_backend, "keep_models_for_first_pass": keep_models_for_first_pass}
         if log_to_console:
-            logging.info("[PromptForge] experimental speedup: " + ", ".join(f"{key}={value}" for key, value in settings.items()))
+            logging.info("[Samurai Forge] experimental speedup: " + ", ".join(f"{key}={value}" for key, value in settings.items()))
         return io.NodeOutput(evolve(pipe, "speedup", settings, artifacts, invalidate=("images", "audio", "video")), artifacts["model"])
 
 

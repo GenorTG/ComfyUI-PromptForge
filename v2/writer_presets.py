@@ -1,6 +1,6 @@
 """Prompt Writer presets: the model choice and its sampling, shipped for the models on the list, plus the ones you save.
 
-presets/writer_presets.json is shipped. models/PromptForge/writer_presets_user.json holds what you save from the node and
+presets/writer_presets.json is shipped. models/SamuraiForge/writer_presets_user.json holds what you save from the node and
 wins over a shipped one of the same name. A preset carries the model and how it writes; never the seed, the style prefix or any text.
 """
 import json
@@ -38,12 +38,12 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")[:60]
 
 
-@PromptServer.instance.routes.get("/promptforge/v2/writer-presets")
+@PromptServer.instance.routes.get("/samuraiforge/v2/writer-presets")
 async def list_presets(request):
     return web.json_response(presets())
 
 
-@PromptServer.instance.routes.post("/promptforge/v2/writer-presets")
+@PromptServer.instance.routes.post("/samuraiforge/v2/writer-presets")
 async def save_preset(request):
     body = await request.json()
     name, settings = str(body.get("name", "")).strip(), body.get("settings", {})
@@ -57,7 +57,7 @@ async def save_preset(request):
     return web.json_response({"key": key, "presets": presets()})
 
 
-@PromptServer.instance.routes.delete("/promptforge/v2/writer-presets")
+@PromptServer.instance.routes.delete("/samuraiforge/v2/writer-presets")
 async def delete_preset(request):
     key = request.query.get("key", "")
     stored = _read_user()

@@ -2,7 +2,7 @@
 
 The built-in preview socket messages go only to the browser that queued the prompt, so
 this owns the frames itself: the sampler hands over a short decoded run of frames, they are
-held in memory and `GET /promptforge/live.mjpg` plays them at the workflow's preview fps.
+held in memory and `GET /samuraiforge/live.mjpg` plays them at the workflow's preview fps.
 The H3 tiny preview decoder (or the latent colour table) decodes, independent of the
 global preview setting.
 """
@@ -135,7 +135,7 @@ def previewer_for(model, choice=None, frames=4):
             try:
                 return Sequence(_h3_decoder(path), frames)
             except Exception as error:
-                print(f"[PromptForge] preview decoder {entry} failed: {error}", flush=True)
+                print(f"[Samurai Forge] preview decoder {entry} failed: {error}", flush=True)
         try:
             weights = comfy.utils.load_torch_file(path, safe_load=True)
             if not any(key.startswith("decoder.") for key in weights):
@@ -147,7 +147,7 @@ def previewer_for(model, choice=None, frames=4):
             decoder.first_stage_model.show_progress_bar = False
             return latent_preview.TAEHVPreviewerImpl(decoder)
     if latent_format.latent_rgb_factors is not None:
-        print("[PromptForge] live preview: using the latent colour table", flush=True)
+        print("[Samurai Forge] live preview: using the latent colour table", flush=True)
         return FactorFrames(latent_format, frames)
         return latent_preview.Latent2RGBPreviewer(latent_format.latent_rgb_factors, latent_format.latent_rgb_factors_bias,
                                                   latent_format.latent_rgb_factors_reshape)
@@ -210,25 +210,25 @@ def set_preview(images, size=768, quality=80, fps=10):
     if not isinstance(images, list):
         images = [images]
     LATEST["frames"] = [_jpeg(image, size, quality) for image in images if image is not None]
-    print(f"[PromptForge] live store: {len(LATEST['frames'])} frames", flush=True)
+    print(f"[Samurai Forge] live store: {len(LATEST['frames'])} frames", flush=True)
     LATEST["time"] = time.time()
     LATEST["fps"] = max(1, min(60, int(fps or 10)))
 
 
-@routes.post("/promptforge/live/clear")
+@routes.post("/samuraiforge/live/clear")
 async def reset(request):
     clear()
     return web.json_response({"ok": True})
 
 
-@routes.get("/promptforge/live")
+@routes.get("/samuraiforge/live")
 async def single(request):
     if not LATEST["frames"]:
         return web.Response(status=204)
     return web.Response(body=LATEST["frames"][-1], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"})
 
 
-@routes.get("/promptforge/live.webp")
+@routes.get("/samuraiforge/live.webp")
 async def animated(request):
     frames = LATEST["frames"]
     if not frames:
@@ -242,9 +242,9 @@ async def animated(request):
                         headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", "X-Preview-Time": str(LATEST["time"])})
 
 
-@routes.get("/promptforge/live.mjpg")
+@routes.get("/samuraiforge/live.mjpg")
 async def stream(request):
-    boundary = "promptforgeframes"
+    boundary = "samuraiforgeframes"
     response = web.StreamResponse(headers={
         "Content-Type": f"multipart/x-mixed-replace; boundary={boundary}",
         "Cache-Control": "no-store",

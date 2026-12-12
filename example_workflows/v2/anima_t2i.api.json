@@ -1,6 +1,6 @@
 {
   "1": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_MODEL",
+    "class_type": "SAMURAI_V2_IMAGE_MODEL",
     "inputs": {
       "family": "anima",
       "model": "<SELECT_DIFFUSION_MODEL>",
@@ -12,7 +12,7 @@
     }
   },
   "3": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+    "class_type": "SAMURAI_V2_IMAGE_FORMAT",
     "inputs": {
       "sizing": "megapixels",
       "preset": "anima portrait 4:3 864x1152",
@@ -30,7 +30,7 @@
     }
   },
   "2": {
-    "class_type": "PROMPTFORGE_V2_LORA_STACK",
+    "class_type": "SAMURAI_V2_LORA_STACK",
     "inputs": {
       "loras": "{\"filter\":\"all\",\"items\":[]}",
       "layer_controls": "auto",
@@ -45,7 +45,7 @@
     }
   },
   "20": {
-    "class_type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
+    "class_type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
     "inputs": {
       "image": "",
       "enabled": false,
@@ -57,7 +57,7 @@
     }
   },
   "5": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_PROMPT",
+    "class_type": "SAMURAI_V2_IMAGE_PROMPT",
     "inputs": {
       "source": "raw",
       "text": "",
@@ -82,7 +82,7 @@
     }
   },
   "6": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
+    "class_type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
     "inputs": {
       "writer_preset": "auto",
       "seed": 1,
@@ -109,7 +109,7 @@
     }
   },
   "7": {
-    "class_type": "PROMPTFORGE_V2_PROMPT_INSPECT",
+    "class_type": "SAMURAI_V2_PROMPT_INSPECT",
     "inputs": {
       "pipe": [
         "6",
@@ -118,7 +118,7 @@
     }
   },
   "9": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+    "class_type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
     "inputs": {
       "seed": 0,
       "steps": 30,
@@ -142,7 +142,7 @@
     }
   },
   "8": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_ENCODE",
+    "class_type": "SAMURAI_V2_IMAGE_ENCODE",
     "inputs": {
       "task": "t2i",
       "clip_skip": -1,
@@ -157,7 +157,7 @@
     }
   },
   "10": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_SAMPLE",
+    "class_type": "SAMURAI_V2_IMAGE_SAMPLE",
     "inputs": {
       "pipe_settings": true,
       "steps": 10,
@@ -172,7 +172,7 @@
     }
   },
   "11": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
+    "class_type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
     "inputs": {
       "method": "SesquiLSR Wan 2.1",
       "scale": 1.41,
@@ -183,7 +183,7 @@
     }
   },
   "16": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_REFINE",
+    "class_type": "SAMURAI_V2_IMAGE_REFINE",
     "inputs": {
       "pipe": [
         "11",
@@ -192,7 +192,7 @@
     }
   },
   "12": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_DECODE",
+    "class_type": "SAMURAI_V2_IMAGE_DECODE",
     "inputs": {
       "pipe": [
         "16",
@@ -201,9 +201,9 @@
     }
   },
   "13": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_SAVE",
+    "class_type": "SAMURAI_V2_IMAGE_SAVE",
     "inputs": {
-      "filename_prefix": "PromptForge/anima_t2i",
+      "filename_prefix": "Samurai Forge/anima_t2i",
       "pipe": [
         "12",
         0
@@ -211,7 +211,7 @@
     }
   },
   "17": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+    "class_type": "SAMURAI_V2_IMAGE_COMPARE",
     "inputs": {
       "pipe": [
         "13",
@@ -220,7 +220,7 @@
     }
   },
   "14": {
-    "class_type": "PROMPTFORGE_V2_PRESETS",
+    "class_type": "SAMURAI_V2_PRESETS",
     "inputs": {
       "preset_name": "",
       "presets": "{\"schema_version\":2,\"presets\":{}}",
@@ -232,7 +232,7 @@
     }
   },
   "15": {
-    "class_type": "PROMPTFORGE_V2_RUN_INSPECT",
+    "class_type": "SAMURAI_V2_RUN_INSPECT",
     "inputs": {
       "pipe": [
         "14",

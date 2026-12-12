@@ -17,7 +17,7 @@ from . import action_store
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, metadata, require, take
 
 Pipe = io.Custom(PIPE)
-CATEGORY = "PromptForge V2/Shared"
+CATEGORY = "Samurai Forge V2/Shared"
 DATE_TOKEN = re.compile(r"%date:([^%]+)%")
 DATE_FORMATS = {"yyyy": "%Y", "MM": "%m", "dd": "%d", "HH": "%H", "mm": "%M", "ss": "%S"}
 
@@ -44,7 +44,7 @@ def retry_unloaded(label, work):
     except Exception as exc:
         comfy.model_management.raise_non_oom(exc)
     # outside the except block, so the traceback no longer holds the failed run's tensors
-    print(f"[PromptForge] out of memory while {label}; unloading everything and trying once more.", flush=True)
+    print(f"[Samurai Forge] out of memory while {label}; unloading everything and trying once more.", flush=True)
     free_vram()
     return work()
 
@@ -93,7 +93,7 @@ def expand_tokens(prefix, pipe):
     return prefix
 
 
-@PromptServer.instance.routes.get("/promptforge/v2/loras")
+@PromptServer.instance.routes.get("/samuraiforge/v2/loras")
 async def lora_library(request):
     if request.query.get("refresh") == "1":
         lora_loader._index.clear()
@@ -199,8 +199,8 @@ class LoraStack(io.ComfyNode):
                     state["items"].insert(0, {"name": name, "on": True, "model": 1.0, "clip": None,
                                               "part": "all", "layers": "all", "rank": 0, "random": False, "min": 0.6, "max": 1})
                     hit = True
-                    print(f"[PromptForge] edit mode {mode}: added {name} to the stack.", flush=True)
-            print(f"[PromptForge] edit mode {mode}: {wanted} edit LoRA on.", flush=True)
+                    print(f"[Samurai Forge] edit mode {mode}: added {name} to the stack.", flush=True)
+            print(f"[Samurai Forge] edit mode {mode}: {wanted} edit LoRA on.", flush=True)
         resolved_controls = ("minimax audiovisual" if pipe.get("family") == "minimax_h3" else "standard") if layer_controls == "auto" else layer_controls
         if resolved_controls == "standard":
             state = {**state, "items": [{**item, "part": "all"} for item in state["items"]]}
@@ -208,7 +208,7 @@ class LoraStack(io.ComfyNode):
         pair = pipe["artifacts"].get("second_pass")
         base = pair[1] if pair and pair[0] is model else model
         two_passes = base is not model or any(item.get("refine") for item in state["items"])
-        loader = lora_loader.PROMPTFORGE_LoraLoader()
+        loader = lora_loader.SAMURAI_LoraLoader()
         model, clip, triggers, report = loader.load(
             model, json.dumps(state), seed, skip_mismatched, clip=pipe["artifacts"].get("clip"),
             balance=balance, balance_floor=balance_floor)
@@ -304,12 +304,12 @@ class PromptLibrary(io.ComfyNode):
 class SaveRunMetadata(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("SAVE", "METADATA", "Save Run Metadata", output=True, inputs=[Pipe.Input("pipe", optional=True), io.String.Input("filename_prefix", default="PromptForgeV2/run"),
+        return nodes_schema("SAVE", "METADATA", "Save Run Metadata", output=True, inputs=[Pipe.Input("pipe", optional=True), io.String.Input("filename_prefix", default="SamuraiForgeV2/run"),
                                                     io.Boolean.Input("include_text", default=False)],
                          outputs=[Pipe.Output(), io.String.Output("path")])
 
     @classmethod
-    def execute(cls, pipe=None, filename_prefix="PromptForgeV2/run", include_text=False):
+    def execute(cls, pipe=None, filename_prefix="SamuraiForgeV2/run", include_text=False):
         pipe = ensure_pipe(pipe)
         data = metadata(pipe)
         if not include_text:

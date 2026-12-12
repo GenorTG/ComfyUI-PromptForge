@@ -1,4 +1,4 @@
-"""PromptForge Two-Stage Sampler: hand the generation between two models mid-denoise.
+"""Samurai Forge Two-Stage Sampler: hand the generation between two models mid-denoise.
 
 Adapted from Auryg's Krea-2-Two-Stage-Sampler (MIT): stage 1 runs its own model over
 the first slice of the schedule and stops at a boundary sigma; stage 2 continues from
@@ -45,7 +45,7 @@ def _handoff_pair(stage1_model, stage2_model, stage1_steps, stage2_steps,
 
     candidates = [i for i in range(1, len(stage2) - 1) if float(stage2[i - 1]) > boundary]
     if not candidates:
-        raise ValueError("[PromptForge] stage 2's schedule cannot reach the handoff sigma; give stage 2 more steps or a smaller handoff_percent.")
+        raise ValueError("[Samurai Forge] stage 2's schedule cannot reach the handoff sigma; give stage 2 more steps or a smaller handoff_percent.")
     start = min(candidates, key=lambda i: abs(float(stage2[i]) - boundary))
 
     stage1_slice = stage1[:end + 1].clone()
@@ -91,7 +91,7 @@ def _resize_latent(latent, model, final_megapixels, upscale_method):
     return out, True
 
 
-class PROMPTFORGE_TwoStageSampler:
+class SAMURAI_TwoStageSampler:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -125,7 +125,7 @@ class PROMPTFORGE_TwoStageSampler:
     RETURN_TYPES = ("LATENT", "STRING")
     RETURN_NAMES = ("LATENT", "INFO")
     FUNCTION = "sample"
-    CATEGORY = "🔮 PromptForge/Sampling"
+    CATEGORY = "🔮 Samurai Forge/Sampling"
     DESCRIPTION = "Runs two models on one denoise: stage 1 to a boundary sigma, stage 2 from exactly that sigma. Dual-resolution via final_megapixels."
 
     def sample(self, stage1_model, stage2_model, positive, negative, latent_image, seed, handoff_percent,
@@ -168,5 +168,5 @@ class PROMPTFORGE_TwoStageSampler:
         return second, info
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_TwoStageSampler": PROMPTFORGE_TwoStageSampler}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_TwoStageSampler": "PromptForge Two-Stage Sampler"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_TwoStageSampler": SAMURAI_TwoStageSampler}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_TwoStageSampler": "Samurai Forge Two-Stage Sampler"}

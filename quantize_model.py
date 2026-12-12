@@ -1,4 +1,4 @@
-"""PromptForge Quantize Model: convert a diffusion model, or a Qwen3.5 text encoder folder, to NVFP4 or INT8 (ConvRot) on this machine.
+"""Samurai Forge Quantize Model: convert a diffusion model, or a Qwen3.5 text encoder folder, to NVFP4 or INT8 (ConvRot) on this machine.
 
 The result is a normal ComfyUI quantized checkpoint (`<layer>.weight`, its scales and a `<layer>.comfy_quant`
 config per layer), saved next to the source file so the loaders list it. Which layers are quantized follows a
@@ -112,7 +112,7 @@ def plan(names_and_shapes, family_key, edge_blocks):
     return [name for name, group, index in candidates if edge_blocks <= index <= last_index[group] - edge_blocks]
 
 
-class PROMPTFORGE_QuantizeModel:
+class SAMURAI_QuantizeModel:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -131,17 +131,17 @@ class PROMPTFORGE_QuantizeModel:
     RETURN_NAMES = ("INFO",)
     FUNCTION = "convert"
     OUTPUT_NODE = True
-    CATEGORY = "🔮 PromptForge/Tools"
+    CATEGORY = "🔮 Samurai Forge/Tools"
     DESCRIPTION = "Converts a diffusion model to NVFP4 or INT8 ConvRot and saves it next to the source. Refresh the model lists afterwards (r) to see the new file."
 
     def convert(self, model, format, family, keep_edge_blocks, extra_keep, output_name, overwrite):
         source = Path(folder_paths.get_full_path_or_raise("diffusion_models", model))
         if source.suffix != ".safetensors":
-            raise ValueError("[PromptForge] only .safetensors models can be converted.")
+            raise ValueError("[Samurai Forge] only .safetensors models can be converted.")
         stem = output_name.strip().removesuffix(".safetensors") or f"{source.stem}_{format}"
         target = source.with_name(f"{Path(stem).name}.safetensors")
         if target.exists() and not overwrite:
-            raise ValueError(f"[PromptForge] {target.name} already exists; turn on overwrite or choose another output_name.")
+            raise ValueError(f"[Samurai Forge] {target.name} already exists; turn on overwrite or choose another output_name.")
 
         chosen = next((f for f in families.FAMILIES if f.label == family), None) or families.family_of_model(model, "diffusion_models", str(source))
         family_key = chosen.key if chosen else ""
@@ -152,16 +152,16 @@ class PROMPTFORGE_QuantizeModel:
         with safe_open(str(source), "pt") as handle:
             metadata = handle.metadata() or {}
             if "_quantization_metadata" in metadata or any(key.endswith(".comfy_quant") for key in handle.keys()):
-                raise ValueError("[PromptForge] this model is already quantized; convert the original bf16 / fp16 file.")
+                raise ValueError("[Samurai Forge] this model is already quantized; convert the original bf16 / fp16 file.")
             shapes = [(key, tuple(handle.get_slice(key).get_shape())) for key in handle.keys()]
             names = {name for name in plan(shapes, family_key, keep_edge_blocks) if not any(word in name for word in extra)}
             if not names:
-                raise ValueError("[PromptForge] no transformer block weights to quantize were found; pick the family or lower keep_edge_blocks.")
+                raise ValueError("[Samurai Forge] no transformer block weights to quantize were found; pick the family or lower keep_edge_blocks.")
 
             output, errors, skipped = _quantize_all([(name, shape, handle.get_tensor) for name, shape in shapes], names, format, device)
 
         header = {key: value for key, value in metadata.items() if key not in ("workflow", "prompt")}
-        header.update({"quantized_by": "PromptForge", "quant_format": format})
+        header.update({"quantized_by": "SamuraiForge", "quant_format": format})
         save_file(output, str(target), metadata=header)
 
         worst = sorted(errors, key=errors.get, reverse=True)[:3]
@@ -181,7 +181,7 @@ def _text_encoder_folders():
     return sorted(found) or ["(no model folder found in models/LLM or models/text_encoders)"]
 
 
-class PROMPTFORGE_QuantizeTextEncoder:
+class SAMURAI_QuantizeTextEncoder:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -198,7 +198,7 @@ class PROMPTFORGE_QuantizeTextEncoder:
     RETURN_NAMES = ("INFO",)
     FUNCTION = "convert"
     OUTPUT_NODE = True
-    CATEGORY = "🔮 PromptForge/Tools"
+    CATEGORY = "🔮 Samurai Forge/Tools"
     DESCRIPTION = ("Turns a Qwen3.5 model folder into one quantized ComfyUI text encoder file in models/text_encoders. The vision tower, embeddings, the output layer and the multi-token-prediction head "
                    "stay in bf16. ComfyUI then writes with speculative decoding from that head (MTP), which is about twice as fast, and the file fits the VRAM. Refresh the model lists afterwards (r).")
 
@@ -206,26 +206,26 @@ class PROMPTFORGE_QuantizeTextEncoder:
         source = Path(folder_paths.models_dir) / folder
         files = sorted(path for path in source.glob("*.safetensors") if path.is_file())
         if not files:
-            raise ValueError(f"[PromptForge] no .safetensors files in {source}.")
+            raise ValueError(f"[Samurai Forge] no .safetensors files in {source}.")
         stem = output_name.strip().removesuffix(".safetensors") or f"{source.name}_{format}"
         target = Path(folder_paths.get_folder_paths("text_encoders")[0]) / f"{Path(stem).name}.safetensors"
         if target.exists() and not overwrite:
-            raise ValueError(f"[PromptForge] {target.name} already exists; turn on overwrite or choose another output_name.")
+            raise ValueError(f"[Samurai Forge] {target.name} already exists; turn on overwrite or choose another output_name.")
 
         started = time.time()
         handles = [safe_open(str(path), "pt") for path in files]
         entries, owner = [], {}
         for handle in handles:
             if any(key.endswith(".comfy_quant") for key in handle.keys()):
-                raise ValueError("[PromptForge] this folder is already quantized; convert the original bf16 / fp16 weights.")
+                raise ValueError("[Samurai Forge] this folder is already quantized; convert the original bf16 / fp16 weights.")
             for key in handle.keys():
                 owner[key] = handle
                 entries.append((key, tuple(handle.get_slice(key).get_shape()), lambda name: owner[name].get_tensor(name)))
         names = set(plan([(name, shape) for name, shape, _ in entries], "qwen35_text", keep_edge_blocks))
         if not names:
-            raise ValueError("[PromptForge] no transformer layer weights to quantize were found in this folder.")
+            raise ValueError("[Samurai Forge] no transformer layer weights to quantize were found in this folder.")
         output, errors, skipped = _quantize_all(entries, names, format, model_management.get_torch_device())
-        save_file(output, str(target), metadata={"format": "pt", "quantized_by": "PromptForge", "quant_format": format})
+        save_file(output, str(target), metadata={"format": "pt", "quantized_by": "SamuraiForge", "quant_format": format})
 
         worst = max(errors, key=errors.get)
         info = [
@@ -236,5 +236,5 @@ class PROMPTFORGE_QuantizeTextEncoder:
         return {"ui": {"text": info}, "result": ("\n".join(info),)}
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_QuantizeModel": PROMPTFORGE_QuantizeModel, "PROMPTFORGE_QuantizeTextEncoder": PROMPTFORGE_QuantizeTextEncoder}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_QuantizeModel": "PromptForge Quantize Model (NVFP4 / INT8)", "PROMPTFORGE_QuantizeTextEncoder": "PromptForge Quantize Text Encoder (NVFP4 / INT8, MTP)"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_QuantizeModel": SAMURAI_QuantizeModel, "SAMURAI_QuantizeTextEncoder": SAMURAI_QuantizeTextEncoder}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_QuantizeModel": "Samurai Forge Quantize Model (NVFP4 / INT8)", "SAMURAI_QuantizeTextEncoder": "Samurai Forge Quantize Text Encoder (NVFP4 / INT8, MTP)"}

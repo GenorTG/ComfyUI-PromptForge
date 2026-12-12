@@ -1,11 +1,11 @@
-"""PromptForge Loader: one node for checkpoint / diffusion model / GGUF + text encoders + VAEs.
+"""Samurai Forge Loader: one node for checkpoint / diffusion model / GGUF + text encoders + VAEs.
 
 It calls ComfyUI's own loaders (GGUF files go through gguf_native, the GGUF loading code of ComfyUI-GGUF), so new
 model types and loader fixes in ComfyUI apply here automatically. Its own jobs are choosing the text encoder type
 from the model family, picking baked-in components, and choosing weight settings for this machine.
 
 File choices carry a source tag: "[ckpt] x", "[unet] x", "[gguf] x" for models and "[te] x", "[gguf] x" for
-text encoders. web/promptforge_loader.js narrows the lists by family; the node accepts any tagged name.
+text encoders. web/samuraiforge_loader.js narrows the lists by family; the node accepts any tagged name.
 """
 import os
 import re
@@ -54,7 +54,7 @@ def _resolve(choice, sources):
     match = TAG.match(choice)
     folders = dict(sources)
     if not match or match.group(1) not in folders:
-        raise ValueError(f"[PromptForge] '{choice}' is not a file choice of this loader.")
+        raise ValueError(f"[Samurai Forge] '{choice}' is not a file choice of this loader.")
     tag, name = match.groups()
     folder = folders[tag]
     return tag, folder, name, folder_paths.get_full_path_or_raise(folder, name)
@@ -92,12 +92,12 @@ def catalog():
     }
 
 
-@PromptServer.instance.routes.get("/promptforge/catalog")
+@PromptServer.instance.routes.get("/samuraiforge/catalog")
 async def _catalog_route(request):
     return web.json_response(catalog())
 
 
-class PROMPTFORGE_Loader:
+class SAMURAI_Loader:
     @classmethod
     def INPUT_TYPES(cls):
         models = _tagged(MODEL_SOURCES) or ["(no models found)"]
@@ -124,7 +124,7 @@ class PROMPTFORGE_Loader:
     RETURN_TYPES = ("MODEL", "CLIP", "VAE", "VAE", "VAE", "STRING", "PROMPTFORGE_PIPE")
     RETURN_NAMES = ("MODEL", "CLIP", "VAE", "AUDIO_VAE", "EXTRA_VAE", "INFO", "PIPE")
     FUNCTION = "load"
-    CATEGORY = "🔮 PromptForge/Load"
+    CATEGORY = "🔮 Samurai Forge/Load"
     DESCRIPTION = "Loads a model, its text encoders and VAEs in one node, choosing the text encoder type and weight settings automatically."
 
     def load(self, model, family, weight_dtype, optimize_for, clip_1, clip_2, clip_3, clip_4, clip_type, clip_device, vae, audio_vae, extra_vae):
@@ -203,5 +203,5 @@ class PROMPTFORGE_Loader:
         return comfy.sd.load_clip(ckpt_paths=paths, embedding_directory=folder_paths.get_folder_paths("embeddings"), clip_type=type_, model_options=options)
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_Loader": PROMPTFORGE_Loader}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_Loader": "PromptForge Loader"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_Loader": SAMURAI_Loader}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_Loader": "Samurai Forge Loader"}

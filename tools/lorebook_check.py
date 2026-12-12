@@ -44,18 +44,18 @@ def load():
     aiohttp = types.ModuleType("aiohttp")
     aiohttp.web = Any()
     sys.modules.update({"server": server, "aiohttp": aiohttp})
-    package = types.ModuleType("PromptForge")
+    package = types.ModuleType("SamuraiForge")
     package.__path__ = [str(ROOT)]
-    sys.modules["PromptForge"] = package
-    inner = types.ModuleType("PromptForge.v2")
+    sys.modules["SamuraiForge"] = package
+    inner = types.ModuleType("Samurai Forge.v2")
     inner.__path__ = [str(ROOT / "v2")]
-    sys.modules["PromptForge.v2"] = inner
+    sys.modules["Samurai Forge.v2"] = inner
     for name in ("contracts", "lorebook"):
-        spec = importlib.util.spec_from_file_location(f"PromptForge.v2.{name}", ROOT / "v2" / f"{name}.py")
+        spec = importlib.util.spec_from_file_location(f"Samurai Forge.v2.{name}", ROOT / "v2" / f"{name}.py")
         module = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = module
         spec.loader.exec_module(module)
-    return sys.modules["PromptForge.v2.lorebook"]
+    return sys.modules["Samurai Forge.v2.lorebook"]
 
 
 L = load()

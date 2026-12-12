@@ -355,7 +355,7 @@ def _action_catalog():
     return catalog
 
 
-@PromptServer.instance.routes.get("/promptforge/v2/actions")
+@PromptServer.instance.routes.get("/samuraiforge/v2/actions")
 async def _actions(request):
     return web.json_response(_action_catalog())
 
@@ -523,7 +523,7 @@ def writer_from_pipe(pipe, clip=None):
     if choice.get("llm_backend") == "api":
         # the endpoint needs no local model, so its picker is never resolved or downloaded
         return {"source": "api", **{name: choice.get(name, "") for name in API_FIELDS}}
-    config, _ = _services().PROMPTFORGE_Model().build(choice["model"] or _services()._DEFAULT_MODEL, choice["quantization"], choice["context_size"], choice["local_model_path"], choice["mmproj_path"],
+    config, _ = _services().SAMURAI_Model().build(choice["model"] or _services()._DEFAULT_MODEL, choice["quantization"], choice["context_size"], choice["local_model_path"], choice["mmproj_path"],
                                                       clip=clip if clip is not None else pipe["artifacts"].get("writer_clip"))
     config.update({name: choice.get(name, config.get(name)) for name in API_FIELDS})
     return config
@@ -544,7 +544,7 @@ class WriterModel(io.ComfyNode):
 
     @classmethod
     def execute(cls, model, quantization="auto", context_size=0, local_model_path="", mmproj_path="", clip=None):
-        config, report = _services().PROMPTFORGE_Model().build(
+        config, report = _services().SAMURAI_Model().build(
             model, quantization, context_size, local_model_path, mmproj_path, clip=clip)
         return io.NodeOutput(config, report)
 
@@ -625,7 +625,7 @@ class ImagePrompt(io.ComfyNode):
                 notes = [note for note in notes if note]
                 if notes:
                     text = "; ".join(notes)
-                    print(f"[PromptForge] edit mode {edit_mode}: no request typed, using the picture descriptions as the request.", flush=True)
+                    print(f"[Samurai Forge] edit mode {edit_mode}: no request typed, using the picture descriptions as the request.", flush=True)
             label = "" if edit_mode != "off" else _named_act(text, "h3" if cls.H3 else "image")
             # two bodies in one pose are cropped to a detail unless the framing is asked for: default to everyone in frame
             if label and not cls.H3 and shot == "auto":
@@ -823,7 +823,7 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
         local = local or next(iter(service._scanned_ggufs()), "")
         fallback = {**config, "llm_backend": "local", "source": "GGUF", "local_model_path": local,
                     "mmproj_path": ""}
-        print(f"[PromptForge] the API writer failed ({error}); writing the same request on the local model.", flush=True)
+        print(f"[Samurai Forge] the API writer failed ({error}); writing the same request on the local model.", flush=True)
         comfy.model_management.unload_all_models()
         gc.collect()
         comfy.model_management.soft_empty_cache()
@@ -1354,7 +1354,7 @@ _EDIT_JOB = {
 def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0):
     """The writer's system prompt: the family template, then only the facts of this request."""
     seconds = float(context.get("duration") or 5)
-    text = _without_length_rules(service.PROMPTFORGE_PRESETS[preset]["text"].replace("{video_seconds}", f"{seconds:.2f}"), length)
+    text = _without_length_rules(service.SAMURAI_PRESETS[preset]["text"].replace("{video_seconds}", f"{seconds:.2f}"), length)
     text = _fit_to_idea(text, idea)
     if request is not None:
         text = _drop_unused_camera_rules(text, request)
@@ -1470,7 +1470,7 @@ class ImagePromptWriter(io.ComfyNode):
     def define_schema(cls):
         return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT_WRITER", "H3 Prompt Writer" if cls.H3 else "Image Prompt Writer",
             inputs=[Pipe.Input("pipe", optional=True), Writer.Input("writer_model", optional=True),
-                    io.Combo.Input("writer_preset", options=["auto", *_services().PROMPTFORGE_PRESETS], default="auto",
+                    io.Combo.Input("writer_preset", options=["auto", *_services().SAMURAI_PRESETS], default="auto",
                            tooltip="Template for this writer call. Auto follows the pipe family and its references; a pick is used for this call only and leaves the pipe settings alone."),
                     io.Int.Input("seed", default=1, min=0, max=2**32-1),
                     io.Int.Input("max_tokens", default=4096, min=128, max=32768,
@@ -1568,15 +1568,15 @@ class ImagePromptWriter(io.ComfyNode):
                   KREA_TWO_PEOPLE if pipe["family"] == "krea2" and len(pipe["artifacts"].get("krea_references") or ()) == 2 else
                   service._family_preset(pipe["family"], bool(picture_count), video is not None))
         edit_template = _EDIT_PRESET.get((pipe["family"], context.get("edit_mode", "off")))
-        if edit_template in service.PROMPTFORGE_PRESETS:
+        if edit_template in service.SAMURAI_PRESETS:
             preset = edit_template
-        if preset not in service.PROMPTFORGE_PRESETS:
+        if preset not in service.SAMURAI_PRESETS:
             raise ValueError(f"Writer template is unavailable: {preset}")
         # a picked template from another family still writes; the report says why it may read wrong
         preset_family = _preset_family(preset) if override else None
         mismatch = (f"{preset} is a {preset_family} template, the pipe is {pipe['family']}"
                     if preset_family and preset_family != pipe["family"] else "")
-        encoder = service.PROMPTFORGE_PromptEnhancer()
+        encoder = service.SAMURAI_PromptEnhancer()
         # H3 writes the picture and the sound in separate calls: one long output tends to
         # run past every section and lose the audio, so each call gets its own stop.
         sections = _services()._MINIMAX_SECTIONS[mode] if cls.H3 else None
@@ -1608,7 +1608,7 @@ class ImagePromptWriter(io.ComfyNode):
             lore_entries = list({(entry.get("comment") or entry["key"][0]): entry for entry in lore_entries}.values())
             if lore_entries:
                 system_base += _lorebook.section(lore_entries)
-                print("[PromptForge] lorebook: " + ", ".join(entry.get("comment") or entry["key"][0] for entry in lore_entries), flush=True)
+                print("[Samurai Forge] lorebook: " + ", ".join(entry.get("comment") or entry["key"][0] for entry in lore_entries), flush=True)
         if _CUMSHOT.search(requested) and not lore_entries:
             user_text += _CUMSHOT_NOTE
         # an idea's own Sound and Music fields; an action brief and Idea Advanced already carry theirs in the text
@@ -1745,13 +1745,13 @@ class ImagePromptWriter(io.ComfyNode):
                 # the structure is known after the first reply; a retry only has to repair it
                 thinking_on = thinking == "on" and index == 0
                 if cls.H3:
-                    print("[PromptForge] H3 writer, call 1 of 2: the picture." if sound_sections else "[PromptForge] H3 writer: the picture.", flush=True)
+                    print("[Samurai Forge] H3 writer, call 1 of 2: the picture." if sound_sections else "[Samurai Forge] H3 writer: the picture.", flush=True)
                 text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
                                        attempt_seed, max_tokens, temperature, thinking_on,
                                        top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens, min_p=min_p, family=pipe["family"])
                 # the position reference rides along with the idea; a full prompt need not outgrow it
                 if thinking_on and _starved(text, prompt.get("text", "").split(_POSITION_REFERENCE)[0]):
-                    print(f"[PromptForge] thinking left a reply of only {len(text.split())} words; writing it again without thinking.", flush=True)
+                    print(f"[Samurai Forge] thinking left a reply of only {len(text.split())} words; writing it again without thinking.", flush=True)
                     direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, temperature, False,
                                        top_p, top_k, repetition_penalty, presence_penalty, min_p=min_p, family=pipe["family"])
                     text = max(text, direct, key=lambda reply: len(reply.split()))
@@ -1784,7 +1784,7 @@ class ImagePromptWriter(io.ComfyNode):
                         # the picture call may have written a soundscape of its own: only its description counts as shown
                         shown = {word.lower() for word in _AMBIENT_SOURCE.findall(re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0] + user_text)}
                         for retry in range(2):
-                            print("[PromptForge] H3 writer, call 2 of 2: the sound." if not retry else "[PromptForge] H3 writer: writing the sound again.", flush=True)
+                            print("[Samurai Forge] H3 writer, call 2 of 2: the sound." if not retry else "[Samurai Forge] H3 writer: writing the sound again.", flush=True)
                             audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
                                                    [], None, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
                             audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
@@ -1856,7 +1856,7 @@ class ImagePromptWriter(io.ComfyNode):
                     *(() if collage_matters else ("write one single photograph",)))) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
                     if agentic and revisions:
-                        print("[PromptForge] writer: agentic review of the draft.", flush=True)
+                        print("[Samurai Forge] writer: agentic review of the draft.", flush=True)
                         reviewed, records[-1]["steps"] = _write(
                             encoder, service, writer_model, _agent.SYSTEM, prompt["text"] + "\n\n" + text, [], None, attempt_seed, min(max_tokens, 1024), 0,
                             top_p=.95, top_k=20, repetition_penalty=1.0,
@@ -1876,7 +1876,7 @@ class ImagePromptWriter(io.ComfyNode):
                             chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
                                                 (int(seed) + 7919) % (2**32 - 1), temperature)
                         except Exception as error:
-                            print(f"[PromptForge] auto LoRAs skipped: {error}", flush=True)
+                            print(f"[Samurai Forge] auto LoRAs skipped: {error}", flush=True)
                             chosen = []
                         if chosen:
                             pipe, _ = _apply_auto(pipe, chosen)
@@ -1888,28 +1888,28 @@ class ImagePromptWriter(io.ComfyNode):
                                 text = text.rstrip() + "\n\nTrigger words: " + ", ".join(missing) + "."
                             issues = validation_issues(text, pipe["family"])
                             writer["validation"] = issues
-                            print("[PromptForge] auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen), flush=True)
+                            print("[Samurai Forge] auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen), flush=True)
                     _WRITTEN[request_key] = {"text": text, "writer": writer}
                     while len(_WRITTEN) > KEPT_PROMPTS:
                         _WRITTEN.popitem(last=False)
                     result = evolve(pipe, artifacts={"text": text, "writer": writer}, invalidate=("positive", "negative"))
                     return io.NodeOutput(result, text)
                 if not last:
-                    print(f"[PromptForge] writer: attempt {index + 1} of {attempts} failed a check ({'; '.join(issue.split(':')[0] for issue in issues) or 'shot conflict'}); writing it again.", flush=True)
+                    print(f"[Samurai Forge] writer: attempt {index + 1} of {attempts} failed a check ({'; '.join(issue.split(':')[0] for issue in issues) or 'shot conflict'}); writing it again.", flush=True)
                 feedback = ("Rewrite affirmatively: drop these words and replace each with what is visible in the scene: "
                             "no, not, never, without, avoid. Failures: " + "; ".join(issues + [conflict] if conflict else issues))
                 feedback += "".join("\n" + issue for issue in issues if issue.startswith(("spoken line missing", "quoted text missing")))
                 if any(issue.startswith(("a shot starts after", "a shot or action is timed after")) for issue in issues):
                     feedback += "\n" + _clip_length_line(float(context.get("duration") or 5))
-            dump = data_store.path("PromptForge_writer_failed.json")
+            dump = data_store.path("SamuraiForge_writer_failed.json")
             dump.parent.mkdir(parents=True, exist_ok=True)
             dump.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
             # a failing check is a warning, not a dead run: keep the best attempt and encode it anyway
             best = min(records, key=lambda record: (len(record["validation"]), -len(record["text"].split())))
             text, issues = best["text"], best["validation"]
-            print(f"[PromptForge] writer: no attempt passed every check, using the best of {attempts} anyway.", flush=True)
+            print(f"[Samurai Forge] writer: no attempt passed every check, using the best of {attempts} anyway.", flush=True)
             for issue in issues:
-                print(f"[PromptForge] writer warning: {issue}", flush=True)
+                print(f"[Samurai Forge] writer warning: {issue}", flush=True)
             if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
                 text = _fix_clone_opener(text, requested, male)
             text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
@@ -1922,7 +1922,7 @@ class ImagePromptWriter(io.ComfyNode):
                     chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
                                         (int(seed) + 7919) % (2**32 - 1), temperature)
                 except Exception as error:
-                    print(f"[PromptForge] auto LoRAs skipped: {error}", flush=True)
+                    print(f"[Samurai Forge] auto LoRAs skipped: {error}", flush=True)
                     chosen = []
                 if chosen:
                     pipe, _ = _apply_auto(pipe, chosen)
@@ -1933,7 +1933,7 @@ class ImagePromptWriter(io.ComfyNode):
                         text = text.rstrip() + "\n\nTrigger words: " + ", ".join(missing) + "."
                     issues = validation_issues(text, pipe["family"])
                     writer["validation"] = issues
-                    print("[PromptForge] auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen), flush=True)
+                    print("[Samurai Forge] auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen), flush=True)
             _WRITTEN[request_key] = {"text": text, "writer": writer}
             while len(_WRITTEN) > KEPT_PROMPTS:
                 _WRITTEN.popitem(last=False)
@@ -1967,7 +1967,7 @@ def _auto_pick(encoder, service, config, family, idea, written, seed, temperatur
                       max(0.1, min(0.4, temperature)), False, .9, 20, 1.05, .2)
     chosen = _parse_auto(reply, family)
     if not chosen:
-        print("[PromptForge] auto LoRAs: none chosen (" + " ".join(reply.split())[:400] + ")", flush=True)
+        print("[Samurai Forge] auto LoRAs: none chosen (" + " ".join(reply.split())[:400] + ")", flush=True)
     return chosen
 
 
@@ -1997,7 +1997,7 @@ def _apply_auto(pipe, chosen):
     if base is None or not chosen:
         return pipe, ""
     state = json.dumps({"items": [{"name": entry["file"], "on": True, "model": entry["strength"], "clip": entry.get("clip", entry["strength"])} for entry in chosen]})
-    model, clip, triggers, report = lora_loader.PROMPTFORGE_LoraLoader().load(
+    model, clip, triggers, report = lora_loader.SAMURAI_LoraLoader().load(
         base, state, 0, True, clip=pipe["artifacts"].get("clip"))
     result = evolve(pipe, section="auto_loras", settings={"enabled": True, "items": chosen},
                     artifacts={"model": model, "clip": clip,
@@ -2021,7 +2021,7 @@ class H3WriterSettings(io.ComfyNode):
         return nodes_schema("H3", "WRITER_SETTINGS", "Writer Settings",
                             description="How the Director's writer writes: template, model, sampling, retries and review.",
                             inputs=[Pipe.Input("pipe", optional=True),
-                                    io.Combo.Input("writer_preset", options=["auto", *service.PROMPTFORGE_PRESETS], default="auto",
+                                    io.Combo.Input("writer_preset", options=["auto", *service.SAMURAI_PRESETS], default="auto",
                                                    tooltip="Template for the writer call. Auto follows the pipe family and its references."),
                                     io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt."),
                                     io.Int.Input("max_tokens", default=4096, min=128, max=32768, tooltip="The most tokens one writer reply may generate, thinking included."),
@@ -2110,15 +2110,15 @@ class PromptInspect(io.ComfyNode):
 
 NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter, H3WriterSettings, PromptInspect]
 NODE_CLASS_MAPPINGS = {
-    "PROMPTFORGE_V2_WRITER_MODEL": WriterModel,
-    "PROMPTFORGE_V2_IMAGE_PROMPT": ImagePrompt,
-    "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER": ImagePromptWriter,
-    "PROMPTFORGE_V2_H3_PROMPT": H3Prompt,
-    "PROMPTFORGE_V2_H3_PROMPT_WRITER": H3PromptWriter,
-    "PROMPTFORGE_V2_H3_WRITER_SETTINGS": H3WriterSettings,
-    "PROMPTFORGE_V2_PROMPT_INSPECT": PromptInspect,
+    "SAMURAI_V2_WRITER_MODEL": WriterModel,
+    "SAMURAI_V2_IMAGE_PROMPT": ImagePrompt,
+    "SAMURAI_V2_IMAGE_PROMPT_WRITER": ImagePromptWriter,
+    "SAMURAI_V2_H3_PROMPT": H3Prompt,
+    "SAMURAI_V2_H3_PROMPT_WRITER": H3PromptWriter,
+    "SAMURAI_V2_H3_WRITER_SETTINGS": H3WriterSettings,
+    "SAMURAI_V2_PROMPT_INSPECT": PromptInspect,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    key: "PromptForge V2 · " + name for key, name in zip(NODE_CLASS_MAPPINGS,
+    key: "Samurai Forge V2 · " + name for key, name in zip(NODE_CLASS_MAPPINGS,
         ("Writer Model", "Image Prompt", "Image Prompt Writer", "H3 Prompt", "H3 Prompt Writer", "Writer Settings", "Prompt Inspect"), strict=True)
 }

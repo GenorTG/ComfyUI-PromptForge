@@ -427,7 +427,7 @@ def render(pipe, working, seed, keep_first_pass, node_id=None, label=""):
         working = h3.refine_sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
         t_refine = time.perf_counter() - t2
     tensors["video"], tensors["audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
-    prefix = f"[PromptForge] {label} " if label else "[PromptForge] "
+    prefix = f"[Samurai Forge] {label} " if label else "[Samurai Forge] "
     print(f"{prefix}render: encode {t_encode:.1f}s, first pass {t_sample:.1f}s" + (f", refine {t_refine:.1f}s" if t_refine else ""), flush=True)
     return working, tensors
 
@@ -452,7 +452,7 @@ def preview_file(previous, current, overlap, transition, level):
         tail = evolve(previous, artifacts={"images": previous["artifacts"]["images"][-count:],
                       "audio": dict(audio, waveform=audio["waveform"][..., -round(count / 24 * audio["sample_rate"]):])})
         current = h3.join(tail, current, overlap, transition, level)
-    saved = video_save.PROMPTFORGE_SaveVideo().save(current["artifacts"]["images"], 24, "PromptForge_review", "h264 (cpu x264)", "fast",
+    saved = video_save.SAMURAI_SaveVideo().save(current["artifacts"]["images"], 24, "SamuraiForge_review", "h264 (cpu x264)", "fast",
         "quality", 20, 40, "8", False, False, False, audio=current["artifacts"]["audio"], audio_bitrate_kbps=192)
     return saved["ui"]["images"][0]
 
@@ -489,7 +489,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     from . import h3
     h3.checked(pipe)
     continuity = pipe["settings"].get("continuity", {})
-    print(f"[PromptForge] continuity: {continuity.get('mode')} carried {continuity.get('carried_frames')} {continuity.get('transition')} overlap {continuity.get('overlap_frames')} match {continuity.get('match_levels')} memory {continuity.get('memory_frames', 0)} frames", flush=True)
+    print(f"[Samurai Forge] continuity: {continuity.get('mode')} carried {continuity.get('carried_frames')} {continuity.get('transition')} overlap {continuity.get('overlap_frames')} match {continuity.get('match_levels')} memory {continuity.get('memory_frames', 0)} frames", flush=True)
     plan = pipe["settings"]["parts"]["plan"]
     policy = pipe["settings"]["parts"]["seed_policy"]
     sampling = pipe["settings"]["sampling"]
@@ -500,7 +500,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         if writer_model is None:
             raise ValueError("Writing ideas or actions needs a writer model: put a Prompt Writer node before Parts and pick the model there.")
     if (review or review_prompts) and (node_id is None or PromptServer.instance.client_id is None):
-        print("[PromptForge] review needs the ComfyUI page; running through.", flush=True)
+        print("[Samurai Forge] review needs the ComfyUI page; running through.", flush=True)
         review = review_prompts = False
     if resume is not None:
         h3.checked(resume)
@@ -522,7 +522,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     video_out = first_out = None
 
     def status(message):
-        print(f"[PromptForge] {message}", flush=True)
+        print(f"[Samurai Forge] {message}", flush=True)
         if node_id is not None and progress_text:
             PromptServer.instance.send_progress_text(message, node_id)
 
@@ -586,7 +586,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 seed, fresh = record["seed"], False
             t_dec = time.perf_counter()
             decoded = h3.decode(restore(working, record, tensors), **pipe["settings"].get("decode", {}))
-            print(f"[PromptForge] Part {index + 1}/{len(plan)} decode: {time.perf_counter() - t_dec:.1f}s", flush=True)
+            print(f"[Samurai Forge] Part {index + 1}/{len(plan)} decode: {time.perf_counter() - t_dec:.1f}s", flush=True)
             # Only decoded clips are retained for resume and continuity: a retained model patcher's refcount would pin
             # staged weights in VRAM, and two decoded clips on the card OOM a 16 GB GPU
             images = decoded["artifacts"]["images"]
@@ -599,7 +599,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
             # a finished part is shown as it decodes: the user watches the clip while the next one is written and sampled
             if node_id is not None and PromptServer.instance.client_id is not None:
                 video = preview_file(None, decoded, 0, "cut", False)
-                PromptServer.instance.send_sync("promptforge.v2.clip", {"node": str(node_id), "index": index, "video": video},
+                PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": video},
                                                 PromptServer.instance.client_id)
             # a new scene is a plain cut: nothing overlaps and its colours are its own
             join_overlap = 0 if cut else overlap or continuity.get("overlap_frames", 0)
@@ -703,7 +703,7 @@ class H3Sequence(io.ComfyNode):
             io.Boolean.Input("prompts_only", default=False, optional=True, tooltip="Write every part's prompt and stop before sampling: a fast test of the writer and the templates."),
             Pipe.Input("resume", optional=True), Writer.Input("writer_model", optional=True),
             io.String.Input("run_name", default="", optional=True,
-                            tooltip="Name it to save every part under output/promptforge_runs. Queue again after a stop, crash or edit: unchanged parts are loaded, "
+                            tooltip="Name it to save every part under output/samuraiforge_runs. Queue again after a stop, crash or edit: unchanged parts are loaded, "
                                     "the first changed part and those after it render. A new name starts over. A new Sampling Settings seed alone does not redo saved parts."),
             io.Boolean.Input("review", default=False, optional=True, label_on="ask after each part", label_off="run through",
                              tooltip="Wait after each part: approve it, change its prompt or seed and render it again, have it rewritten, or stop there. Needs the ComfyUI page.")],

@@ -1,4 +1,4 @@
-"""PromptForge H3 Endless Video: the generator. It makes a long MiniMax H3 video part by part and returns it; saving is up to you.
+"""Samurai Forge H3 Endless Video: the generator. It makes a long MiniMax H3 video part by part and returns it; saving is up to you.
 
 It does only the generating. What to make and how comes from small settings nodes (h3_settings.py): the Story (a prompt
 per part), References (characters), Video Format, Continuity, Sampling, and the optional Second Stage, Live Preview and
@@ -60,7 +60,7 @@ def _package():
 _pending = {}
 
 
-@PromptServer.instance.routes.post("/promptforge/review")
+@PromptServer.instance.routes.post("/samuraiforge/review")
 async def _review_route(request):
     body = await request.json()
     slot = _pending.get(str(body.get("node")))
@@ -257,7 +257,7 @@ def tail_audio(waveform, sample_rate, frames):
     return {"waveform": waveform[None, :, -count:].contiguous(), "sample_rate": sample_rate}
 
 
-class PROMPTFORGE_H3Generate:
+class SAMURAI_H3Generate:
     CATEGORY = h3_settings.CATEGORY
     FUNCTION = "generate"
     RETURN_TYPES = ("IMAGE", "AUDIO", "STRING", "STRING", "IMAGE", "AUDIO")
@@ -274,13 +274,13 @@ class PROMPTFORGE_H3Generate:
                 "clip": ("CLIP", {"tooltip": "The MiniMax H3 text encoder."}),
                 "vae": ("VAE", {"tooltip": "The MiniMax H3 video VAE."}),
                 "audio_vae": ("VAE", {"tooltip": "The MiniMax H3 audio VAE."}),
-                "writer": ("PROMPTFORGE_MODEL", {"tooltip": "From a PromptForge Model node: the language model that writes the prompt of every part. A vision model sees the references and the end of the previous part."}),
+                "writer": ("PROMPTFORGE_MODEL", {"tooltip": "From a Samurai Forge Model node: the language model that writes the prompt of every part. A vision model sees the references and the end of the previous part."}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": 2 ** 32 - 1, "tooltip": "Part n uses seed + n, for the prompt writer and the sampler."}),
             },
             "optional": {
-                "idea": ("PROMPTFORGE_H3_IDEA", {"tooltip": "From a PromptForge H3 Idea node: your own text. Used when the Modes node says 'my idea'."}),
-                "action": ("PROMPTFORGE_H3_ACTION", {"tooltip": "From a PromptForge H3 Action node: an action preset with its subjects and camera. Used when the Modes node says 'action preset'."}),
-                "writer_settings": ("PROMPTFORGE_H3_WRITER", {"tooltip": "From a PromptForge H3 Prompt Writer Settings node: template, sampling, retries, approval. Not connected: the defaults."}),
+                "idea": ("PROMPTFORGE_H3_IDEA", {"tooltip": "From a Samurai Forge H3 Idea node: your own text. Used when the Modes node says 'my idea'."}),
+                "action": ("PROMPTFORGE_H3_ACTION", {"tooltip": "From a Samurai Forge H3 Action node: an action preset with its subjects and camera. Used when the Modes node says 'action preset'."}),
+                "writer_settings": ("PROMPTFORGE_H3_WRITER", {"tooltip": "From a Samurai Forge H3 Prompt Writer Settings node: template, sampling, retries, approval. Not connected: the defaults."}),
                 "references": ("PROMPTFORGE_H3_REFERENCES", {"tooltip": "The first / last frame (I2V, L2V, FL2V) and the reference pictures, videos and sounds (REF2V). Without it the video comes from the idea alone."}),
                 "format": ("PROMPTFORGE_H3_FORMAT", {"tooltip": "Size and length. Default: 16:9, 0.5 megapixels, 5 seconds."}),
                 "continuity": ("PROMPTFORGE_H3_CONTINUITY", {"tooltip": "How the parts join. Default: the last 22 frames and the sound are carried forward, the joins are smoothed."}),
@@ -289,7 +289,7 @@ class PROMPTFORGE_H3Generate:
                 "preview": ("PROMPTFORGE_H3_PREVIEW", {"tooltip": "Settings of the live preview. Default: a 4-frame loop."}),
                 "performance": ("PROMPTFORGE_H3_PERFORMANCE", {"tooltip": "Attention backend and feed-forward chunking. Default: the fast settings."}),
                 "modes": ("PROMPTFORGE_H3_MODES", {"tooltip": "T2V / I2V / L2V / FL2V / REF2V, one clip or parts, extending a video, the second stage. Default: T2V, one clip."}),
-                "parts": ("PROMPTFORGE_H3_PARTS", {"tooltip": "From a PromptForge H3 Parts node: what happens in each part of a long video. Used when the Modes node says several parts."}),
+                "parts": ("PROMPTFORGE_H3_PARTS", {"tooltip": "From a Samurai Forge H3 Parts node: what happens in each part of a long video. Used when the Modes node says several parts."}),
                 "continue_from": ("PROMPTFORGE_H3_CONTINUE", {"tooltip": "An existing video to extend: the first part continues from its ending and the result starts with that video."}),
                 "decode_vae": ("VAE", {"tooltip": "Decode with this VAE instead of the video VAE, for example the MiniMax H3 2x detail decoder (the Loader's extra VAE). The frames then come out twice as large."}),
             },
@@ -309,27 +309,27 @@ class PROMPTFORGE_H3Generate:
         chosen = parts if from_parts else (action if use_action else idea)
         if chosen is None:
             kind_name = "Parts" if from_parts else ("Action" if use_action else "Idea")
-            raise ValueError(f"[PromptForge] the Modes node writes from the {kind_name.lower()} node: connect a PromptForge H3 {kind_name} node.")
+            raise ValueError(f"[Samurai Forge] the Modes node writes from the {kind_name.lower()} node: connect a Samurai Forge H3 {kind_name} node.")
         story = {"general_prompt": "", **h3_settings.settings("writer", writer_settings), **h3_settings.settings("action" if use_action else "idea", chosen)}
         second = h3_settings.settings("second_stage", second_stage) if second_stage is not None and modes["two_stage_upscale"] else None
         if sampling["sampler_name"] == "er_sde" and sampling["scheduler"] == "simple":
-            print("[PromptForge] quality: er_sde + simple is the noisy pair; euler + beta57 is the clean one.")
+            print("[Samurai Forge] quality: er_sde + simple is the noisy pair; euler + beta57 is the clean one.")
         if second is not None and "fp16" in second["upscale_model"].lower():
-            print("[PromptForge] quality: the fp16 latent upscaler washes out contrast and skin texture; the fp32 one is sharp.")
+            print("[Samurai Forge] quality: the fp16 latent upscaler washes out contrast and skin texture; the fp32 one is sharp.")
         if not modes["extend_existing_video"] or (continue_from is not None and continue_from["video"] is None):
             continue_from = None
         wants_first_pass = any(isinstance(link, list) and link[0] == str(unique_id) and link[1] in (4, 5) for node in (prompt or {}).values() for link in node["inputs"].values())
         preview = h3_settings.settings("preview", preview)
         perf = h3_settings.settings("performance", performance)
         if int(perf["ffn_chunks"]) < 2:
-            print("[PromptForge] memory: ffn_chunks 1 peaks high; 2 or more avoids second-stage OOM.")
+            print("[Samurai Forge] memory: ffn_chunks 1 peaks high; 2 or more avoids second-stage OOM.")
         if perf["sparse_attention"]:
-            print("[PromptForge] quality: sparse attention is on; it is faster but smears fine detail. Off is sharper.")
+            print("[Samurai Forge] quality: sparse attention is on; it is faster but smears fine detail. Off is sharper.")
 
         kind = modes["mode"].split(" ")[0]
         several = modes["generation"] == h3_settings.GENERATIONS[1]
         if several and parts is None:
-            raise ValueError("[PromptForge] several parts needs a PromptForge H3 Parts node: connect one, or set the Modes node to one clip.")
+            raise ValueError("[Samurai Forge] several parts needs a Samurai Forge H3 Parts node: connect one, or set the Modes node to one clip.")
         mode = "none" if join["story_style"] == h3_settings.STORY_STYLES[2] else h3_settings.JOIN_MODES[join["how_parts_join"]]
         if kind != "REF2V" and mode == "reference video":
             mode = "anchor tail"  # only reference-to-video can take the previous ending as a reference video
@@ -365,9 +365,9 @@ class PROMPTFORGE_H3Generate:
         text_of = lambda key: refs.get(key, "").strip()
         first, last = refs.get("first_frame"), refs.get("last_frame")
         if kind in ("I2V", "FL2V") and first is None:
-            raise ValueError(f"[PromptForge] {kind} needs a first frame: connect a picture to first_frame of the References node.")
+            raise ValueError(f"[Samurai Forge] {kind} needs a first frame: connect a picture to first_frame of the References node.")
         if kind in ("L2V", "FL2V") and last is None:
-            raise ValueError(f"[PromptForge] {kind} needs a last frame: connect a picture to last_frame of the References node.")
+            raise ValueError(f"[Samurai Forge] {kind} needs a last frame: connect a picture to last_frame of the References node.")
         images = [(number, refs.get(f"image_{number}")) for number in range(1, 10) if kind == "REF2V" and refs.get(f"image_{number}") is not None]
         pictures = ([first] if kind == "REF2V" and first is not None else []) + [image for _, image in images]
 
@@ -394,7 +394,7 @@ class PROMPTFORGE_H3Generate:
             extras["ref_audios"][f"ref_audio_{len(extras['ref_audios']) + 1}"] = sound
             audio_lines.append(f"<Audio {len(extras['ref_video_audios']) + len(extras['ref_audios'])}>: {text_of(f'audio_description_{number}') or 'a sound reference.'}")
         if kind == "REF2V" and not (pictures or extras["ref_videos"] or extras["ref_audios"]):
-            raise ValueError("[PromptForge] REF2V needs at least one reference: connect pictures, videos or sounds to the References node (and switch their Load nodes on).")
+            raise ValueError("[Samurai Forge] REF2V needs at least one reference: connect pictures, videos or sounds to the References node (and switch their Load nodes on).")
 
         def anchors(index):
             """The first frame belongs to the first part, the last frame to the last part."""
@@ -410,7 +410,7 @@ class PROMPTFORGE_H3Generate:
         action_name = story["action"] if use_action else None
         if action_name:
             if not story["use_prompt_writer"]:
-                raise ValueError("[PromptForge] an action preset needs the prompt writer: switch use_prompt_writer on in the Prompt Writer Settings node, or choose 'my idea'.")
+                raise ValueError("[Samurai Forge] an action preset needs the prompt writer: switch use_prompt_writer on in the Prompt Writer Settings node, or choose 'my idea'.")
             tags = {}
             if kind == "REF2V":
                 if first is not None:
@@ -430,7 +430,7 @@ class PROMPTFORGE_H3Generate:
                 if source == h3_settings.SUBJECT_DISABLED:
                     return ""
                 if source != h3_settings.SUBJECT_SOURCES[1] and source not in tags:
-                    print(f"[PromptForge] subject {number}: the {source} is not used in {kind} mode (or its Load node is off); the person is described in words.")
+                    print(f"[Samurai Forge] subject {number}: the {source} is not used in {kind} mode (or its Load node is off); the person is described in words.")
                 if source in tags:
                     used.add(source)
                     return f"{tags[source]} ({look})" if look else tags[source]
@@ -455,7 +455,7 @@ class PROMPTFORGE_H3Generate:
         tail, tail_wave, last_shot, sample_rate, previous = None, None, "", 0, None
         review = {"on": bool(story["review_prompts"]) and unique_id is not None and PromptServer.instance.client_id is not None}
         if story["review_prompts"] and not review["on"]:
-            print("[PromptForge] endless video: review_prompts needs the ComfyUI page (run it from the browser); continuing without review.")
+            print("[Samurai Forge] endless video: review_prompts needs the ComfyUI page (run it from the browser); continuing without review.")
         source = None
         if continue_from is not None:
             source = continue_from["video"][..., :3]
@@ -528,7 +528,7 @@ class PROMPTFORGE_H3Generate:
                         break
                     jump, motion = seam_jump(previous[-1], previous[-2] if previous.shape[0] > 1 else previous[-1], frames[prefix])
                     ok = jump <= max(SEAM_FLOOR, SEAM_RATIO * motion)
-                    print(f"[PromptForge] endless video: part {index + 1} join change {jump:.1f} (previous motion {motion:.1f}) -> {'ok' if ok else 'jump'}")
+                    print(f"[Samurai Forge] endless video: part {index + 1} join change {jump:.1f} (previous motion {motion:.1f}) -> {'ok' if ok else 'jump'}")
                     if ok:
                         break
                     self._status(unique_id, f"Part {index + 1}/{total}: the picture jumps at the join; trying again" if attempt < int(join["join_retries"]) else f"Part {index + 1}/{total}: still jumping, keeping it")
@@ -542,7 +542,7 @@ class PROMPTFORGE_H3Generate:
                 frames = frames[prefix:]
                 if join["smooth_joins"] and previous is not None and continuing:
                     frames, correction = blend_seam(previous, frames)
-                    print(f"[PromptForge] endless video: part {index + 1} join colour correction up to {[round(float(value) * 255, 1) for value in correction]} (0-255)")
+                    print(f"[Samurai Forge] endless video: part {index + 1} join colour correction up to {[round(float(value) * 255, 1) for value in correction]} (0-255)")
                 wave = wave[:, round(prefix / FPS * sample_rate):round(prefix / FPS * sample_rate) + round(frames.shape[0] / FPS * sample_rate)]
                 parts_frames.append(frames.half())
                 parts_audio.append(wave)
@@ -585,18 +585,18 @@ class PROMPTFORGE_H3Generate:
         try:
             return work()
         except model_management.OOM_EXCEPTION:
-            print(f"[PromptForge] endless video: out of memory while {label}; freeing everything and trying once more.")
+            print(f"[Samurai Forge] endless video: out of memory while {label}; freeing everything and trying once more.")
             free = self._release()
             try:
                 return work()
             except model_management.OOM_EXCEPTION:
-                print(f"[PromptForge] endless video: out of memory again while {label} ({free:.1f} GB free after unloading, {torch.cuda.memory_allocated() / 1024 ** 3:.1f} GB held by this process).")
+                print(f"[Samurai Forge] endless video: out of memory again while {label} ({free:.1f} GB free after unloading, {torch.cuda.memory_allocated() / 1024 ** 3:.1f} GB held by this process).")
                 raise
 
     @staticmethod
     def _decode(latent_out, decode_vae, vae, audio_vae, perf):
         """(frames, audio) of an AV latent, frames on the CPU."""
-        frames = minimax_decode.PROMPTFORGE_MiniMaxDecode().decode(
+        frames = minimax_decode.SAMURAI_MiniMaxDecode().decode(
             latent_out, decode_vae if decode_vae is not None else vae, int(perf["decode_tile"]), int(perf["decode_frames"]),
             int(perf["decode_tiles"]), perf["decode_output"], bool(perf["decode_retry"]))[0]
         if frames.is_cuda:  # free the VRAM before the audio VAE loads
@@ -634,7 +634,7 @@ class PROMPTFORGE_H3Generate:
         # a 10 second 1MP part is already over 6 GB as float32, and the copy would double it; float16 is enough for video
         dtype = torch.float32 if size * 4 < min(0.4 * psutil.virtual_memory().available, 2 << 30) else torch.float16
         if dtype == torch.float16:
-            print("[PromptForge] endless video: the video is large, so the frames are returned as float16 to save RAM.")
+            print("[Samurai Forge] endless video: the video is large, so the frames are returned as float16 to save RAM.")
         video = frame_buffer.empty((count, *parts[0].shape[1:]), dtype)
         position = 0
         while parts:
@@ -645,7 +645,7 @@ class PROMPTFORGE_H3Generate:
 
     @staticmethod
     def _status(unique_id, text):
-        print(f"[PromptForge] endless video: {text}")
+        print(f"[Samurai Forge] endless video: {text}")
         if unique_id is not None:
             PromptServer.instance.send_progress_text(text, unique_id)
 
@@ -663,17 +663,17 @@ class PROMPTFORGE_H3Generate:
         held = torch.cuda.memory_allocated() / 1024 ** 3
         if held > 1.0:
             listed = [type(loaded.model.model).__name__ for loaded in model_management.current_loaded_models if not loaded.is_dead()]
-            print(f"[PromptForge] endless video: {held:.1f} GB of VRAM is still held after unloading (ComfyUI still lists: {', '.join(listed) or 'no models'}); freeing again.")
+            print(f"[Samurai Forge] endless video: {held:.1f} GB of VRAM is still held after unloading (ComfyUI still lists: {', '.join(listed) or 'no models'}); freeing again.")
             model_management.cleanup_models_gc()
             gc.collect()
             torch.cuda.empty_cache()
         return torch.cuda.mem_get_info()[0] / 1024 ** 3
 
     def _stage(self, model, positive, negative, latent, seed, steps, sampling, preview, unique_id, label, custom_sigmas="", sampler_name=None):
-        """One sampling stage, previewed in this node by PromptForge's preview override unless the preview is off (or left to ComfyUI)."""
+        """One sampling stage, previewed in this node by Samurai Forge's preview override unless the preview is off (or left to ComfyUI)."""
         if preview["mode"] == "live":
             model = preview_override.apply(model, unique_id, label=label, max_resolution=int(preview["size"]), frames=int(preview["frames"]), fps=int(preview["fps"]), tiny_vae=preview["decoder"])
-        return sampler.PROMPTFORGE_Sampler().sample(model, positive, negative, latent, seed, steps, sampling["cfg"], sampler_name or sampling["sampler_name"], sampling["scheduler"], 1.0, 1,
+        return sampler.SAMURAI_Sampler().sample(model, positive, negative, latent, seed, steps, sampling["cfg"], sampler_name or sampling["sampler_name"], sampling["scheduler"], 1.0, 1,
                                                     custom_sigmas=custom_sigmas, preview="default" if preview["mode"] == "ComfyUI's own" else "none")[0]
 
     def _second_stage(self, model, vae, audio_vae, positive, negative, latent_out, second, sampling, preview, unique_id, index, total, seed, kind, anchors, carried, mode, continuing, marks):
@@ -705,7 +705,7 @@ class PROMPTFORGE_H3Generate:
         while True:
             slot = {"event": threading.Event(), "action": None, "text": prompt}
             _pending[str(unique_id)] = slot
-            PromptServer.instance.send_sync("promptforge.review", {"node": str(unique_id), "index": index, "total": total, "text": prompt, "attempt": attempt}, PromptServer.instance.client_id)
+            PromptServer.instance.send_sync("samuraiforge.review", {"node": str(unique_id), "index": index, "total": total, "text": prompt, "attempt": attempt}, PromptServer.instance.client_id)
             self._status(unique_id, f"Part {index + 1}/{total}: waiting for you to approve the prompt")
             try:
                 while not slot["event"].wait(0.5):
@@ -724,7 +724,7 @@ class PROMPTFORGE_H3Generate:
     @staticmethod
     def _prompt_preview(unique_id, index, prompt):
         if unique_id is not None:
-            PromptServer.instance.send_sync("promptforge.prompt", {"node": str(unique_id), "index": index, "text": prompt}, PromptServer.instance.client_id)
+            PromptServer.instance.send_sync("samuraiforge.prompt", {"node": str(unique_id), "index": index, "text": prompt}, PromptServer.instance.client_id)
 
     @staticmethod
     def _request_preview(unique_id, index, total, seconds, seed, writer, settings, preset, pictures, context, request):
@@ -738,7 +738,7 @@ class PROMPTFORGE_H3Generate:
                  "", "=== YOUR MESSAGE TO THE WRITER ===", request["user"]]
         for name, text in request["sections"]:
             lines += ["", f"=== {name.upper()} ({len(text)} characters) ===", text]
-        PromptServer.instance.send_sync("promptforge.request", {"node": str(unique_id), "index": index, "text": "\n".join(lines)}, PromptServer.instance.client_id)
+        PromptServer.instance.send_sync("samuraiforge.request", {"node": str(unique_id), "index": index, "text": "\n".join(lines)}, PromptServer.instance.client_id)
 
     def _prompt(self, writer, story, mode, story_style, continuing, index, total, seconds, seed, text, pictures, preset, tail, notes, last_shot, prefix, unique_id):
         package = _package()
@@ -747,13 +747,13 @@ class PROMPTFORGE_H3Generate:
         context = small(tail) if (continuing and tail is not None) else None
         for attempt in range(2):
             free = self._release()
-            print(f"[PromptForge] endless video: {free:.1f} GB of VRAM free for the prompt writer.")
+            print(f"[Samurai Forge] endless video: {free:.1f} GB of VRAM free for the prompt writer.")
             try:
                 # a CUDA error inside llama.cpp cannot be caught and ends ComfyUI, so with little free VRAM the writer starts smaller
                 settings = writer
                 if attempt or free < 10:
                     settings = dict(writer, kv_cache_type="q8_0", **({"context_size": 12288} if attempt or free < 8.5 else {}))
-                enhancer = package.PROMPTFORGE_PromptEnhancer()
+                enhancer = package.SAMURAI_PromptEnhancer()
                 answer, _, _ = enhancer.enhance(
                     settings, text, "inputs" if (pictures or context is not None) else "text_only", preset, seed + attempt * 1000, story["writer_max_tokens"], story["writer_creativity"], story["writer_top_p"], story["writer_top_k"], 1, story["writer_repetition_penalty"], story["writer_presence_penalty"], "",
                     video_seconds=max(1, round(seconds + prefix / FPS)), image=refs[0], image2=refs[1], image3=refs[2],
@@ -766,7 +766,7 @@ class PROMPTFORGE_H3Generate:
             except ValueError as error:
                 if attempt or "llama context" not in str(error):
                     raise
-                print("[PromptForge] endless video: the prompt writer could not start (out of VRAM?); freeing memory and trying again with a smaller context.")
+                print("[Samurai Forge] endless video: the prompt writer could not start (out of VRAM?); freeing memory and trying again with a smaller context.")
                 time.sleep(3)
 
     def _conditioning(self, clip, vae, audio_vae, prompt, width, height, length, kind, pictures, anchors, tail, tail_wave, mode, extras, continuing):
@@ -798,5 +798,5 @@ class PROMPTFORGE_H3Generate:
         return positive
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_H3Generate": PROMPTFORGE_H3Generate}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_H3Generate": "PromptForge H3 Endless Video"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_H3Generate": SAMURAI_H3Generate}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_H3Generate": "Samurai Forge H3 Endless Video"}

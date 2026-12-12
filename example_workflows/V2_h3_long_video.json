@@ -4,7 +4,7 @@
   "nodes": [
     {
       "id": 1,
-      "type": "PROMPTFORGE_V2_H3_MODEL",
+      "type": "SAMURAI_V2_H3_MODEL",
       "pos": [
         16,
         76
@@ -70,9 +70,9 @@
       ],
       "title": "Model",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_MODEL",
-        "promptforge_role": "model",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_MODEL",
+        "samuraiforge_role": "model",
+        "samuraiforge_v2_widget_values": {
           "model_name": "<SELECT_H3_DIFFUSION_MODEL>",
           "clip_name": "<SELECT_H3_TEXT_ENCODER>",
           "vae_name": "<SELECT_H3_VIDEO_VAE>",
@@ -98,7 +98,7 @@
     },
     {
       "id": 2,
-      "type": "PROMPTFORGE_V2_LORA_STACK",
+      "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
         16,
         584
@@ -132,7 +132,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             4
@@ -166,9 +166,9 @@
       ],
       "title": "Loras",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_LORA_STACK",
-        "promptforge_role": "loras",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_LORA_STACK",
+        "samuraiforge_role": "loras",
+        "samuraiforge_v2_widget_values": {
           "loras": "{\"filter\":\"all\",\"items\":[]}",
           "layer_controls": "auto",
           "seed": 0,
@@ -191,7 +191,7 @@
     },
     {
       "id": 3,
-      "type": "PROMPTFORGE_V2_PREVIEW_SETTINGS",
+      "type": "SAMURAI_V2_PREVIEW_SETTINGS",
       "pos": [
         388,
         76
@@ -219,7 +219,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             14
@@ -229,9 +229,9 @@
       ],
       "title": "Preview",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PREVIEW_SETTINGS",
-        "promptforge_role": "preview",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_PREVIEW_SETTINGS",
+        "samuraiforge_role": "preview",
+        "samuraiforge_v2_widget_values": {
           "enabled": true,
           "max_resolution": 512,
           "preview_frames": 4,
@@ -253,7 +253,7 @@
     },
     {
       "id": 4,
-      "type": "PROMPTFORGE_V2_H3_DIRECTOR",
+      "type": "SAMURAI_V2_H3_DIRECTOR",
       "pos": [
         1927,
         76
@@ -339,9 +339,9 @@
       ],
       "title": "Director",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_DIRECTOR",
-        "promptforge_role": "director",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_DIRECTOR",
+        "samuraiforge_role": "director",
+        "samuraiforge_v2_widget_values": {
           "seed": 0,
           "parts_json": "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
           "story": "",
@@ -366,7 +366,7 @@
     },
     {
       "id": 5,
-      "type": "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW",
+      "type": "SAMURAI_V2_H3_FIRST_PASS_PREVIEW",
       "pos": [
         3699,
         76
@@ -388,7 +388,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             7
@@ -398,12 +398,12 @@
       ],
       "title": "First Pass Preview",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW",
-        "promptforge_role": "first_pass_preview",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_FIRST_PASS_PREVIEW",
+        "samuraiforge_role": "first_pass_preview",
+        "samuraiforge_v2_widget_values": {
           "enabled": true,
           "save": true,
-          "filename_prefix": "video/PromptForge/h3_long_video_first_pass",
+          "filename_prefix": "video/SamuraiForge/h3_long_video_first_pass",
           "decode_with": "decode vae",
           "show_preview": true,
           "loop_preview": true,
@@ -413,7 +413,7 @@
       "widgets_values": [
         true,
         true,
-        "video/PromptForge/h3_long_video_first_pass",
+        "video/SamuraiForge/h3_long_video_first_pass",
         "decode vae",
         true,
         true,
@@ -424,7 +424,7 @@
     },
     {
       "id": 6,
-      "type": "PROMPTFORGE_V2_FRAME_INTERPOLATE",
+      "type": "SAMURAI_V2_FRAME_INTERPOLATE",
       "pos": [
         3699,
         700
@@ -446,7 +446,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             8
@@ -470,9 +470,9 @@
       ],
       "title": "Optional Rife",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_FRAME_INTERPOLATE",
-        "promptforge_role": "optional_rife",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_FRAME_INTERPOLATE",
+        "samuraiforge_role": "optional_rife",
+        "samuraiforge_v2_widget_values": {
           "enabled": true,
           "multiplier": 2,
           "model_name": "rife_v4.26.safetensors",
@@ -496,7 +496,7 @@
     },
     {
       "id": 7,
-      "type": "PROMPTFORGE_V2_VIDEO_CLEANUP",
+      "type": "SAMURAI_V2_VIDEO_CLEANUP",
       "pos": [
         3699,
         992
@@ -524,7 +524,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             10
@@ -542,9 +542,9 @@
       ],
       "title": "Optional Cleanup",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "promptforge_role": "optional_cleanup",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_VIDEO_CLEANUP",
+        "samuraiforge_role": "optional_cleanup",
+        "samuraiforge_v2_widget_values": {
           "enabled": false,
           "denoise": false,
           "denoise_quality": "Ultra",
@@ -564,7 +564,7 @@
     },
     {
       "id": 8,
-      "type": "PROMPTFORGE_V2_H3_PREVIEW_SAVE",
+      "type": "SAMURAI_V2_H3_PREVIEW_SAVE",
       "pos": [
         4371,
         76
@@ -615,11 +615,11 @@
       ],
       "title": "Save Video",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_PREVIEW_SAVE",
-        "promptforge_role": "save_video",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_PREVIEW_SAVE",
+        "samuraiforge_role": "save_video",
+        "samuraiforge_v2_widget_values": {
           "save": true,
-          "filename_prefix": "video/PromptForge/h3_long_video_second_pass",
+          "filename_prefix": "video/SamuraiForge/h3_long_video_second_pass",
           "encoder_preset": "high quality",
           "codec": "h265 (cpu x265)",
           "speed": "slow",
@@ -638,7 +638,7 @@
       },
       "widgets_values": [
         true,
-        "video/PromptForge/h3_long_video_second_pass",
+        "video/SamuraiForge/h3_long_video_second_pass",
         "high quality",
         "h265 (cpu x265)",
         "slow",
@@ -659,7 +659,7 @@
     },
     {
       "id": 9,
-      "type": "PROMPTFORGE_V2_PRESETS",
+      "type": "SAMURAI_V2_PRESETS",
       "pos": [
         5151,
         76
@@ -681,7 +681,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             13
@@ -691,9 +691,9 @@
       ],
       "title": "Presets",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PRESETS",
-        "promptforge_role": "presets",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_PRESETS",
+        "samuraiforge_role": "presets",
+        "samuraiforge_v2_widget_values": {
           "preset_name": "",
           "presets": "{\"schema_version\":2,\"presets\":{}}",
           "include_text": false
@@ -709,7 +709,7 @@
     },
     {
       "id": 10,
-      "type": "PROMPTFORGE_V2_RUN_INSPECT",
+      "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
         5151,
         522
@@ -731,7 +731,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [],
           "slot_index": 0
@@ -745,9 +745,9 @@
       ],
       "title": "Run Inspect",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_RUN_INSPECT",
-        "promptforge_role": "run_inspect",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_RUN_INSPECT",
+        "samuraiforge_role": "run_inspect",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#3b7a8a",
@@ -763,7 +763,7 @@
       "outputs": [],
       "title": "How to use this workflow",
       "properties": {
-        "promptforge_guide": true
+        "samuraiforge_guide": true
       },
       "color": "#432",
       "bgcolor": "#653",
@@ -776,12 +776,12 @@
         781
       ],
       "widgets_values": [
-        "# MiniMax H3: the Director\n## One prompt (the default)\n1. Write the **whole video** in the box: everything that happens, in order, with who, where, what is said and heard.\n2. Set **Video length** and **Clip length**. The number of clips follows.\n3. **Generate video**. The writer splits your prompt into clips and shows you **the plan**: edit it, accept it, or have it split again.\n4. Before each clip renders you see **its prompt**: generate it, have it written again (say what should differ), or stop.\n5. After it renders you **judge the clip**: approve, try another seed, change the prompt, or stop. The clips are then joined into one video.\n\nUntick what you do not want to be asked. **Plan again** splits the prompt anew. Finished clips are kept under the run name.\nThe plan's **added to every clip** box holds who and where; camera views belong in the clips.\n\n## Settings\n- Size, sampling, second pass, performance and speed up are set on the nodes before the Director. Without such a node the Director's **Settings** tab holds them.\n- **Joining clips**: replayed frames (H3 takes 5, 22, 39 … 124) carry the motion over. **Also remember** hands the next clip still frames of the one before as extra references, which keeps a place after a close-up; it needs references.\n- **Prompt writer**: pick a writer preset or a model there.\n\n## References and pinned media\n- **Assets** (left): add pictures, videos and voices, name and describe them, and use those names in your prompt. The upper list holds **references** for the whole video (this needs the reference model on **Model**).\n- Drag an asset or a file onto **Pictures**, **Video** or **Audio** to pin it to a moment.\n\n## By hand\n**By hand** (top left) gives the timeline to you: write each block yourself, drag its right edge for length, **S** splits at the playhead, **Cut to a new scene** changes place. **Full screen** is top right.\n\n\n## Settings that work (MiniMax H3)\nChoosing a checkpoint on **Video Model** fills these in.\n\n| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |\n|---|---|---|---|---|\n| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |\n| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |\n| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |\n\n- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.\n- Check the first pass on **First Pass Preview** before paying for the second.\n- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.\n- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.\n\n\n## Writer, prompts and LoRAs\n- `parts are` under **Prompt and sound**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. A part card can differ.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+        "# MiniMax H3: the Director\n## One prompt (the default)\n1. Write the **whole video** in the box: everything that happens, in order, with who, where, what is said and heard.\n2. Set **Video length** and **Clip length**. The number of clips follows.\n3. **Generate video**. The writer splits your prompt into clips and shows you **the plan**: edit it, accept it, or have it split again.\n4. Before each clip renders you see **its prompt**: generate it, have it written again (say what should differ), or stop.\n5. After it renders you **judge the clip**: approve, try another seed, change the prompt, or stop. The clips are then joined into one video.\n\nUntick what you do not want to be asked. **Plan again** splits the prompt anew. Finished clips are kept under the run name.\nThe plan's **added to every clip** box holds who and where; camera views belong in the clips.\n\n## Settings\n- Size, sampling, second pass, performance and speed up are set on the nodes before the Director. Without such a node the Director's **Settings** tab holds them.\n- **Joining clips**: replayed frames (H3 takes 5, 22, 39 \u2026 124) carry the motion over. **Also remember** hands the next clip still frames of the one before as extra references, which keeps a place after a close-up; it needs references.\n- **Prompt writer**: pick a writer preset or a model there.\n\n## References and pinned media\n- **Assets** (left): add pictures, videos and voices, name and describe them, and use those names in your prompt. The upper list holds **references** for the whole video (this needs the reference model on **Model**).\n- Drag an asset or a file onto **Pictures**, **Video** or **Audio** to pin it to a moment.\n\n## By hand\n**By hand** (top left) gives the timeline to you: write each block yourself, drag its right edge for length, **S** splits at the playhead, **Cut to a new scene** changes place. **Full screen** is top right.\n\n\n## Settings that work (MiniMax H3)\nChoosing a checkpoint on **Video Model** fills these in.\n\n| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |\n|---|---|---|---|---|\n| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |\n| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |\n| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |\n\n- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.\n- Check the first pass on **First Pass Preview** before paying for the second.\n- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.\n- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.\n\n\n## Writer, prompts and LoRAs\n- `parts are` under **Prompt and sound**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. A part card can differ.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **LoRA Stack**: the `\u25b82` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
       ]
     },
     {
       "id": 12,
-      "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+      "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
         1027,
         76
@@ -826,7 +826,7 @@
       ],
       "title": "Video size",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_FORMAT"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_FORMAT"
       },
       "widgets_values": [
         "custom",
@@ -861,7 +861,7 @@
     },
     {
       "id": 13,
-      "type": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
+      "type": "SAMURAI_V2_H3_SAMPLING_SETTINGS",
       "pos": [
         1027,
         640
@@ -882,7 +882,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             16
@@ -891,7 +891,7 @@
       ],
       "title": "Sampling",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS"
+        "Node name for S&R": "SAMURAI_V2_H3_SAMPLING_SETTINGS"
       },
       "widgets_values": [
         0,
@@ -911,7 +911,7 @@
     },
     {
       "id": 14,
-      "type": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS",
+      "type": "SAMURAI_V2_H3_UPSCALE_SETTINGS",
       "pos": [
         1465,
         76
@@ -932,7 +932,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             17
@@ -941,7 +941,7 @@
       ],
       "title": "Second pass",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS"
+        "Node name for S&R": "SAMURAI_V2_H3_UPSCALE_SETTINGS"
       },
       "widgets_values": [
         "minimax_h3_latent_upscaler_3d_conv_v1_fp32.pth",
@@ -953,7 +953,7 @@
     },
     {
       "id": 15,
-      "type": "PROMPTFORGE_V2_PERFORMANCE",
+      "type": "SAMURAI_V2_PERFORMANCE",
       "pos": [
         1465,
         380
@@ -979,7 +979,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             18
@@ -993,7 +993,7 @@
       ],
       "title": "Performance",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PERFORMANCE"
+        "Node name for S&R": "SAMURAI_V2_PERFORMANCE"
       },
       "widgets_values": [
         "comfy kitchen attention",
@@ -1008,7 +1008,7 @@
     },
     {
       "id": 16,
-      "type": "PROMPTFORGE_V2_H3_SPEEDUP",
+      "type": "SAMURAI_V2_H3_SPEEDUP",
       "pos": [
         1465,
         744
@@ -1034,7 +1034,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             19
@@ -1048,7 +1048,7 @@
       ],
       "title": "Speed up",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_SPEEDUP"
+        "Node name for S&R": "SAMURAI_V2_H3_SPEEDUP"
       },
       "widgets_values": [
         false,
@@ -1280,7 +1280,7 @@
         30
       ]
     },
-    "promptforge_v2": {
+    "samuraiforge_v2": {
       "template": "h3_long_video",
       "blank": true,
       "family": "h3",

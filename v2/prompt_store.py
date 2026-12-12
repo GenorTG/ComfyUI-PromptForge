@@ -25,7 +25,7 @@ NAME = re.compile(r"^[\w .()-]+\.json$")
 CONFIG = USER / "prompt_sync.json"
 MAX_BYTES = 32 * 1024 * 1024
 MAX_FILES = 1000
-HEADER = "X-PromptForge-Key"
+HEADER = "X-Samurai Forge-Key"
 
 
 def _config():
@@ -131,13 +131,13 @@ def _peer(url, key=""):
     return url
 
 
-@PromptServer.instance.routes.get("/promptforge/prompts/server")
+@PromptServer.instance.routes.get("/samuraiforge/prompts/server")
 async def _server(request):
     return web.json_response({"key_set": bool(_config().get("key")),
                               "counts": {kind: len(_files(kind)) for kind in KINDS}})
 
 
-@PromptServer.instance.routes.post("/promptforge/prompts/server")
+@PromptServer.instance.routes.post("/samuraiforge/prompts/server")
 async def _set_server(request):
     body = await request.json()
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
@@ -149,7 +149,7 @@ async def _set_server(request):
     return web.json_response({"ok": True, "key_set": bool(_config().get("key"))})
 
 
-@PromptServer.instance.routes.get("/promptforge/prompts/list")
+@PromptServer.instance.routes.get("/samuraiforge/prompts/list")
 async def _list(request):
     kind = request.query.get("kind", "prompts")
     try:
@@ -158,7 +158,7 @@ async def _list(request):
         return web.json_response({"error": str(error)}, status=400)
 
 
-@PromptServer.instance.routes.get("/promptforge/prompts/get")
+@PromptServer.instance.routes.get("/samuraiforge/prompts/get")
 async def _get(request):
     kind, name = request.query.get("kind", "prompts"), request.query.get("name", "")
     try:
@@ -170,7 +170,7 @@ async def _get(request):
     return web.json_response({"kind": kind, "name": name, "data": json.loads(path.read_text(encoding="utf-8"))})
 
 
-@PromptServer.instance.routes.post("/promptforge/prompts/save")
+@PromptServer.instance.routes.post("/samuraiforge/prompts/save")
 async def _save(request):
     body = await request.json()
     try:
@@ -187,7 +187,7 @@ async def _save(request):
     return web.json_response({"ok": True, "kind": kind, "name": name})
 
 
-@PromptServer.instance.routes.post("/promptforge/prompts/delete")
+@PromptServer.instance.routes.post("/samuraiforge/prompts/delete")
 async def _delete(request):
     body = await request.json()
     try:
@@ -199,17 +199,17 @@ async def _delete(request):
     return web.json_response({"ok": True})
 
 
-@PromptServer.instance.routes.get("/promptforge/prompts/download")
+@PromptServer.instance.routes.get("/samuraiforge/prompts/download")
 async def _download(request):
     if not _allowed(request):
         return web.json_response({"error": "wrong key"}, status=401)
     entries = {kind: list(_files(kind)) for kind in KINDS}
     # an empty store is not an error: a peer pulling from a fresh instance gets an empty bundle
     return web.Response(body=_archive(entries).read(), content_type="application/zip",
-                        headers={"Content-Disposition": 'attachment; filename="promptforge_prompts.zip"'})
+                        headers={"Content-Disposition": 'attachment; filename="samuraiforge_prompts.zip"'})
 
 
-@PromptServer.instance.routes.post("/promptforge/prompts/import")
+@PromptServer.instance.routes.post("/samuraiforge/prompts/import")
 async def _import(request):
     if not _allowed(request):
         return web.json_response({"error": "wrong key"}, status=401)
@@ -223,7 +223,7 @@ async def _import(request):
     return web.json_response({"written": written, "skipped": skipped})
 
 
-@PromptServer.instance.routes.post("/promptforge/prompts/sync")
+@PromptServer.instance.routes.post("/samuraiforge/prompts/sync")
 async def _sync(request):
     body = await request.json()
     url, key, direction = str(body.get("url") or ""), str(body.get("key") or ""), str(body.get("direction") or "both")
@@ -233,12 +233,12 @@ async def _sync(request):
     report = {"pulled": [], "pushed": [], "skipped": []}
     try:
         if direction in ("both", "pull"):
-            written, skipped = _merge(await _fetch(url + "/promptforge/prompts/download", key))
+            written, skipped = _merge(await _fetch(url + "/samuraiforge/prompts/download", key))
             report["pulled"], report["skipped"] = written, skipped
         if direction in ("both", "push"):
             entries = {kind: list(_files(kind)) for kind in KINDS}
             if any(entries.values()):
-                result = await _send(url + "/promptforge/prompts/import", key, _archive(entries).read())
+                result = await _send(url + "/samuraiforge/prompts/import", key, _archive(entries).read())
                 report["pushed"] = result.get("written") or []
     except (aiohttp.ClientError, ValueError, zipfile.BadZipFile, OSError) as error:
         return web.json_response({"error": str(error), **report}, status=400)

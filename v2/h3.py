@@ -80,7 +80,7 @@ class H3Model(io.ComfyNode):
     def execute(cls, model_name, clip_name, vae_name, audio_vae_name, decode_vae_name="same", weight_dtype="default", optimize_for="balanced", pipe=None,
                 family="minimax_h3"):
         pipe = checked(pipe) if pipe is not None else new_pipe("minimax_h3")
-        model, clip, vae, audio_vae, decoder, _, _ = loader.PROMPTFORGE_Loader().load(
+        model, clip, vae, audio_vae, decoder, _, _ = loader.SAMURAI_Loader().load(
             model_name, "auto", weight_dtype, optimize_for, clip_name, loader.NONE, loader.NONE, loader.NONE,
             "minimax", "default", vae_name, audio_vae_name,
             loader.NONE if decode_vae_name == "same" else decode_vae_name)
@@ -289,7 +289,7 @@ def encode(pipe, seconds=0.0):
     a = pipe["artifacts"]
     args = {"clip": clip, "vae": vae, "prompt": text, "width": fmt["width"], "height": fmt["height"], "length": fmt["frames"]}
     if mode == "ref2v":
-        print(f"[PromptForge] references: {len(a.get('reference_images') or [])} pictures, "
+        print(f"[Samurai Forge] references: {len(a.get('reference_images') or [])} pictures, "
               f"{len(a.get('reference_videos') or [])} videos, {len(a.get('reference_audios') or [])} voices", flush=True)
         videos = a.get("reference_videos") or ([video_at_24(a["reference_video"], a.get("reference_video_fps", 24))] if a.get("reference_video") is not None else [])
         audios = a.get("reference_audios") or ([a["reference_audio"]] if a.get("reference_audio") is not None else [])
@@ -411,10 +411,10 @@ def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10,
         try:
             previewer = live.previewer_for(model, decoder, frames)
         except Exception as error:
-            print(f"[PromptForge] own preview decoder unavailable: {error}", flush=True)
+            print(f"[Samurai Forge] own preview decoder unavailable: {error}", flush=True)
     if previewer is None:
         previewer = latent_preview.get_previewer(model.load_device, model.model.latent_format)
-    print(f"[PromptForge] live preview: enabled={live.ENABLED} previewer={type(previewer).__name__ if previewer else None}", flush=True)
+    print(f"[Samurai Forge] live preview: enabled={live.ENABLED} previewer={type(previewer).__name__ if previewer else None}", flush=True)
     pbar = comfy.utils.ProgressBar(steps)
 
     def callback(step, x0, x, total_steps):
@@ -430,7 +430,7 @@ def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10,
                         x0 = x0.tensors[0]
                     images = [previewer.decode_latent_to_preview_image("JPEG", x0)[1]]
             except Exception as error:
-                print(f"[PromptForge] live preview frame failed: {error}", flush=True)
+                print(f"[Samurai Forge] live preview frame failed: {error}", flush=True)
                 images = None
         # the queueing page still gets ComfyUI's inline node preview unless this preview overrides it
         inline = None if override_default_preview else ("JPEG", images[-1], 512) if images else None
@@ -439,7 +439,7 @@ def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10,
             try:
                 live.set_preview(images, size, quality, fps)
             except Exception as error:
-                print(f"[PromptForge] live preview store failed: {error}", flush=True)
+                print(f"[Samurai Forge] live preview store failed: {error}", flush=True)
     return callback
 
 
@@ -460,7 +460,7 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
         model = core.MiniMaxH3SigmaShift.execute(model, video_shift, audio_shift).args[0]
     view = pipe["settings"].get("preview", {})
     # a preview override patch already draws this sampling; do not decode it twice
-    overridden = "promptforge_preview" in comfy.patcher_extension.get_all_wrappers(
+    overridden = "samuraiforge_preview" in comfy.patcher_extension.get_all_wrappers(
         comfy.patcher_extension.WrappersMP.OUTER_SAMPLE, model.model_options, is_model_options=True)
     preview = {"size": int(view.get("max_resolution", 768)), "quality": int(view.get("preview_quality", 80)),
                "fps": int(view.get("preview_fps", 10)), "decoder": str(view.get("tiny_vae", "")),
@@ -473,7 +473,7 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
             begin = time.perf_counter()
             callback(step, x0, x, total)
             timings.append(time.perf_counter() - begin)
-            print(f"[PromptForge] step {step + 1}/{total}: {timings[-1]:.2f}s", flush=True)
+            print(f"[Samurai Forge] step {step + 1}/{total}: {timings[-1]:.2f}s", flush=True)
         return wrapped
 
     def run(model):
@@ -515,14 +515,14 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
     # split the feed-forward and attention when the card is small
     tokens = packed_tokens(latent, positive)
     chunks, split, estimate, budget = fit_memory(model, tokens, pipe["settings"].get("performance", {}).get("ffn_chunks", 1))
-    print(f"[PromptForge] sampling {tokens} tokens: about {estimate / 2**30:.1f} of {budget / 2**30:.1f} GiB for activations at {chunks} feed-forward chunks{', split attention' if split else ''}.", flush=True)
+    print(f"[Samurai Forge] sampling {tokens} tokens: about {estimate / 2**30:.1f} of {budget / 2**30:.1f} GiB for activations at {chunks} feed-forward chunks{', split attention' if split else ''}.", flush=True)
     if chunks > 1:
         model = chunk_feed_forward(model, chunks)
     if split:
         model = chunk_attention(model)
     output = run(model)
     if timings:
-        print(f"[PromptForge] sampling timing: {len(timings)} steps, total {sum(timings):.1f}s, "
+        print(f"[Samurai Forge] sampling timing: {len(timings)} steps, total {sum(timings):.1f}s, "
               f"first {timings[0]:.2f}s, avg {sum(timings) / len(timings):.2f}s, max {max(timings):.2f}s", flush=True)
     settings = dict(pipe["settings"].get("sampling", {}))
     settings["refine" if start_sigma is not None else "first"] = dict(seed=seed, steps=steps, cfg=cfg, sampler_name=sampler_name,
@@ -686,7 +686,7 @@ def decode(pipe, tile_size=256, frames_per_pass=0, output_device="auto", audio_n
     images = None
     for index, (tiles, per_pass) in enumerate(attempts):
         try:
-            images = minimax_decode.PROMPTFORGE_MiniMaxDecode().decode(latent, decoder, tiles, per_pass, 0, output_device, True)[0]
+            images = minimax_decode.SAMURAI_MiniMaxDecode().decode(latent, decoder, tiles, per_pass, 0, output_device, True)[0]
             tile_size, frames_per_pass = tiles, per_pass
             break
         except torch.cuda.OutOfMemoryError:
@@ -950,7 +950,7 @@ class H3PreviewSave(io.ComfyNode):
         return schema("PREVIEW_SAVE", "Preview / Save", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
             io.Audio.Input("audio", optional=True), io.Boolean.Input("save", default=False, label_on="save file", label_off="preview only",
                                                                  tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
-            io.String.Input("filename_prefix", default="video/PromptForge_H3",
+            io.String.Input("filename_prefix", default="video/SamuraiForge_H3",
                             tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
             io.Combo.Input("encoder_preset", options=["auto by size", "high quality", "balanced", "small file", "lossless-ish", "fast (GPU)", "compatible"], default="auto by size",
                            tooltip="Writes a coherent encoder set into the widgets below when picked. The widgets stay editable and are what actually gets used."),
@@ -976,7 +976,7 @@ class H3PreviewSave(io.ComfyNode):
             [Pipe.Output("pipe"), io.Video.Output("video")], output=True)
 
     @classmethod
-    def execute(cls, pipe=None, images=None, audio=None, save=False, filename_prefix="video/PromptForge_H3",
+    def execute(cls, pipe=None, images=None, audio=None, save=False, filename_prefix="video/SamuraiForge_H3",
                 encoder_preset="auto by size", codec="h265 (nvenc)", speed="slow", rate_control="quality",
                 quality=17, bitrate_mbit=40, bit_depth="10", pingpong=False, save_metadata=True,
                 audio_bitrate_kbps=320, film_grain=0.0, show_preview=True, loop_preview=True, autoplay_preview=True, audio_preset="high 320", playback="real time"):
@@ -1012,11 +1012,11 @@ class H3PreviewSave(io.ComfyNode):
         if os.path.commonpath((os.path.realpath(full), os.path.realpath(root))) != os.path.realpath(root):
             raise ValueError("Video filename prefix must stay within the output directory.")
         encode_begin = time.perf_counter()
-        saved = video_save.PROMPTFORGE_SaveVideo().save(images, fps, filename_prefix, codec, speed,
+        saved = video_save.SAMURAI_SaveVideo().save(images, fps, filename_prefix, codec, speed,
             rate_control, quality, bitrate_mbit, bit_depth, save, pingpong, save_metadata, audio=audio,
             audio_bitrate_kbps=audio_bitrate_kbps, show_preview=show_preview, loop_preview=loop_preview,
             autoplay_preview=autoplay_preview, film_grain=film_grain)
-        print(f"[PromptForge] save: {codec} {speed} q{quality} {int(images.shape[2])}x{int(images.shape[1])} in {time.perf_counter() - encode_begin:.1f}s", flush=True)
+        print(f"[Samurai Forge] save: {codec} {speed} q{quality} {int(images.shape[2])}x{int(images.shape[1])} in {time.perf_counter() - encode_begin:.1f}s", flush=True)
         item = saved["ui"]["images"][0]
         path = os.path.join(root, item["subfolder"], item["filename"])
         video = InputImpl.VideoFromFile(path)
@@ -1037,13 +1037,13 @@ class H3FirstPassPreview(io.ComfyNode):
     def define_schema(cls):
         return schema("FIRST_PASS_PREVIEW", "First Pass Preview", [Pipe.Input("pipe", optional=True),
             io.Boolean.Input("enabled", default=True), io.Boolean.Input("save", default=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
-            io.String.Input("filename_prefix", default="video/PromptForge_H3_first_pass"),
+            io.String.Input("filename_prefix", default="video/SamuraiForge_H3_first_pass"),
             io.Combo.Input("decode_with", options=DECODE_CHOICES, default=DECODE_VAE, optional=True, tooltip=DECODE_TOOLTIP),
             io.Boolean.Input("show_preview", default=True, optional=True), io.Boolean.Input("loop_preview", default=True, optional=True),
             io.Boolean.Input("autoplay_preview", default=True, optional=True)], output=True)
 
     @classmethod
-    def execute(cls, pipe=None, enabled=False, save=True, filename_prefix="video/PromptForge_H3_first_pass", decode_with=DECODE_VAE,
+    def execute(cls, pipe=None, enabled=False, save=True, filename_prefix="video/SamuraiForge_H3_first_pass", decode_with=DECODE_VAE,
                 show_preview=True, loop_preview=True, autoplay_preview=True):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         if not enabled:

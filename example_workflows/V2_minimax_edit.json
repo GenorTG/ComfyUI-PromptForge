@@ -4,7 +4,7 @@
   "nodes": [
     {
       "id": 1,
-      "type": "PROMPTFORGE_V2_IMAGE_MODEL",
+      "type": "SAMURAI_V2_IMAGE_MODEL",
       "pos": [
         40,
         40
@@ -53,9 +53,9 @@
       ],
       "title": "Model",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_MODEL",
-        "promptforge_role": "model",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_MODEL",
+        "samuraiforge_role": "model",
+        "samuraiforge_v2_widget_values": {
           "family": "minimax_image",
           "model": "<SELECT_DIFFUSION_MODEL>",
           "clip": "<SELECT_TEXT_ENCODER>",
@@ -106,7 +106,7 @@
     },
     {
       "id": 2,
-      "type": "PROMPTFORGE_V2_LORA_STACK",
+      "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
         440,
         40
@@ -143,7 +143,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             4
@@ -177,9 +177,9 @@
       ],
       "title": "Loras",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_LORA_STACK",
-        "promptforge_role": "loras",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_LORA_STACK",
+        "samuraiforge_role": "loras",
+        "samuraiforge_v2_widget_values": {
           "loras": "{\"filter\":\"all\",\"items\":[]}",
           "layer_controls": "auto",
           "seed": 0,
@@ -203,7 +203,7 @@
     },
     {
       "id": 4,
-      "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+      "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
         40,
         856
@@ -249,9 +249,9 @@
       ],
       "title": "Format",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_FORMAT",
-        "promptforge_role": "format",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_FORMAT",
+        "samuraiforge_role": "format",
+        "samuraiforge_v2_widget_values": {
           "sizing": "megapixels",
           "preset": "krea square 1024x1024",
           "aspect": "closest to input",
@@ -284,7 +284,7 @@
     },
     {
       "id": 10,
-      "type": "PROMPTFORGE_V2_IMAGE_PROMPT",
+      "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
         1880,
         856
@@ -330,9 +330,9 @@
       ],
       "title": "Prompt",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_PROMPT",
-        "promptforge_role": "prompt",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT",
+        "samuraiforge_role": "prompt",
+        "samuraiforge_v2_widget_values": {
           "source": "raw",
           "text": "change her jacket to a red leather jacket",
           "negative": "",
@@ -404,7 +404,7 @@
     },
     {
       "id": 11,
-      "type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
+      "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
       "pos": [
         40,
         2260
@@ -457,9 +457,9 @@
       ],
       "title": "Prompt Writer",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
-        "promptforge_role": "prompt_writer",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
+        "samuraiforge_role": "prompt_writer",
+        "samuraiforge_v2_widget_values": {
           "writer_preset": "auto",
           "seed": 1,
           "max_tokens": 4096,
@@ -513,7 +513,7 @@
     },
     {
       "id": 12,
-      "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
+      "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
         620,
         2260
@@ -559,9 +559,9 @@
       ],
       "title": "Prompt Review",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_INSPECT",
-        "promptforge_role": "prompt_review",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_PROMPT_INSPECT",
+        "samuraiforge_role": "prompt_review",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#4a7a35",
@@ -569,7 +569,7 @@
     },
     {
       "id": 13,
-      "type": "PROMPTFORGE_V2_IMAGE_ENCODE",
+      "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
         440,
         3290
@@ -655,9 +655,9 @@
       ],
       "title": "Encode",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_ENCODE",
-        "promptforge_role": "encode",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_ENCODE",
+        "samuraiforge_role": "encode",
+        "samuraiforge_v2_widget_values": {
           "task": "edit",
           "clip_skip": -1,
           "pipe_format": true,
@@ -679,7 +679,7 @@
     },
     {
       "id": 14,
-      "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+      "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
         40,
         3290
@@ -709,7 +709,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             9
@@ -719,9 +719,9 @@
       ],
       "title": "Sampling Settings",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
-        "promptforge_role": "sampling_first",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
+        "samuraiforge_role": "sampling_first",
+        "samuraiforge_v2_widget_values": {
           "seed": 0,
           "steps": 6,
           "cfg": 1.0,
@@ -768,7 +768,7 @@
     },
     {
       "id": 15,
-      "type": "PROMPTFORGE_V2_IMAGE_SAMPLE",
+      "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
         840,
         3290
@@ -842,9 +842,9 @@
       ],
       "title": "Sample",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLE",
-        "promptforge_role": "sample_first",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLE",
+        "samuraiforge_role": "sample_first",
+        "samuraiforge_v2_widget_values": {
           "pipe_settings": true,
           "steps": 10,
           "cfg": 1.0,
@@ -866,7 +866,7 @@
     },
     {
       "id": 16,
-      "type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
+      "type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
       "pos": [
         1240,
         3290
@@ -912,9 +912,9 @@
       ],
       "title": "Latent Upscale",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
-        "promptforge_role": "latent_upscale",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
+        "samuraiforge_role": "latent_upscale",
+        "samuraiforge_v2_widget_values": {
           "method": "auto",
           "scale": 1.41,
           "enabled": false,
@@ -935,7 +935,7 @@
     },
     {
       "id": 17,
-      "type": "PROMPTFORGE_V2_IMAGE_DECODE",
+      "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
         2040,
         3290
@@ -988,9 +988,9 @@
       ],
       "title": "Decode",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_DECODE",
-        "promptforge_role": "decode",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_IMAGE_DECODE",
+        "samuraiforge_role": "decode",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#7a3b8a",
@@ -998,7 +998,7 @@
     },
     {
       "id": 18,
-      "type": "PROMPTFORGE_V2_IMAGE_SAVE",
+      "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
         40,
         4152
@@ -1044,15 +1044,15 @@
       ],
       "title": "Save Image",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAVE",
-        "promptforge_role": "save_image",
-        "promptforge_v2_widget_values": {
-          "filename_prefix": "PromptForge/minimax_edit",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAVE",
+        "samuraiforge_role": "save_image",
+        "samuraiforge_v2_widget_values": {
+          "filename_prefix": "Samurai Forge/minimax_edit",
           "save": true
         }
       },
       "widgets_values": [
-        "PromptForge/minimax_edit",
+        "Samurai Forge/minimax_edit",
         true
       ],
       "color": "#3b7a8a",
@@ -1060,7 +1060,7 @@
     },
     {
       "id": 19,
-      "type": "PROMPTFORGE_V2_PRESETS",
+      "type": "SAMURAI_V2_PRESETS",
       "pos": [
         1160,
         4152
@@ -1083,7 +1083,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             17
@@ -1093,9 +1093,9 @@
       ],
       "title": "Presets",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PRESETS",
-        "promptforge_role": "presets",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_PRESETS",
+        "samuraiforge_role": "presets",
+        "samuraiforge_v2_widget_values": {
           "preset_name": "",
           "presets": "{\"schema_version\":2,\"presets\":{}}",
           "include_text": false
@@ -1112,7 +1112,7 @@
     },
     {
       "id": 20,
-      "type": "PROMPTFORGE_V2_RUN_INSPECT",
+      "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
         1640,
         4152
@@ -1135,7 +1135,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [],
           "slot_index": 0
@@ -1149,9 +1149,9 @@
       ],
       "title": "Run Inspect",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_RUN_INSPECT",
-        "promptforge_role": "run_inspect",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_RUN_INSPECT",
+        "samuraiforge_role": "run_inspect",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#3b7a8a",
@@ -1159,7 +1159,7 @@
     },
     {
       "id": 21,
-      "type": "PROMPTFORGE_V2_IMAGE_REFINE",
+      "type": "SAMURAI_V2_IMAGE_REFINE",
       "pos": [
         1640,
         3290
@@ -1209,7 +1209,7 @@
       ],
       "title": "Refine",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFINE"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_REFINE"
       },
       "widgets_values": [],
       "color": "#7a3b8a",
@@ -1217,7 +1217,7 @@
     },
     {
       "id": 22,
-      "type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+      "type": "SAMURAI_V2_IMAGE_COMPARE",
       "pos": [
         540,
         4152
@@ -1249,7 +1249,7 @@
       ],
       "title": "Compare",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_COMPARE"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_COMPARE"
       },
       "widgets_values": [
         ""
@@ -1267,7 +1267,7 @@
       "outputs": [],
       "title": "How to use this workflow",
       "properties": {
-        "promptforge_guide": true
+        "samuraiforge_guide": true
       },
       "color": "#432",
       "bgcolor": "#653",
@@ -1280,12 +1280,12 @@
         747
       ],
       "widgets_values": [
-        "# MiniMax H3 Image: edit\n1. Load the picture to change on **<Picture 1>**.\n2. Optional: enable **<Picture 2>** / **<Picture 3>** (or chain more Load Image nodes) for people, clothes or objects.\n3. Say in **Prompt** what changes and what each picture gives, by its tag.\n\n**Replacing a whole person** works best typed (`source` raw):\n> Replace the man on the left in <Picture 1> with the whole character from <Picture 2>. Take only face, hair, body and clothing from <Picture 2>. Keep the seated pose, hands and head turn of the person replaced, still holding the paper cup in both hands.\n\nName what is held. The 9B writer tends to copy the reference's own stance, so read **Prompt Inspect** when you use it.\n\n\n## Settings that work (MiniMax H3 Image)\n- Model: the pruned INT8 file, or W4A8 INT4 (a few seconds faster, practically the same picture).\n- Text encoder: Qwen3-VL 32B MiniMax H3 (nvfp4). VAE: the MiniMax H3 image VAE.\n- 6 steps, CFG 1, `lcm` / `simple`. `lcm` is less gritty than `euler`.\n- Refine 3 steps at 0.50, or 2 at 0.333. Other values fall between the model's fixed sigma steps and smear.\n\n**Recipes** (top of the list on **Format**; click one):\n\n| Recipe | Result |\n|---|---|\n| One pass 4 MP | quickest; small background detail smears |\n| One pass 8 MP, 20 MP | one pass at that size |\n| One pass 16 MP | crispest at 100% |\n| Two pass 4 → 16 MP | keeps the composition, smooth, slightly soft at 100% |\n| Two pass 8 → 16, 8 → 20, 10 → 20 MP | the first size sets the composition |\n| Two pass 16 → 4 MP | 16 MP first pass, latent shrunk, refined at 4 MP |\n| One pass 16 MP, resized to 4 MP | the decoded picture is shrunk to 4 MP |\n\nOn an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+        "# MiniMax H3 Image: edit\n1. Load the picture to change on **<Picture 1>**.\n2. Optional: enable **<Picture 2>** / **<Picture 3>** (or chain more Load Image nodes) for people, clothes or objects.\n3. Say in **Prompt** what changes and what each picture gives, by its tag.\n\n**Replacing a whole person** works best typed (`source` raw):\n> Replace the man on the left in <Picture 1> with the whole character from <Picture 2>. Take only face, hair, body and clothing from <Picture 2>. Keep the seated pose, hands and head turn of the person replaced, still holding the paper cup in both hands.\n\nName what is held. The 9B writer tends to copy the reference's own stance, so read **Prompt Inspect** when you use it.\n\n\n## Settings that work (MiniMax H3 Image)\n- Model: the pruned INT8 file, or W4A8 INT4 (a few seconds faster, practically the same picture).\n- Text encoder: Qwen3-VL 32B MiniMax H3 (nvfp4). VAE: the MiniMax H3 image VAE.\n- 6 steps, CFG 1, `lcm` / `simple`. `lcm` is less gritty than `euler`.\n- Refine 3 steps at 0.50, or 2 at 0.333. Other values fall between the model's fixed sigma steps and smear.\n\n**Recipes** (top of the list on **Format**; click one):\n\n| Recipe | Result |\n|---|---|\n| One pass 4 MP | quickest; small background detail smears |\n| One pass 8 MP, 20 MP | one pass at that size |\n| One pass 16 MP | crispest at 100% |\n| Two pass 4 \u2192 16 MP | keeps the composition, smooth, slightly soft at 100% |\n| Two pass 8 \u2192 16, 8 \u2192 20, 10 \u2192 20 MP | the first size sets the composition |\n| Two pass 16 \u2192 4 MP | 16 MP first pass, latent shrunk, refined at 4 MP |\n| One pass 16 MP, resized to 4 MP | the decoded picture is shrunk to 4 MP |\n\nOn an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280\u00d7720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `\u25b82` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
       ]
     },
     {
       "id": 26,
-      "type": "PROMPTFORGE_V2_IMAGE_REFERENCES",
+      "type": "SAMURAI_V2_IMAGE_REFERENCES",
       "pos": [
         440,
         856
@@ -1370,7 +1370,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFERENCES"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_REFERENCES"
       },
       "widgets_values": [
         "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_2.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_3.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}]",
@@ -1386,7 +1386,7 @@
     },
     {
       "id": 27,
-      "type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
+      "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
         1480,
         856
@@ -1423,7 +1423,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE"
+        "Node name for S&R": "SAMURAI_V2_PROMPT_WRITER_REFERENCE"
       },
       "widgets_values": [
         "",
@@ -1625,7 +1625,7 @@
         30
       ]
     },
-    "promptforge_v2": {
+    "samuraiforge_v2": {
       "template": "minimax_edit",
       "blank": true,
       "family": "minimax_image",

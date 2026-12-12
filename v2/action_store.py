@@ -45,7 +45,7 @@ def _family(family):
 
 
 def _file(family, extra):
-    """The shipped file stays in the pack; what you save or hide lives in the PromptForge data folder."""
+    """The shipped file stays in the pack; what you save or hide lives in the Samurai Forge data folder."""
     return USER_DIR / f"{family}_actions_extra.json" if extra else DIR / f"{family}_actions.json"
 
 
@@ -228,7 +228,7 @@ def delete(family, label):
 routes = PromptServer.instance.routes
 
 
-@routes.post("/promptforge/v2/actions/save")
+@routes.post("/samuraiforge/v2/actions/save")
 async def _save(request):
     body = await request.json()
     try:
@@ -238,7 +238,7 @@ async def _save(request):
     return web.json_response({"label": entry["label"], "actions": merged(body["family"])})
 
 
-@routes.post("/promptforge/v2/actions/delete")
+@routes.post("/samuraiforge/v2/actions/delete")
 async def _delete(request):
     body = await request.json()
     try:

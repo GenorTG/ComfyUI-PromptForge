@@ -80,7 +80,7 @@ def _disk():
     return {"free": usage.free, "total": usage.total}
 
 
-@routes.get("/promptforge/resources")
+@routes.get("/samuraiforge/resources")
 async def _resources(request):
     payload = {}
     cpu = _cpu()

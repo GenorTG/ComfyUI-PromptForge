@@ -1,10 +1,10 @@
-"""ComfyUI PromptForge - a full model workflow suite: load, encode, generate, save.
+"""ComfyUI Samurai Forge - a full model workflow suite: load, encode, generate, save.
 
   - Loaders for models, LoRAs, images, video and audio
-  - PromptForge Model / Enhancer: model-aware loading settings, and prompt writing
+  - Samurai Forge Model / Enhancer: model-aware loading settings, and prompt writing
     with a per-family preset catalog, optional images / video frames, and cleanup
   - Edit encoders, action libraries, sampler, latent, upscale and save nodes
-  - PromptForge Config Finder: reports the planned settings for local models
+  - Samurai Forge Config Finder: reports the planned settings for local models
 """
 
 import base64
@@ -80,14 +80,14 @@ except Exception:  # ComfyUI injects this module; keep a safe fallback
     folder_paths = None
 
 PACK_DIR = Path(__file__).resolve().parent
-PRESETS_PATH = PACK_DIR / "presets" / "promptforge_presets.json"
+PRESETS_PATH = PACK_DIR / "presets" / "samuraiforge_presets.json"
 MODELS_PATH = PACK_DIR / "catalog" / "models.json"
 
 with open(PRESETS_PATH, "r", encoding="utf-8") as _f:
-    PROMPTFORGE_PRESETS = json.load(_f).get("presets") or {}
+    SAMURAI_PRESETS = json.load(_f).get("presets") or {}
 
 with open(MODELS_PATH, "r", encoding="utf-8") as _f:
-    PROMPTFORGE_MODELS = json.load(_f) or {}
+    SAMURAI_MODELS = json.load(_f) or {}
 
 OUTPUT_GUARD = (
     "Output rules that override all style preferences: return only the final usable prompt text. "
@@ -221,7 +221,7 @@ REFUSAL_MARKERS = (
 
 def _writer_console(stage):
     """The writer's live count in the console. A reply has no known length, so it shows tokens and speed instead of a percentage."""
-    return tqdm(desc=f"[PromptForge] writer {stage}", unit=" tok", mininterval=1.0, bar_format="{desc}: {n_fmt} tokens, {elapsed} ({rate_fmt})")
+    return tqdm(desc=f"[Samurai Forge] writer {stage}", unit=" tok", mininterval=1.0, bar_format="{desc}: {n_fmt} tokens, {elapsed} ({rate_fmt})")
 
 
 def _hard_loop(text):
@@ -571,7 +571,7 @@ def _generate_checked(attempt, seed, min_chars, auto_retry, tries=3):
         texts.append(text)
         seed = _next_seed(seed)
         if index + 1 < tries and auto_retry:
-            print(f"[PromptForge] output rejected ({reason}); retrying with a new seed ({index + 2}/{tries}).")
+            print(f"[Samurai Forge] output rejected ({reason}); retrying with a new seed ({index + 2}/{tries}).")
     if reason == "repetitive":
         return _dedupe_repeats(max(texts, key=len))
     return texts[-1]
@@ -779,7 +779,7 @@ def _drop_absent_references(text, picture_count, has_video, user_text):
                 kept.append(sentence)
         lines.append(" ".join(kept))
     if removed:
-        print(f"[PromptForge] removed {removed} sentence(s) that cited media which is not connected.")
+        print(f"[Samurai Forge] removed {removed} sentence(s) that cited media which is not connected.")
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
@@ -891,9 +891,9 @@ def _split_thinking(text):
 
 DEFAULT_PRESET = "Enhance"
 
-HERETIC_MODELS = PROMPTFORGE_MODELS.get("heretic_hf_models") or []
-GGUF_MODELS = PROMPTFORGE_MODELS.get("gguf_models") or []
-LOCAL_SCAN_DIRS = PROMPTFORGE_MODELS.get("local_scan_dirs") or []
+HERETIC_MODELS = SAMURAI_MODELS.get("heretic_hf_models") or []
+GGUF_MODELS = SAMURAI_MODELS.get("gguf_models") or []
+LOCAL_SCAN_DIRS = SAMURAI_MODELS.get("local_scan_dirs") or []
 
 def _safetensors_is_decoder(path):
     """True when a single safetensors file holds a decoder LLM (has token embeddings)."""
@@ -1104,7 +1104,7 @@ def modern_preset(name):
 
 
 _PRESETS = sorted(
-    k for k, v in PROMPTFORGE_PRESETS.items()
+    k for k, v in SAMURAI_PRESETS.items()
     if isinstance(v, dict) and (v.get("text") or v.get("system_prompt"))
 )
 PRESET_OPTIONS = ["auto"] + _PRESETS
@@ -1418,7 +1418,7 @@ def _auto_gguf_settings(entry, quantization, mmproj_path=None):
                 if local is not None:
                     candidates.append((q, local))
             if candidates:
-                print(f"[PromptForge] {quantization} is not local; using local {candidates[0][0]}.")
+                print(f"[Samurai Forge] {quantization} is not local; using local {candidates[0][0]}.")
     chosen = None
     for q, path in candidates:
         fit = _auto_gguf_fit(path, mmproj_path, budget)
@@ -1539,7 +1539,7 @@ def _find_gguf(entry, quantization, download=True, exact=False):
             return None
         from huggingface_hub import hf_hub_download
         try:
-            print(f"[PromptForge] downloading {name} into {base_dir} (first use).")
+            print(f"[Samurai Forge] downloading {name} into {base_dir} (first use).")
             return Path(hf_hub_download(repo_id=repo_id, filename=name, local_dir=base_dir))
         except Exception:
             return None
@@ -1604,7 +1604,7 @@ def _resolve_mmproj(gguf_path, entry, override=""):
     if override:
         path = Path(override)
         if not path.is_file():
-            raise ValueError(f"[PromptForge] mmproj_path does not exist: {path}")
+            raise ValueError(f"[Samurai Forge] mmproj_path does not exist: {path}")
         return path
     name = (entry or {}).get("mmproj_file")
     if name:
@@ -1617,7 +1617,7 @@ def _resolve_mmproj(gguf_path, entry, override=""):
             from huggingface_hub import hf_hub_download
             return Path(hf_hub_download(repo_id=repo_id, filename=name, local_dir=gguf_path.parent))
         except Exception as exc:
-            raise ValueError(f"[PromptForge] Could not download mmproj '{name}' from {repo_id}: {exc}") from exc
+            raise ValueError(f"[Samurai Forge] Could not download mmproj '{name}' from {repo_id}: {exc}") from exc
     return _find_mmproj(gguf_path, entry)
 
 
@@ -1651,14 +1651,14 @@ MODEL_OPTIONS = (
     + [f"[safetensors] {option}" for option in REMOTE_SAFETENSORS_OPTIONS]
 )
 print(
-    f"[PromptForge] {len(LOCAL_GGUF_OPTIONS)} local GGUF and {len(LOCAL_SAFETENSORS_OPTIONS)} local safetensors models ready; "
+    f"[Samurai Forge] {len(LOCAL_GGUF_OPTIONS)} local GGUF and {len(LOCAL_SAFETENSORS_OPTIONS)} local safetensors models ready; "
     f"{len(REMOTE_GGUF_OPTIONS) + len(REMOTE_SAFETENSORS_OPTIONS)} catalog models would download on first use."
 )
 
 
 def _check_not_header(option):
     if option in (LOCAL_HEADER, REMOTE_HEADER):
-        raise ValueError("[PromptForge] that picker entry is a section header; choose a model below it.")
+        raise ValueError("[Samurai Forge] that picker entry is a section header; choose a model below it.")
 
 
 def _default_model_option():
@@ -1906,12 +1906,12 @@ def _scan_configs(data):
     return {"report": "\n".join(lines), "configs": configs}
 
 
-class PROMPTFORGE_Model:
-    CATEGORY = "🔮 PromptForge/Prompts"
+class SAMURAI_Model:
+    CATEGORY = "🔮 Samurai Forge/Prompts"
     RETURN_TYPES = ("PROMPTFORGE_MODEL", "STRING")
     RETURN_NAMES = ("MODEL", "REPORT")
     FUNCTION = "build"
-    DESCRIPTION = "PromptForge model and runtime settings. One picker for clip / safetensors / GGUF; everything else is configured for the current GPU automatically."
+    DESCRIPTION = "Samurai Forge model and runtime settings. One picker for clip / safetensors / GGUF; everything else is configured for the current GPU automatically."
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -1934,7 +1934,7 @@ class PROMPTFORGE_Model:
         local = (local_model_path or "").strip()
         if local:
             if not Path(local).exists():
-                raise ValueError(f"[PromptForge] local_model_path does not exist on this machine: {local}")
+                raise ValueError(f"[Samurai Forge] local_model_path does not exist on this machine: {local}")
             source = "GGUF" if local.lower().endswith(".gguf") else "safetensors"
             if source == "GGUF":
                 gguf_model = local
@@ -1972,32 +1972,32 @@ class PROMPTFORGE_Model:
             entry, _ = _gguf_target(gguf_model, settings.get("quantization", quantization))
             chosen = settings.get("quantization", quantization)
             if entry is not None and _find_gguf(entry, chosen, download=False, exact=chosen != "auto") is None:
-                print(f"[PromptForge] {gguf_model} ({chosen}) is not local; it will download on first use.")
+                print(f"[Samurai Forge] {gguf_model} ({chosen}) is not local; it will download on first use.")
         elif source == "safetensors":
             resolved = _resolve_model_entry(safetensors_model)
             repo = (resolved or {}).get("repo_id") or ""
             local = (resolved or {}).get("local_path") or ""
             if repo and not local and not (_download_dir(resolved) / "config.json").is_file():
-                print(f"[PromptForge] {safetensors_model} is not local; it will download on first use.")
+                print(f"[Samurai Forge] {safetensors_model} is not local; it will download on first use.")
         if source == "connected clip":
             if clip is None:
-                raise ValueError("[PromptForge] model is 'connected clip' but no CLIP input is connected.")
+                raise ValueError("[Samurai Forge] model is 'connected clip' but no CLIP input is connected.")
             try:
                 clip.tokenize("test")
             except Exception as exc:
-                raise ValueError(f"[PromptForge] connected CLIP failed to tokenize: {exc}") from exc
+                raise ValueError(f"[Samurai Forge] connected CLIP failed to tokenize: {exc}") from exc
         report = _settings_report(settings)
-        print(f"[PromptForge] model: {report}")
+        print(f"[Samurai Forge] model: {report}")
         return (settings, report)
 
 
-class PROMPTFORGE_ConfigFinder:
-    CATEGORY = "🔮 PromptForge/Prompts"
+class SAMURAI_ConfigFinder:
+    CATEGORY = "🔮 Samurai Forge/Prompts"
     RETURN_TYPES = ("STRING",)
     RETURN_NAMES = ("REPORT",)
     FUNCTION = "scan"
     OUTPUT_NODE = True
-    DESCRIPTION = "Scan local models and compute the best PromptForge settings for this GPU. Runs on its own; no generation."
+    DESCRIPTION = "Scan local models and compute the best Samurai Forge settings for this GPU. Runs on its own; no generation."
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -2012,7 +2012,7 @@ class PROMPTFORGE_ConfigFinder:
     def scan(self, scope, model, quantization, **kwargs):
         result = _scan_configs({"scope": scope, "model": model, "quantization": quantization})
         for line in result["report"].splitlines():
-            print(f"[PromptForge] {line}")
+            print(f"[Samurai Forge] {line}")
         return {"ui": {"text": [result["report"]]}, "result": (result["report"],)}
 
 
@@ -2021,13 +2021,13 @@ try:
     from aiohttp import web
     from server import PromptServer
 
-    @PromptServer.instance.routes.post("/promptforge/test")
-    async def _promptforge_test(request):
+    @PromptServer.instance.routes.post("/samuraiforge/test")
+    async def _samuraiforge_test(request):
         data = await request.json()
         return web.json_response(await asyncio.to_thread(_test_settings, data))
 
-    @PromptServer.instance.routes.post("/promptforge/scan")
-    async def _promptforge_scan(request):
+    @PromptServer.instance.routes.post("/samuraiforge/scan")
+    async def _samuraiforge_scan(request):
         data = await request.json()
         return web.json_response(await asyncio.to_thread(_scan_configs, data))
 except Exception:
@@ -2076,7 +2076,7 @@ def _api_kind(url, kind):
 def _api_endpoint(url, kind, target):
     base = (url or "").strip().rstrip("/")
     if not base:
-        raise ValueError("[PromptForge] set the API endpoint URL.")
+        raise ValueError("[Samurai Forge] set the API endpoint URL.")
     for suffix in ("/chat/completions", "/messages", "/models"):
         if base.endswith(suffix):
             base = base[:-len(suffix)]
@@ -2108,19 +2108,19 @@ def _api_post(url, kind, key, payload, timeout=300):
     except urllib.error.HTTPError as exc:
         # the server answered, so the endpoint is alive: the request or the key is wrong
         detail = exc.read().decode("utf-8", "replace")[:1200]
-        raise ValueError(f"[PromptForge] API request failed ({exc.code}): {detail}") from exc
+        raise ValueError(f"[Samurai Forge] API request failed ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
-        raise ApiUnreachable(f"[PromptForge] cannot reach the API endpoint: {exc.reason}") from exc
+        raise ApiUnreachable(f"[Samurai Forge] cannot reach the API endpoint: {exc.reason}") from exc
     except (ConnectionError, TimeoutError, OSError) as exc:
-        raise ApiUnreachable(f"[PromptForge] the API endpoint dropped the connection: {exc}") from exc
+        raise ApiUnreachable(f"[Samurai Forge] the API endpoint dropped the connection: {exc}") from exc
     try:
         data = json.loads(body)
     except ValueError as exc:
-        raise ValueError(f"[PromptForge] the API did not return JSON: {body[:500]}") from exc
+        raise ValueError(f"[Samurai Forge] the API did not return JSON: {body[:500]}") from exc
     if isinstance(data, dict) and data.get("error"):
         error = data["error"]
         message = error.get("message") if isinstance(error, dict) else error
-        raise ValueError(f"[PromptForge] API error: {message}")
+        raise ValueError(f"[Samurai Forge] API error: {message}")
     return data
 
 
@@ -2135,9 +2135,9 @@ def _api_models(url, key, kind):
             data = json.loads(response.read().decode("utf-8", "replace"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:1200]
-        raise ValueError(f"[PromptForge] could not load models ({exc.code}): {detail}") from exc
+        raise ValueError(f"[Samurai Forge] could not load models ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
-        raise ValueError(f"[PromptForge] cannot reach the API endpoint: {exc.reason}") from exc
+        raise ValueError(f"[Samurai Forge] cannot reach the API endpoint: {exc.reason}") from exc
     items = data.get("data") if isinstance(data, dict) else data
     if isinstance(items, dict):
         items = items.get("data") or items.get("models") or []
@@ -2150,8 +2150,8 @@ def _api_models(url, key, kind):
 
 
 try:
-    @PromptServer.instance.routes.post("/promptforge/api/models")
-    async def _promptforge_api_models(request):
+    @PromptServer.instance.routes.post("/samuraiforge/api/models")
+    async def _samuraiforge_api_models(request):
         data = await request.json()
         try:
             models, kind = await asyncio.to_thread(_api_models, data.get("url", ""), data.get("key", ""), data.get("type", "auto"))
@@ -2162,11 +2162,11 @@ except Exception:
     pass
 
 
-class PROMPTFORGE_PromptEnhancer:
+class SAMURAI_PromptEnhancer:
     # a dict keeps the loaded writer between calls (one writer run makes several); None unloads it after every call
     resident = None
 
-    CATEGORY = "🔮 PromptForge/Prompts"
+    CATEGORY = "🔮 Samurai Forge/Prompts"
     RETURN_TYPES = ("STRING", "STRING", "STRING")
     RETURN_NAMES = ("ENHANCED_PROMPT", "THINKING", "REQUEST")
     FUNCTION = "enhance"
@@ -2186,10 +2186,10 @@ class PROMPTFORGE_PromptEnhancer:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "model": ("PROMPTFORGE_MODEL", {"tooltip": "MODEL output from a PromptForge Model node (source, model, quant and runtime settings)."}),
+                "model": ("PROMPTFORGE_MODEL", {"tooltip": "MODEL output from a Samurai Forge Model node (source, model, quant and runtime settings)."}),
                 "prompt_text": ("STRING", {"default": "", "multiline": True, "tooltip": "Raw user request / media-derived text to enhance. Can be loose natural language, random idea, detailed description, keyword pile, anything."}),
                 "mode": (MODE_OPTIONS, {"default": "text_only", "tooltip": "text_only ignores all media; inputs uses every connected image (image / image2 / image3) and the sampled video frames."}),
-                "enhancement_preset": (PRESET_OPTIONS, {"default": "auto", "tooltip": "Preset system prompt: auto, or one of the PromptForge presets (Krea 2 T2I/Edit, MOSS Image T2I/Edit, Qwen Image T2I/Edit, Anima, MiniMax H3, generic styles...)."}),
+                "enhancement_preset": (PRESET_OPTIONS, {"default": "auto", "tooltip": "Preset system prompt: auto, or one of the Samurai Forge presets (Krea 2 T2I/Edit, MOSS Image T2I/Edit, Qwen Image T2I/Edit, Anima, MiniMax H3, generic styles...)."}),
                 "seed": ("INT", {"default": 1, "min": 1, "max": 2 ** 32 - 1, "tooltip": "Sampling seed."}),
                 "max_tokens": ("INT", {"default": 3072, "min": 32, "max": 65536, "tooltip": "Sampling token budget. Presets raise it to a safe minimum, and the length cap lowers it to that family's ceiling; length_words raises it again when you override."}),
                 "temperature": ("FLOAT", {"default": 0.7, "min": 0.1, "max": 1.0, "step": 0.01, "tooltip": "Sampling temperature. 0.7 tested best on this writer: below 0.6 it goes plain, above 0.85 it rambles."}),
@@ -2209,7 +2209,7 @@ class PROMPTFORGE_PromptEnhancer:
                 "video": ("IMAGE", {"tooltip": "Video frames input. Use frame_count to control how many frames are sampled."}),
                 "frame_count": ("INT", {"default": 16, "min": 1, "max": 64, "tooltip": "Frames sampled from video input."}),
                 "negative_prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "What the generated prompt/scene must not contain."}),
-                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a PromptForge Loader. With enhancement_preset on auto, the preset for that model family is used."}),
+                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a Samurai Forge Loader. With enhancement_preset on auto, the preset for that model family is used."}),
                 "dialogue": ("STRING", {"default": "", "multiline": True, "tooltip": "Video presets only (MiniMax H3). What the dialogue should be about and how it should sound, in your own words. Write 'no dialogue' for sounds only; then no lines, tags or speaker IDs are required. Empty (with language on auto) = no dialogue instructions."}),
                 "dialogue_language": ([DIALOGUE_AUTO, *DIALOGUE_LANGUAGES, DIALOGUE_OTHER], {"default": DIALOGUE_AUTO, "tooltip": "Language of the spoken lines. The list is what MiniMax H3 speaks reliably."}),
                 "dialogue_language_other": ("STRING", {"default": "", "tooltip": "Used when dialogue_language is 'other', for example Polish. Languages outside the list are only partially supported by the video model."}),
@@ -2282,7 +2282,7 @@ class PROMPTFORGE_PromptEnhancer:
     ):
         if enhancement_preset == "auto" and pipe:
             enhancement_preset = _family_preset(pipe.get("family"), any(value is not None for value in (image, image2, image3)), video is not None)
-        print("[PromptForge] request received.")
+        print("[Samurai Forge] request received.")
         cfg = model if isinstance(model, dict) else {}
         api = _api_config(llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
         if api["llm_backend"] != "api" and cfg.get("llm_backend") == "api":
@@ -2308,11 +2308,11 @@ class PROMPTFORGE_PromptEnhancer:
         override_text = (system_prompt_override or "").strip()
         sys_text = override_text
         if not sys_text:
-            key = enhancement_preset if enhancement_preset and enhancement_preset in PROMPTFORGE_PRESETS else DEFAULT_PRESET
+            key = enhancement_preset if enhancement_preset and enhancement_preset in SAMURAI_PRESETS else DEFAULT_PRESET
             if enhancement_preset and enhancement_preset not in PRESET_OPTIONS:
-                print(f"[PromptForge] preset '{enhancement_preset}' not found; using {DEFAULT_PRESET}.")
-            entry = PROMPTFORGE_PRESETS.get(key) or {}
-            sys_text = entry.get("text") or entry.get("system_prompt") or (PROMPTFORGE_PRESETS.get(DEFAULT_PRESET) or {}).get("text") or ""
+                print(f"[Samurai Forge] preset '{enhancement_preset}' not found; using {DEFAULT_PRESET}.")
+            entry = SAMURAI_PRESETS.get(key) or {}
+            sys_text = entry.get("text") or entry.get("system_prompt") or (SAMURAI_PRESETS.get(DEFAULT_PRESET) or {}).get("text") or ""
 
         user_text = (prompt_text or "").strip()
         duration_text = f"{float(video_seconds):.2f}"
@@ -2356,7 +2356,7 @@ class PROMPTFORGE_PromptEnhancer:
         length_line = ""
         if length_cap:
             unit = "tags" if is_tags else "words"
-            print(f"[PromptForge] output capped at {length_cap} {unit}{'' if length_auto else ' (length_words override)'}; trim detail instead of dropping content.")
+            print(f"[Samurai Forge] output capped at {length_cap} {unit}{'' if length_auto else ' (length_words override)'}; trim detail instead of dropping content.")
             length_line = (f"# Output length\nHard limit: at most {length_cap} {unit}. "
                            + ("Set by the user; " if not length_auto else "Chosen for this model family; ")
                            + "aim for the range in the output section and compress detail to fit. Never drop a requested element.")
@@ -2377,7 +2377,7 @@ class PROMPTFORGE_PromptEnhancer:
             engine, model_name, clip_for_generate = "api", "", None
         elif source == "connected clip":
             if clip is None:
-                raise ValueError("[PromptForge] Source is 'connected clip' but no CLIP input is connected.")
+                raise ValueError("[Samurai Forge] Source is 'connected clip' but no CLIP input is connected.")
             engine = "text_encoder"
             model_name = "auto"
             clip_for_generate = clip
@@ -2388,13 +2388,13 @@ class PROMPTFORGE_PromptEnhancer:
             if eff_local:
                 is_gguf = eff_local.lower().endswith(".gguf")
                 if source == "GGUF" and not is_gguf:
-                    raise ValueError("[PromptForge] Source is GGUF but local_model_path is not a .gguf file.")
+                    raise ValueError("[Samurai Forge] Source is GGUF but local_model_path is not a .gguf file.")
                 if source != "GGUF" and is_gguf:
-                    raise ValueError("[PromptForge] Source is safetensors but local_model_path points to a .gguf file; select the GGUF source.")
+                    raise ValueError("[Samurai Forge] Source is safetensors but local_model_path points to a .gguf file; select the GGUF source.")
             elif source == "safetensors" and model_name == "none":
-                raise ValueError("[PromptForge] No safetensors model available; add one to the model dirs or set local_model_path.")
+                raise ValueError("[Samurai Forge] No safetensors model available; add one to the model dirs or set local_model_path.")
             elif source == "GGUF" and model_name == "none":
-                raise ValueError("[PromptForge] No GGUF model available; add a .gguf to the model dirs or set local_model_path.")
+                raise ValueError("[Samurai Forge] No GGUF model available; add a .gguf to the model dirs or set local_model_path.")
 
         preset_l = (enhancement_preset or "").lower()
         anima = "anima" in preset_l
@@ -2412,7 +2412,7 @@ class PROMPTFORGE_PromptEnhancer:
         else:
             minimum = 900
         if max_tokens < minimum:
-            print(f"[PromptForge] max_tokens {max_tokens} is below the {minimum} this preset needs; using {minimum}.")
+            print(f"[Samurai Forge] max_tokens {max_tokens} is below the {minimum} this preset needs; using {minimum}.")
             max_tokens = minimum
         if length_cap:
             per = 8 if is_tags else 2.2 if minimax_key else 1.8
@@ -2480,7 +2480,7 @@ class PROMPTFORGE_PromptEnhancer:
                 best_answer, best_words, best_complete = answer, words, complete
             if not problem or not auto_retry or attempt == 2:
                 break
-            print(f"[PromptForge] output rejected ({problem}); retrying with a new seed.")
+            print(f"[Samurai Forge] output rejected ({problem}); retrying with a new seed.")
             seed = _next_seed(seed)
             system_prompt += (f"\n\n# Correction\nYour previous answer broke the required format: {problem}. "
                               "Write the whole prompt again and follow the output contract and the action rules exactly.")
@@ -2498,7 +2498,7 @@ class PROMPTFORGE_PromptEnhancer:
                 problem = _dialogue_problem(answer, language)
                 if not problem:
                     break
-                print(f"[PromptForge] dialogue rejected ({problem}); retrying once.")
+                print(f"[Samurai Forge] dialogue rejected ({problem}); retrying once.")
                 seed = _next_seed(seed)
                 enhanced = run(seed, system_prompt + f"\n\n# Correction\nYour previous answer broke the dialogue format: {problem}. Write the whole prompt again and follow the Dialogue section exactly.")
                 answer, thinking = _split_thinking(enhanced)
@@ -2516,7 +2516,7 @@ class PROMPTFORGE_PromptEnhancer:
         if not answer.strip():
             detail = "only reasoning/thinking" if thinking.strip() else "no usable text"
             raise ValueError(
-                f"[PromptForge] the model returned {detail} and no final prompt. "
+                f"[Samurai Forge] the model returned {detail} and no final prompt. "
                 "Use a non-thinking model (Qwen3-VL for vision), raise max_tokens, or change the preset."
             )
         return (answer, thinking, full_prompt)
@@ -2577,7 +2577,7 @@ class PROMPTFORGE_PromptEnhancer:
                       max_tokens, temperature, top_p, top_k, repetition_penalty, presence_penalty, api):
         model = (api.get("api_model_custom") or "").strip() or (api.get("api_model") or "").strip()
         if not model or model == "auto":
-            raise ValueError("[PromptForge] pick a model from the API list or enter a custom model name.")
+            raise ValueError("[Samurai Forge] pick a model from the API list or enter a custom model name.")
         url, key = api.get("api_url", ""), api.get("api_key", "")
         kind = _api_kind(url, api.get("api_type", "auto"))
         images = self._mode_images(mode, image, image2, image3, video, frame_count) if mode != "text_only" else []
@@ -2607,7 +2607,7 @@ class PROMPTFORGE_PromptEnhancer:
                     payload["frequency_penalty"] = float(repetition_penalty) - 1.0
                 if presence_penalty:
                     payload["presence_penalty"] = float(presence_penalty)
-        print(f"[PromptForge] external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""), flush=True)
+        print(f"[Samurai Forge] external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""), flush=True)
         data = _api_post(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload)
         if kind == "anthropic":
             parts = data.get("content") or []
@@ -2632,10 +2632,10 @@ class PROMPTFORGE_PromptEnhancer:
         if gguf_path is None:
             resolved = _resolve_model_entry(model_name) if (model_name and model_name != "auto") else _resolve_model_entry("auto")
             if resolved is None:
-                raise ValueError(f"[PromptForge] GGUF model '{model_name}' is not in the catalog and was not found in the model folders on this machine.")
+                raise ValueError(f"[Samurai Forge] GGUF model '{model_name}' is not in the catalog and was not found in the model folders on this machine.")
             entry = resolved.get("entry") if resolved.get("kind") == "gguf" else None
             if entry is None:
-                raise ValueError(f"[PromptForge] '{model_name}' is a safetensors catalog entry; pick a [gguf] option for the GGUF engine.")
+                raise ValueError(f"[Samurai Forge] '{model_name}' is a safetensors catalog entry; pick a [gguf] option for the GGUF engine.")
             if entry is not None:
                 exact = _find_gguf(entry, quantization, download=False, exact=quantization != "auto")
                 if exact is not None:
@@ -2643,17 +2643,17 @@ class PROMPTFORGE_PromptEnhancer:
                 else:
                     local_any = _find_gguf(entry, "auto", download=False)
                     if local_any is not None:
-                        print(f"[PromptForge] {quantization} is not local; using {local_any.name}.")
+                        print(f"[Samurai Forge] {quantization} is not local; using {local_any.name}.")
                         gguf_path = local_any
                     else:
                         gguf_path = _find_gguf(entry, quantization)
         if gguf_path is None:
-            raise ValueError("[PromptForge] No GGUF model selected / available. Put the .gguf in a scanned models dir (text_encoders / LLM / gguf) or set local_model_path.")
+            raise ValueError("[Samurai Forge] No GGUF model selected / available. Put the .gguf in a scanned models dir (text_encoders / LLM / gguf) or set local_model_path.")
 
         images = self._mode_images(mode, image, image2, image3, video, frame_count) if mode != "text_only" else []
         mmproj = _resolve_mmproj(gguf_path, entry, mmproj_path) if images else None
         if images and mmproj is None:
-            raise ValueError("[PromptForge] Vision GGUF needs an mmproj file next to the model (e.g. mmproj-F16.gguf). Put one in the same folder, set mmproj_path, or switch mode to text_only.")
+            raise ValueError("[Samurai Forge] Vision GGUF needs an mmproj file next to the model (e.g. mmproj-F16.gguf). Put one in the same folder, set mmproj_path, or switch mode to text_only.")
 
         from llama_cpp import Llama
         from llama_cpp import _logger as llama_log
@@ -2667,7 +2667,7 @@ class PROMPTFORGE_PromptEnhancer:
         estimated = len(full_prompt) // 3 + len(images) * 1024 + int(max_tokens) + 512
         if estimated > n_ctx:
             n_ctx = -(-estimated // 1024) * 1024
-            print(f"[PromptForge] this request needs about {estimated} tokens; context raised from {int(context_size)} to {n_ctx} so nothing is cut off.")
+            print(f"[Samurai Forge] this request needs about {estimated} tokens; context raised from {int(context_size)} to {n_ctx} so nothing is cut off.")
 
         if entry is not None and quantization == "auto" and int(gpu_layers) < 0:
             remembered = _GGUF_QUANT_MEMO.get(str(gguf_path))
@@ -2687,7 +2687,7 @@ class PROMPTFORGE_PromptEnhancer:
                                if (path := _find_gguf(entry, key, download=False, exact=True)) is not None]
                     if coarser:
                         smaller = next((path for path in coarser if _gguf_memory_estimate(path, n_ctx, -1, mmproj) <= room), coarser[-1])
-                        print(f"[PromptForge] {gguf_path.name} does not fit the free VRAM whole; writing with {smaller.name}.")
+                        print(f"[Samurai Forge] {gguf_path.name} does not fit the free VRAM whole; writing with {smaller.name}.")
                         _GGUF_QUANT_MEMO[str(gguf_path)] = str(smaller)
                         gguf_path = smaller
 
@@ -2730,7 +2730,7 @@ class PROMPTFORGE_PromptEnhancer:
                 handler_name = "Qwen35ChatHandler"
             handler_cls = getattr(llama_chat_format, handler_name, None)
             if handler_cls is None:
-                raise ValueError(f"[PromptForge] this llama-cpp-python build has no {handler_name}; upgrade llama-cpp-python for this vision architecture.")
+                raise ValueError(f"[Samurai Forge] this llama-cpp-python build has no {handler_name}; upgrade llama-cpp-python for this vision architecture.")
             switch = {"enable_thinking": not disable_thinking} if handler_name in ("Qwen35ChatHandler", "Gemma4ChatHandler") else {}
             llama_kwargs["chat_handler"] = handler_cls(clip_model_path=str(mmproj), verbose=False, **switch)
         else:
@@ -2757,7 +2757,7 @@ class PROMPTFORGE_PromptEnhancer:
                         fit = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj)
                         if llama_kwargs["n_gpu_layers"] < 0 or fit < llama_kwargs["n_gpu_layers"]:
                             llama_kwargs["n_gpu_layers"] = fit
-                            print(f"[PromptForge] a {n_ctx}-token context does not fit the free VRAM with every layer; using {fit} GPU layers "
+                            print(f"[Samurai Forge] a {n_ctx}-token context does not fit the free VRAM with every layer; using {fit} GPU layers "
                                   f"({free_bytes / 2**30:.1f} GB free, {torch.cuda.memory_allocated() / 2**30:.1f} GB still held by ComfyUI tensors).")
                             # the CPU layers wait on their slowest thread: a quarter of the logical cores beat all of them (5900X: 35 vs 30 tok/s)
                             llama_kwargs["n_threads"] = llama_kwargs["n_threads_batch"] = max(4, (os.cpu_count() or 4) // 4)
@@ -2772,7 +2772,7 @@ class PROMPTFORGE_PromptEnhancer:
         if "speculative" in llama_kwargs:
             fallbacks.append(("multi-token drafting", {"speculative": None}))
 
-        print(f"[PromptForge] loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...", flush=True)
+        print(f"[Samurai Forge] loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...", flush=True)
         loading = time.time()
         llm = None
         last_error = None
@@ -2787,7 +2787,7 @@ class PROMPTFORGE_PromptEnhancer:
                 if "Failed to load model" in message and llama_kwargs["n_gpu_layers"] != 0 and not retried_layers:
                     retried_layers = True
                     llama_kwargs["n_gpu_layers"] = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj)
-                    print(f"[PromptForge] not enough free VRAM for the whole GGUF; retrying with {llama_kwargs['n_gpu_layers']} GPU layers.")
+                    print(f"[Samurai Forge] not enough free VRAM for the whole GGUF; retrying with {llama_kwargs['n_gpu_layers']} GPU layers.")
                     gc.collect()
                     continue
                 if "Failed to create llama context" not in message:
@@ -2797,16 +2797,16 @@ class PROMPTFORGE_PromptEnhancer:
                     break
                 label, overrides = fallbacks[index]
                 index += 1
-                print(f"[PromptForge] llama.cpp rejected {label}; retrying with the safer setting.")
+                print(f"[Samurai Forge] llama.cpp rejected {label}; retrying with the safer setting.")
                 llama_kwargs.update(overrides)
                 gc.collect()
         if llm is None:
             raise ValueError(
-                f"[PromptForge] llama.cpp could not create a {n_ctx}-token context. "
+                f"[Samurai Forge] llama.cpp could not create a {n_ctx}-token context. "
                 "Lower context_size, gpu_layers or batch_size, set kv_cache_type to q8_0/q4_0, or turn offload_kqv off. "
                 + (last_error or "")
             )
-        print(f"[PromptForge] GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.", flush=True)
+        print(f"[Samurai Forge] GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.", flush=True)
 
         model_label_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
         gemma4 = "gemma-4" in model_label_lower or "gemma4" in model_label_lower
@@ -2858,7 +2858,7 @@ class PROMPTFORGE_PromptEnhancer:
             completion_kwargs["prompt"] = prompt_text
             used = len(llm.tokenize(prompt_text.encode("utf-8"), add_bos=True, special=True))
             if used + int(max_tokens) > n_ctx:
-                raise ValueError(f"[PromptForge] the request is {used} tokens and the reply may need {int(max_tokens)} more, but the context is {n_ctx}. "
+                raise ValueError(f"[Samurai Forge] the request is {used} tokens and the reply may need {int(max_tokens)} more, but the context is {n_ctx}. "
                                  "Raise context_size, lower max_tokens, or shorten the request; the writer must see all of it.")
             completion_kwargs["stop"] = ["<|im_end|>", "<turn|>", "<end_of_turn>", "<|eot_id|>", "<|end|>"]
         else:
@@ -2889,7 +2889,7 @@ class PROMPTFORGE_PromptEnhancer:
                 stream = llm.create_completion(**kwargs)
             else:
                 stream = llm.create_chat_completion(**kwargs)
-            print(f"[PromptForge] GGUF reading the request{', pictures included' if images else ''}...", flush=True)
+            print(f"[Samurai Forge] GGUF reading the request{', pictures included' if images else ''}...", flush=True)
             with _writer_console("reasoning" if not disable_thinking else "writing") as console:
                 for chunk in stream:
                     choice = (chunk.get("choices") or [{}])[0]
@@ -2902,7 +2902,7 @@ class PROMPTFORGE_PromptEnhancer:
                         tokens += 1
                         console.update(1)
                         if "</think>" in piece or "<channel|>" in piece:
-                            console.set_description("[PromptForge] writer writing", refresh=False)
+                            console.set_description("[Samurai Forge] writer writing", refresh=False)
                         if tokens % 8 == 0:
                             progress.update_absolute(min(tokens, max_tokens), max_tokens)
                     used = (chunk.get("usage") or {}).get("completion_tokens")
@@ -2910,7 +2910,7 @@ class PROMPTFORGE_PromptEnhancer:
                         tokens = used
             progress.update_absolute(max_tokens, max_tokens)
             elapsed = time.time() - started
-            print(f"[PromptForge] GGUF generated {tokens} tokens in {elapsed:.1f}s ({tokens / max(elapsed, 0.01):.1f} tok/s, reading included).", flush=True)
+            print(f"[Samurai Forge] GGUF generated {tokens} tokens in {elapsed:.1f}s ({tokens / max(elapsed, 0.01):.1f} tok/s, reading included).", flush=True)
             return "".join(parts).strip()
 
         try:
@@ -2918,7 +2918,7 @@ class PROMPTFORGE_PromptEnhancer:
         except ValueError as exc:
             if images and "mmproj" in str(exc).lower():
                 expected = (entry or {}).get("mmproj_file") or "mmproj-*.gguf"
-                raise ValueError(f"[PromptForge] Vision GGUF could not load mmproj '{mmproj}'. It must match the text model {gguf_path.name}. Download {expected} next to the model or set mmproj_path.") from exc
+                raise ValueError(f"[Samurai Forge] Vision GGUF could not load mmproj '{mmproj}'. It must match the text model {gguf_path.name}. Download {expected} next to the model or set mmproj_path.") from exc
             raise
         finally:
             self._release(llm=llm)
@@ -2946,7 +2946,7 @@ class PROMPTFORGE_PromptEnhancer:
                     if not count % 64 and _hard_loop("".join(parts)):
                         finish = "loop"
                         break
-            print(f"[PromptForge] writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.", flush=True)
+            print(f"[Samurai Forge] writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.", flush=True)
             return "".join(parts), finish
 
         def turn(messages, schema, temperature, seed):
@@ -2966,8 +2966,8 @@ class PROMPTFORGE_PromptEnhancer:
                 data = None if finish in ("length", "loop") else _read_reply(reply, schema)
                 if data is not None:
                     return json.dumps(data, ensure_ascii=False)
-                print(f"[PromptForge] writer reply {'looped' if finish in ('length', 'loop') else 'did not fit the format'} (try {attempt + 1} of 3).", flush=True)
-            raise ValueError("[PromptForge] the writer failed one turn three times.")
+                print(f"[Samurai Forge] writer reply {'looped' if finish in ('length', 'loop') else 'did not fit the format'} (try {attempt + 1} of 3).", flush=True)
+            raise ValueError("[Samurai Forge] the writer failed one turn three times.")
 
         return turn
 
@@ -2992,12 +2992,12 @@ class PROMPTFORGE_PromptEnhancer:
         if not src and resolved is not None and resolved.get("kind") == "hf":
             src = resolved.get("local_path") or resolved.get("repo_id") or ""
         if not src:
-            raise ValueError(f"[PromptForge] safetensors model '{model_name}' is not in the catalog and was not found in the model folders on this machine.")
+            raise ValueError(f"[Samurai Forge] safetensors model '{model_name}' is not in the catalog and was not found in the model folders on this machine.")
         params_b = _safetensors_params_b(resolved, src)
 
         quant = {"8bit": "q8", "4bit": "q4"}.get(quantization or "auto", quantization or "auto")
         if quant in ("q5", "q6"):
-            print(f"[PromptForge] {quant} is a GGUF quant level; loading safetensors in q8 instead.")
+            print(f"[Samurai Forge] {quant} is a GGUF quant level; loading safetensors in q8 instead.")
             quant = "q8"
         if quant == "q8" and params_b and torch.cuda.is_available():
             try:
@@ -3005,7 +3005,7 @@ class PROMPTFORGE_PromptEnhancer:
             except Exception:
                 vram = 0
             if vram and float(params_b) * 1.15 * 1024 ** 3 > vram * 0.85:
-                print("[PromptForge] q8 does not fit this GPU; using q4 instead.")
+                print("[Samurai Forge] q8 does not fit this GPU; using q4 instead.")
                 quant = "q4"
         src_path = Path(src)
         if not src_path.exists():
@@ -3014,16 +3014,16 @@ class PROMPTFORGE_PromptEnhancer:
             src_path = Path(src)
 
         if quant in ("q8", "q4") and not src_path.is_dir():
-            print(f"[PromptForge] {quant} quantization needs an HF model directory; loading this single file in fp16 instead.")
+            print(f"[Samurai Forge] {quant} quantization needs an HF model directory; loading this single file in fp16 instead.")
             quant = "auto"
 
         if src_path.is_dir():
             if torch.cuda.is_available():
                 _free_vram()
             if (src_path / "config.json").is_file() and "qwen3_5" in (src_path / "config.json").read_text(encoding="utf-8") and importlib.util.find_spec("fla") is None:
-                print("[PromptForge] this Qwen3.5 folder runs on slow fallback kernels (3x slower than the single-file or GGUF versions). pip install flash-linear-attention in ComfyUI's environment makes it much faster.")
+                print("[Samurai Forge] this Qwen3.5 folder runs on slow fallback kernels (3x slower than the single-file or GGUF versions). pip install flash-linear-attention in ComfyUI's environment makes it much faster.")
             if any(src_path.glob("*mtp*.safetensors")):
-                print("[PromptForge] this folder has a multi-token-prediction head: PromptForge Quantize Text Encoder makes a single file from it that writes about twice as fast.")
+                print("[Samurai Forge] this folder has a multi-token-prediction head: Samurai Forge Quantize Text Encoder makes a single file from it that writes about twice as fast.")
             hf_dtype = torch.float16 if quant == "fp16" else _hf_compute_dtype()
             if quant in ("auto", "q8") and params_b:
                 try:
@@ -3032,7 +3032,7 @@ class PROMPTFORGE_PromptEnhancer:
                     free_bytes = 0
                 per_param = 2.0 if quant == "auto" else 1.35
                 if free_bytes and float(params_b) * per_param * 1024 ** 3 + 1.5 * 1024 ** 3 > free_bytes:
-                    print(f"[PromptForge] {'bf16' if quant == 'auto' else quant} does not fit the free VRAM; using q4 instead.")
+                    print(f"[Samurai Forge] {'bf16' if quant == 'auto' else quant} does not fit the free VRAM; using q4 instead.")
                     quant = "q4"
             quant_cfg = None
             if quant in ("q8", "q4"):
@@ -3073,7 +3073,7 @@ class PROMPTFORGE_PromptEnhancer:
                 model = _load()
                 device_map = getattr(model, "hf_device_map", None) or {}
                 if any(str(device) in ("cpu", "disk") for device in device_map.values()):
-                    print("[PromptForge] model is partly on CPU/disk; generation will be slower (use q4 or a smaller model).")
+                    print("[Samurai Forge] model is partly on CPU/disk; generation will be slower (use q4 or a smaller model).")
                 processor = AutoProcessor.from_pretrained(src)
                 tokenizer = AutoTokenizer.from_pretrained(src)
                 conversation = []
@@ -3081,7 +3081,7 @@ class PROMPTFORGE_PromptEnhancer:
                     conversation.append({"role": "system", "content": system_prompt})
                 refs = self._mode_images(mode, image, image2, image3, video, frame_count)
                 if refs and getattr(processor, "image_processor", None) is None:
-                    raise ValueError("[PromptForge] The selected safetensors model has no image processor; image/video mode needs a vision-capable model.")
+                    raise ValueError("[Samurai Forge] The selected safetensors model has no image processor; image/video mode needs a vision-capable model.")
                 user_content = user_prompt or full_prompt
                 if refs:
                     user_content = [{"type": "image", "image": r} for r in refs if r is not None]
@@ -3166,14 +3166,14 @@ class PROMPTFORGE_PromptEnhancer:
                     outputs = model.generate(**model_inputs, **kwargs)
                     tokens = outputs.shape[-1] - input_len
                     if tokens:
-                        print(f"[PromptForge] safetensors generated {tokens} tokens in {time.time() - started:.1f}s.")
+                        print(f"[Samurai Forge] safetensors generated {tokens} tokens in {time.time() - started:.1f}s.")
                     return ("<think>" if opened else "") + tokenizer.decode(outputs[0, input_len:], skip_special_tokens=True)
 
                 return _generate_checked(attempt, seed, min_chars, auto_retry)
             except RuntimeError as exc:
                 if "out of memory" in str(exc).lower():
                     raise ValueError(
-                        "[PromptForge] not enough free VRAM for this safetensors quantization. "
+                        "[Samurai Forge] not enough free VRAM for this safetensors quantization. "
                         "Use q4, a smaller model, or the GGUF version."
                     ) from exc
                 raise
@@ -3183,12 +3183,12 @@ class PROMPTFORGE_PromptEnhancer:
         import comfy.sd
         clip_obj = None if self.resident is None else self.resident.get(src)
         if clip_obj is None and torch.cuda.is_available() and src_path.stat().st_size > torch.cuda.mem_get_info()[0] - 1.5 * 1024 ** 3:
-            print(f"[PromptForge] this writer file is {src_path.stat().st_size / 1024 ** 3:.1f} GB and only {torch.cuda.mem_get_info()[0] / 1024 ** 3:.1f} GB of VRAM is free: it streams from RAM and writes slowly. A smaller file (NVFP4, about 9 GB) or a GGUF is much faster.")
+            print(f"[Samurai Forge] this writer file is {src_path.stat().st_size / 1024 ** 3:.1f} GB and only {torch.cuda.mem_get_info()[0] / 1024 ** 3:.1f} GB of VRAM is free: it streams from RAM and writes slowly. A smaller file (NVFP4, about 9 GB) or a GGUF is much faster.")
         if clip_obj is None:
             try:
                 clip_obj = comfy.sd.load_clip(ckpt_paths=[src])
             except Exception as exc:
-                raise ValueError(f"[PromptForge] ComfyUI could not load this text encoder: {exc}") from exc
+                raise ValueError(f"[Samurai Forge] ComfyUI could not load this text encoder: {exc}") from exc
             if self.resident is not None:
                 self.resident[src] = clip_obj
         try:
@@ -3234,13 +3234,13 @@ class PROMPTFORGE_PromptEnhancer:
                 chat += "<think>\n\n</think>\n\n"
             tokens = clip.tokenize(chat, **tokenize_kwargs)
         if images and not _tokens_have_images(tokens):
-            raise ValueError("[PromptForge] The selected text encoder has no vision support; the provided image/video would be ignored. Connect a vision-capable encoder or use text_only.")
+            raise ValueError("[Samurai Forge] The selected text encoder has no vision support; the provided image/video would be ignored. Connect a vision-capable encoder or use text_only.")
 
         effective_top_p = top_p
         if top_p < 1.0 and not _clip_top_p_supported():
             effective_top_p = 1.0
             if not _TOP_P_WARNED:
-                print("[PromptForge] ComfyUI's CLIP sampler top_p is incompatible with this torch build; using top_p=1.0 (temperature, top_k, repetition and seed still apply).")
+                print("[Samurai Forge] ComfyUI's CLIP sampler top_p is incompatible with this torch build; using top_p=1.0 (temperature, top_k, repetition and seed still apply).")
                 _TOP_P_WARNED = True
 
         if torch.cuda.is_available() and torch.cuda.mem_get_info()[0] < 2 * 1024 ** 3:
@@ -3267,10 +3267,10 @@ class PROMPTFORGE_PromptEnhancer:
             try:
                 return opened + clip.decode(run(effective_top_p, seed_value), skip_special_tokens=True)
             except AttributeError as exc:
-                raise ValueError("[PromptForge] this text encoder cannot generate text (CLIP/T5-style encoder). Use a Qwen / Gemma LLM encoder, or a safetensors/GGUF model.") from exc
+                raise ValueError("[Samurai Forge] this text encoder cannot generate text (CLIP/T5-style encoder). Use a Qwen / Gemma LLM encoder, or a safetensors/GGUF model.") from exc
             except RuntimeError as exc:
                 if effective_top_p < 1.0 and "single memory location" in str(exc):
-                    print("[PromptForge] ComfyUI's CLIP sampler hit a torch overlap error on top_p; retrying with top_p=1.0 (temperature, top_k, repetition and seed still apply).")
+                    print("[Samurai Forge] ComfyUI's CLIP sampler hit a torch overlap error on top_p; retrying with top_p=1.0 (temperature, top_k, repetition and seed still apply).")
                     return opened + clip.decode(run(1.0, seed_value), skip_special_tokens=True)
                 raise
 
@@ -3354,7 +3354,7 @@ class PROMPTFORGE_PromptEnhancer:
             dropped.append("video")
             has_video = False
         if dropped:
-            print(f"[PromptForge] MiniMax {mode_key.upper()} cannot use: {', '.join(dropped)}; ignoring.")
+            print(f"[Samurai Forge] MiniMax {mode_key.upper()} cannot use: {', '.join(dropped)}; ignoring.")
         pictures += [None] * (3 - len(pictures))
         video = video if has_video else None
         frames = 0
@@ -3437,9 +3437,9 @@ class PROMPTFORGE_PromptEnhancer:
 
 
 NODE_CLASS_MAPPINGS = {
-    "PROMPTFORGE_Model": PROMPTFORGE_Model,
-    "PROMPTFORGE_PromptEnhancer": PROMPTFORGE_PromptEnhancer,
-    "PROMPTFORGE_ConfigFinder": PROMPTFORGE_ConfigFinder,
+    "SAMURAI_Model": SAMURAI_Model,
+    "SAMURAI_PromptEnhancer": SAMURAI_PromptEnhancer,
+    "SAMURAI_ConfigFinder": SAMURAI_ConfigFinder,
     **VFI_CLASS_MAPPINGS,
     **SAVE_CLASS_MAPPINGS,
     **LORA_CLASS_MAPPINGS,
@@ -3459,9 +3459,9 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "PROMPTFORGE_Model": "PromptForge Prompt Model",
-    "PROMPTFORGE_PromptEnhancer": "PromptForge Prompt Enhancer",
-    "PROMPTFORGE_ConfigFinder": "PromptForge Config Finder",
+    "SAMURAI_Model": "Samurai Forge Prompt Model",
+    "SAMURAI_PromptEnhancer": "Samurai Forge Prompt Enhancer",
+    "SAMURAI_ConfigFinder": "Samurai Forge Config Finder",
     **VFI_DISPLAY_NAMES,
     **SAVE_DISPLAY_NAMES,
     **LORA_DISPLAY_NAMES,
@@ -3486,5 +3486,12 @@ from .v2 import NODE_CLASS_MAPPINGS as V2_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPP
 
 NODE_CLASS_MAPPINGS.update(V2_CLASS_MAPPINGS)
 NODE_DISPLAY_NAME_MAPPINGS.update(V2_DISPLAY_NAMES)
+
+# Workflows saved before the rename keep loading: the old PromptForge class keys resolve to the
+# same nodes. The picker shows both names until those graphs are rebuilt.
+for _new_key, _node in list(NODE_CLASS_MAPPINGS.items()):
+    _old_key = _new_key.replace("SAMURAI_", "PROMPTFORGE_", 1)
+    NODE_CLASS_MAPPINGS.setdefault(_old_key, _node)
+    NODE_DISPLAY_NAME_MAPPINGS.setdefault(_old_key, NODE_DISPLAY_NAME_MAPPINGS[_new_key])
 
 WEB_DIRECTORY = "./web"

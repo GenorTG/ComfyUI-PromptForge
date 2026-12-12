@@ -79,7 +79,7 @@ def finish_frame(pipe, images):
                                          dtype=comfy.model_management.intermediate_dtype()),
                   "downscale_ratio_spacial": latent_ratio}
         result = evolve(result, artifacts={"latent": latent})
-    print(f"[PromptForge] edit frame follows the base picture: {w}x{h} ({aspect}, {orientation})", flush=True)
+    print(f"[Samurai Forge] edit frame follows the base picture: {w}x{h} ({aspect}, {orientation})", flush=True)
     return result
 
 

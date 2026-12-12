@@ -31,7 +31,7 @@ LEGACY_FOLDER = Path(__file__).resolve().parent.parent / "lorebooks"
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 ALL_BOOKS = "(all books)"
 # legacy and duplicate books: the curated sex books and the SFW pose list already carry these
-ALL_SKIP = {"promptforge_positions.json", "sfw_poses.json", "sexual_positions.json", "oral_hands.json", "prompt_wording.json"}
+ALL_SKIP = {"samuraiforge_positions.json", "sfw_poses.json", "sexual_positions.json", "oral_hands.json", "prompt_wording.json"}
 # under (all books) the acts and endings need a keyword hit, so meaning alone cannot pull a random act into a nude portrait
 VECTOR_BLOCK = {"act", "ending", "setting", "ethnicity", "look", "cum", "pussy piercing", "foreskin", "balls", "balls hair",
     "age look", "areola", "ass", "body build", "body hair", "breast shape", "breast size", "brows",
@@ -67,7 +67,7 @@ def books():
     return sorted(path.name for path in folder().glob("*.json"))
 
 
-@PromptServer.instance.routes.get("/promptforge/v2/lorebooks")
+@PromptServer.instance.routes.get("/samuraiforge/v2/lorebooks")
 async def list_books(request):
     data = []
     for book in books():
@@ -113,7 +113,7 @@ def _embedder():
     """The embedding model and its tokenizer, loaded once per session; a download only happens the first time."""
     if "model" not in _EMBEDDER:
         from transformers import AutoModel, AutoTokenizer
-        print(f"[PromptForge] lorebook vectors: loading {EMBED_MODEL} (downloaded on first use)...", flush=True)
+        print(f"[Samurai Forge] lorebook vectors: loading {EMBED_MODEL} (downloaded on first use)...", flush=True)
         tokenizer = AutoTokenizer.from_pretrained(EMBED_MODEL)
         model = AutoModel.from_pretrained(EMBED_MODEL).eval()
         model.to("cuda" if torch.cuda.is_available() else "cpu")
@@ -167,7 +167,7 @@ def matched(name, text, limit, semantic=False, threshold=.45, toggles=None):
         try:
             query = _embed([text])[0]
         except Exception as error:  # a download or model failure must not stop the prompt
-            print(f"[PromptForge] lorebook vectors unavailable ({error}); using keys only.", flush=True)
+            print(f"[Samurai Forge] lorebook vectors unavailable ({error}); using keys only.", flush=True)
     pool, off = [], set()
     chosen = books() if name == ALL_BOOKS else list(name) if isinstance(name, (list, tuple, set)) else [name]
     for book in chosen:
@@ -197,7 +197,7 @@ def matched(name, text, limit, semantic=False, threshold=.45, toggles=None):
                 if len(vectors) == len(entries):
                     scores = [max(score, min(.99, float(value))) for score, value in zip(scores, vectors @ query)]
             except Exception as error:  # a download or model failure must not stop the prompt
-                print(f"[PromptForge] lorebook vectors unavailable ({error}); using keys only.", flush=True)
+                print(f"[Samurai Forge] lorebook vectors unavailable ({error}); using keys only.", flush=True)
         for score, entry, (keys, denied) in zip(scores, entries, hits):
             group = entry.get("group")
             # under all books only descriptive groups may join on meaning; a specific book may add acts too
@@ -263,7 +263,7 @@ class Lorebook(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return nodes_schema("", "LOREBOOK", "Lorebook (experimental)", description="Gives the prompt writer the entries of a lorebook whose keys or meaning the request matches. "
-                            "Books are SillyTavern World Info JSON files in the PromptForge lorebooks folder.",
+                            "Books are SillyTavern World Info JSON files in the Samurai Forge lorebooks folder.",
                             inputs=[Pipe.Input("pipe"),
                                     io.Combo.Input("book", options=[ALL_BOOKS, *(books() or ["none"])],
                                                    tooltip="One book, or all books: the best entries are chosen from whichever books match. Only one act, ending and foreplay entry can join, and an ethnicity pair follows the request's gender."),
@@ -315,7 +315,7 @@ class LorebookWrite(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return nodes_schema("", "LOREBOOK_WRITE", "Lorebook Write (experimental)",
-                            description="Save a book as SillyTavern World Info JSON in the PromptForge lorebooks folder. Wire the output into a Lorebook node's book_file.",
+                            description="Save a book as SillyTavern World Info JSON in the Samurai Forge lorebooks folder. Wire the output into a Lorebook node's book_file.",
                             inputs=[io.String.Input("name", default="my_book", tooltip="File name without .json; letters, digits, spaces, dashes, underscores."),
                                     io.String.Input("entries", default='[{"comment": "Example", "key": ["example"], "content": "What the writer should know."}]', multiline=True,
                                                     tooltip="A JSON list of entries: comment, key, keysecondary, selective, constant, disable, order, priority, content."),
@@ -349,7 +349,7 @@ class LorebookWrite(io.ComfyNode):
                 entry["key"] = [str(entry["key"])]
         FOLDER.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"[PromptForge] lorebook written: {path.name} ({len(data['entries'])} entries)", flush=True)
+        print(f"[Samurai Forge] lorebook written: {path.name} ({len(data['entries'])} entries)", flush=True)
         return io.NodeOutput(path.name)
 
 

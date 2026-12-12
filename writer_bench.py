@@ -25,14 +25,14 @@ class S:
 
 
 server.PromptServer.instance = S()
-target = ROOT / "custom_nodes" / "ComfyUI-PromptForge" / "__init__.py"
-spec = importlib.util.spec_from_file_location("ComfyUI-PromptForge", target, submodule_search_locations=[str(target.parent)])
+target = ROOT / "custom_nodes" / "samurai-forge" / "__init__.py"
+spec = importlib.util.spec_from_file_location("samurai-forge", target, submodule_search_locations=[str(target.parent)])
 module = importlib.util.module_from_spec(spec)
-sys.modules["ComfyUI-PromptForge"] = module
+sys.modules["samurai-forge"] = module
 spec.loader.exec_module(module)
 from importlib import import_module
 
-prompting = import_module("ComfyUI-PromptForge.v2.prompting")
+prompting = import_module("ComfyUI-SamuraiForge.v2.prompting")
 import comfy.model_management  # noqa: E402
 
 MODEL = "/home/genortg/ComfyUI/ComfyUI/models/LLM/GGUF/Qwen3.8-9B-Distill-uncensored-heretic.Q4_K_M.gguf"
@@ -64,7 +64,7 @@ context = {"family": "krea2", "mode": "inputs" if images or video else "text_onl
 length = module._output_cap(PRESET, 5)
 system = prompting._system_text(service, PRESET, context, length=length)
 
-encoder = service.PROMPTFORGE_PromptEnhancer()
+encoder = service.SAMURAI_PromptEnhancer()
 config = {"source": "GGUF", "local_model_path": MODEL, "mmproj_path": MMPROJ, "context_size": 16384,
           "gpu_layers": -1, "batch_size": 2048, "ubatch_size": 512, "kv_cache_type": "f16",
           "offload_kqv": True, "swa_full": False, "flash_attn": "auto", "quantization": "auto", "llm_backend": "local"}

@@ -1,6 +1,6 @@
 """Named external endpoint connections for the writer: address, key, kind, model and sampling mode.
 
-Profiles live in the PromptForge data folder under `models/`, so they travel between machines. The key is stored
+Profiles live in the Samurai Forge data folder under `models/`, so they travel between machines. The key is stored
 encrypted (Fernet) with a secret that sits beside the profiles; the plain key only ever reaches the local page that
 asks for it. `.env.katannaapi` in the pack can provide a key and endpoint for the "from .env" button.
 """
@@ -150,17 +150,17 @@ def delete(name):
 routes = PromptServer.instance.routes
 
 
-@routes.get("/promptforge/v2/api-profiles")
+@routes.get("/samuraiforge/v2/api-profiles")
 async def _list(request):
     return web.json_response(listing())
 
 
-@routes.get("/promptforge/v2/api-profiles/env")
+@routes.get("/samuraiforge/v2/api-profiles/env")
 async def _env(request):
     return web.json_response(env_defaults())
 
 
-@routes.post("/promptforge/v2/api-profiles")
+@routes.post("/samuraiforge/v2/api-profiles")
 async def _save(request):
     try:
         name = save(await request.json())
@@ -169,7 +169,7 @@ async def _save(request):
     return web.json_response({**listing(), "saved": name})
 
 
-@routes.delete("/promptforge/v2/api-profiles")
+@routes.delete("/samuraiforge/v2/api-profiles")
 async def _delete(request):
     if not delete(request.query.get("name", "")):
         return web.json_response({"error": "No such profile."}, status=404)

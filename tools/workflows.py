@@ -8,12 +8,12 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py list                        your workflows, by id
     python tools/workflows.py find "some words"           ids of the workflows whose file name has these words
     python tools/workflows.py show ID                     nodes, safe settings and wiring
-    python tools/workflows.py upgrade ID                  give older PromptForge nodes their new settings
+    python tools/workflows.py upgrade ID                  give older Samurai Forge nodes their new settings
     python tools/workflows.py director ID                 merge a multipart H3 chain into one Director node and arrange the workflow around it
     python tools/workflows.py apply ID plan.json          edit: set, director, mode, move, size, title, add, connect, disconnect, remove
     python tools/workflows.py tidy ID                     grow nodes to the height their settings need, push overlapping nodes apart and grow groups around them
     python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
-    python tools/workflows.py guide ID                    add or refresh the how-to note on the left of a PromptForge workflow
+    python tools/workflows.py guide ID                    add or refresh the how-to note on the left of a Samurai Forge workflow
     python tools/workflows.py widen ID [--type T --width N]  make a node type wider and move what lies to its right over
     python tools/workflows.py template ID out.json        a blank template with your layout and technical settings
     python tools/workflows.py restore ID                  put the last backup back
@@ -198,7 +198,7 @@ def locate(args, ref):
 
 
 def backup_folder(args):
-    return args.dir.parent / "promptforge_workflow_backups"
+    return args.dir.parent / "samuraiforge_workflow_backups"
 
 
 def store(args, path, data):
@@ -219,8 +219,8 @@ def summary(path, templates):
         return sum((types & other).values()) / max(1, sum((types | other).values()))
     best = max(templates, key=lambda item: likeness(item[1]), default=None)
     close = f", {likeness(best[1]):.0%} like {best[0]}" if best and likeness(best[1]) > 0.4 else ""
-    pack = sum(count for kind, count in types.items() if kind.startswith("PROMPTFORGE"))
-    return f"{sum(types.values())} nodes ({pack} PromptForge){close}"
+    pack = sum(count for kind, count in types.items() if kind.startswith("SAMURAI"))
+    return f"{sum(types.values())} nodes ({pack} Samurai Forge){close}"
 
 
 def listing(args, words=""):
@@ -276,7 +276,7 @@ WRITER_PICKER = {"model": "writer_llm", "quantization": "llm_quantization", "con
 def retire_writer_model(catalogue, data):
     """The writer model is picked on the Prompt Writer now: move each Writer Model node's choice there and remove the node."""
     changes, editor = [], Editor(catalogue, data)
-    for node in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_WRITER_MODEL"]:
+    for node in [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_WRITER_MODEL"]:
         links = [link for link in data.get("links", []) if link[1] == node["id"]]
         targets = [next(other for other in data["nodes"] if other["id"] == link[3]) for link in links]
         writers = [target for target in targets if str(target.get("type")).endswith("PROMPT_WRITER")]
@@ -333,27 +333,27 @@ def fit_slots(data):
 
 FRONTEND = {}
 # the image Sampling Settings hold both stages' settings, so the old first-pass titles misled
-IMAGE_TITLES = {"PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS": ("Sampling First", "Sampling Settings"),
-                "PROMPTFORGE_V2_IMAGE_SAMPLE": ("Sample First", "Sample"),
-                "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE": ("Second Stage: Upscale and Refine", "Latent Upscale")}
+IMAGE_TITLES = {"SAMURAI_V2_IMAGE_SAMPLING_SETTINGS": ("Sampling First", "Sampling Settings"),
+                "SAMURAI_V2_IMAGE_SAMPLE": ("Sample First", "Sample"),
+                "SAMURAI_V2_IMAGE_LATENT_UPSCALE": ("Second Stage: Upscale and Refine", "Latent Upscale")}
 
 
 def add_refine_nodes(catalogue, data):
     """The image second stage is Latent Upscale then Refine, as in MiniMax. A Latent Upscale that still sampled itself gets a Refine
     node below it, and whatever read the upscale's outputs reads the Refine's."""
     added = []
-    if "PROMPTFORGE_V2_IMAGE_REFINE" not in catalogue.info:
+    if "SAMURAI_V2_IMAGE_REFINE" not in catalogue.info:
         return added
     editor = Editor(catalogue, data)
-    for upscale in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE"]:
+    for upscale in [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_LATENT_UPSCALE"]:
         later = [link for link in data.get("links", []) if link[1] == upscale["id"]]
-        wired = {node["id"] for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"
+        wired = {node["id"] for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_REFINE"
                  and any(link[3] == node["id"] and link[1] == upscale["id"] for link in data.get("links", []))}
         if wired:
             continue
         x, y = list(upscale["pos"].values()) if isinstance(upscale["pos"], dict) else upscale["pos"]
         height = upscale["size"][1] if not isinstance(upscale["size"], dict) else upscale["size"]["1"]
-        editor.add("PROMPTFORGE_V2_IMAGE_REFINE", [x, y + height + GAP + TITLE_HEIGHT], name="refine", size=(372, 90), title="Refine")
+        editor.add("SAMURAI_V2_IMAGE_REFINE", [x, y + height + GAP + TITLE_HEIGHT], name="refine", size=(372, 90), title="Refine")
         refine = editor.node("refine")
         refine["outputs"][0]["links"], refine["outputs"][1]["links"] = [], []
         for link in later:
@@ -371,8 +371,8 @@ def place_refine(data):
     """A Refine node is as big as the Sample node, so the preview of its sampling has the same room, and stands to the right of
     its Latent Upscale on the same line. Whatever lay to the right moves over, Decode and the like stay under the upscale."""
     moved = 0
-    samples = [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAMPLE" and not isinstance(node["size"], dict)]
-    for refine in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"]:
+    samples = [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_SAMPLE" and not isinstance(node["size"], dict)]
+    for refine in [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_REFINE"]:
         link = next((link for link in data.get("links", []) if link[3] == refine["id"]), None)
         upscale = next((node for node in data["nodes"] if link and node["id"] == link[1]), None)
         if not samples or upscale is None or isinstance(upscale["pos"], dict) or isinstance(refine["pos"], dict):
@@ -403,7 +403,7 @@ def place_refine(data):
 def colour_refine(data):
     """Refine has the colours of the Latent Upscale it follows: both belong to the second stage."""
     done = 0
-    for refine in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_REFINE"]:
+    for refine in [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_REFINE"]:
         link = next((link for link in data.get("links", []) if link[3] == refine["id"]), None)
         upscale = next((node for node in data["nodes"] if link and node["id"] == link[1]), None)
         colours = (upscale or {}).get("color"), (upscale or {}).get("bgcolor")
@@ -417,8 +417,8 @@ def add_compare_node(catalogue, data):
     """An image workflow gets the optional Image Compare below its Save Image, on the pipe the Save reads, with the Save's colours.
     The group around the Save grows to hold it."""
     kinds = [node.get("type", "") for node in data["nodes"]]
-    saves = [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAVE" and not isinstance(node["pos"], dict)]
-    if "PROMPTFORGE_V2_IMAGE_COMPARE" not in catalogue.info or "PROMPTFORGE_V2_IMAGE_COMPARE" in kinds or len(saves) != 1 or any("_H3_" in kind for kind in kinds):
+    saves = [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_SAVE" and not isinstance(node["pos"], dict)]
+    if "SAMURAI_V2_IMAGE_COMPARE" not in catalogue.info or "SAMURAI_V2_IMAGE_COMPARE" in kinds or len(saves) != 1 or any("_H3_" in kind for kind in kinds):
         return []
     save = saves[0]
     link = next((link for link in data.get("links", []) if link[3] == save["id"] and link[5] == "PROMPTFORGE_V2_PIPE"), None)
@@ -426,7 +426,7 @@ def add_compare_node(catalogue, data):
         return []
     editor = Editor(catalogue, data)
     top = save["pos"][1] + save["size"][1] + GAP + TITLE_HEIGHT
-    editor.add("PROMPTFORGE_V2_IMAGE_COMPARE", [save["pos"][0], top], name="compare", size=(560, 560), title="Compare")
+    editor.add("SAMURAI_V2_IMAGE_COMPARE", [save["pos"][0], top], name="compare", size=(560, 560), title="Compare")
     compare = editor.node("compare")
     editor.connect([link[1], link[2]], [compare["id"], "pipe"])
     for key in ("color", "bgcolor"):
@@ -524,7 +524,7 @@ def retire_upscale_switch(catalogue, data):
     enabled = None
     for node in data["nodes"]:
         values = node.get("widgets_values")
-        if node.get("type") == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE" and isinstance(values, list) and len(values) >= 3 and isinstance(values[2], bool):
+        if node.get("type") == "SAMURAI_V2_IMAGE_LATENT_UPSCALE" and isinstance(values, list) and len(values) >= 3 and isinstance(values[2], bool):
             enabled = bool(values.pop(2)) or bool(enabled)
     if enabled is None:
         return []
@@ -536,7 +536,7 @@ def drop_old_panel_slot(catalogue, data):
     switch. When everything before that slot lines up with the first settings, the slot goes and the upgrade adds the new defaults."""
     fixed = 0
     for node in data["nodes"]:
-        values, widgets = node.get("widgets_values"), catalogue.widgets(node.get("type")) if str(node.get("type", "")).startswith("PROMPTFORGE") else []
+        values, widgets = node.get("widgets_values"), catalogue.widgets(node.get("type")) if str(node.get("type", "")).startswith("SAMURAI") else []
         if not isinstance(values, list) or not widgets or catalogue.mapped(node) is not None or values[-1:] != [""] or len(values) > len(widgets):
             continue
         if catalogue.mapped(dict(node, widgets_values=values[:-1])) is not None:
@@ -546,7 +546,7 @@ def drop_old_panel_slot(catalogue, data):
 
 
 def upgrade(catalogue, data):
-    """Appends the defaults of settings added to PromptForge nodes since the workflow was saved."""
+    """Appends the defaults of settings added to Samurai Forge nodes since the workflow was saved."""
     changes = []
     if drop_old_panel_slot(catalogue, data):
         changes.append("old panel slot dropped")
@@ -555,7 +555,7 @@ def upgrade(catalogue, data):
     switch = retire_upscale_switch(catalogue, data)
     for node in data["nodes"]:
         kind = node.get("type", "")
-        if not kind.startswith("PROMPTFORGE"):
+        if not kind.startswith("SAMURAI"):
             continue
         if kind not in catalogue.info:
             changes.append(f"[{node['id']}] {node_type(node)}: not installed here, left alone")
@@ -573,20 +573,20 @@ def upgrade(catalogue, data):
         if not added:
             continue
         node["widgets_values"] = node.get("widgets_values", []) + [catalogue.default(wkind, options) for _, wkind, options in added]
-        if kind == "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE" and any(name == "mode" for name, _, _ in added):
+        if kind == "SAMURAI_V2_IMAGE_LATENT_UPSCALE" and any(name == "mode" for name, _, _ in added):
             # a scale somebody set keeps working: the new default mode is a percentage
             names = [name for name, _, _ in catalogue.widgets(kind)]
             if abs(float(node["widgets_values"][names.index("scale")]) - 1.41) > 0.005:
                 node["widgets_values"][names.index("mode")] = "scale per side"
-        named = node.get("properties", {}).get("promptforge_v2_widget_values")
+        named = node.get("properties", {}).get("samuraiforge_v2_widget_values")
         if isinstance(named, dict):
             named.update({name: catalogue.default(wkind, options) for name, wkind, options in added})
         changes.append(f"[{node['id']}] {kind}: added {', '.join(name for name, _, _ in added)}")
     if switch:
-        for node in [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS"]:
+        for node in [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS"]:
             Editor(catalogue, data).set(node["id"], "second_stage", switch[0][1])
             changes.append(f"[{node['id']}] second stage switch moved here from Latent Upscale")
-    if "writer_llm" in {name for name, _, _ in catalogue.widgets("PROMPTFORGE_V2_IMAGE_PROMPT_WRITER")}:
+    if "writer_llm" in {name for name, _, _ in catalogue.widgets("SAMURAI_V2_IMAGE_PROMPT_WRITER")}:
         changes += retire_writer_model(catalogue, data)
     if fit_slots(data):
         changes.append("empty panel slots added so the page reads every value")
@@ -641,7 +641,7 @@ class Editor:
         if kind in ("INT", "FLOAT") and not number or kind == "BOOLEAN" and not isinstance(value, bool) or kind == "STRING" and not isinstance(value, str):
             raise Refused(f"Node {node['id']} {name} takes a {kind} value.")
         node["widgets_values"][index] = value
-        named = node.get("properties", {}).get("promptforge_v2_widget_values")
+        named = node.get("properties", {}).get("samuraiforge_v2_widget_values")
         if isinstance(named, dict):
             named[name] = value
 
@@ -823,7 +823,7 @@ def widen(data, kind, width):
 
 # ---- the H3 Director ----
 
-DIRECTOR = "PROMPTFORGE_V2_H3_DIRECTOR"
+DIRECTOR = "SAMURAI_V2_H3_DIRECTOR"
 # multipart node -> the section of the Director's settings its values go to; None carries nothing there
 MERGED = {"H3_FORMAT": "format", "H3_REFERENCES": "references", "REFERENCES_MANAGER": None, "H3_PROMPT": None, "H3_PROMPT_WRITER": "writer",
           "PROMPT_INSPECT": None, "H3_SAMPLING_SETTINGS": "sampling", "H3_UPSCALE_SETTINGS": "upscale", "H3_PARTS": "parts",
@@ -841,7 +841,7 @@ DIRECTOR_GROUPS = (("01 Models & LoRAs", "#2a4a6b"), ("02 Director", "#27564f"),
 
 
 def short(node):
-    return str(node.get("type")).removeprefix("PROMPTFORGE_V2_")
+    return str(node.get("type")).removeprefix("SAMURAI_V2_")
 
 
 def merge_director(catalogue, data):
@@ -849,7 +849,7 @@ def merge_director(catalogue, data):
     if DIRECTOR not in catalogue.info:
         raise Refused("This ComfyUI has no H3 Director. Restart it after updating the pack.")
     editor = Editor(catalogue, data)
-    ends = [node for node in data["nodes"] if node.get("type") == "PROMPTFORGE_V2_H3_SEQUENCE"]
+    ends = [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_H3_SEQUENCE"]
     if len(ends) != 1:
         raise Refused("This needs a workflow with exactly one H3 Sequence node.")
 
@@ -924,7 +924,7 @@ def merge_director(catalogue, data):
     board = values.get("REFERENCES_MANAGER", {}) if active("REFERENCES_MANAGER") else {}
     editor.add(DIRECTOR, [0, 0], name="director", size=DIRECTOR_SIZE, title="Director")
     director = editor.node("director")
-    director["properties"]["promptforge_role"] = "director"
+    director["properties"]["samuraiforge_role"] = "director"
     director["color"], director["bgcolor"] = "#2a6b5f", "#1b403a"
     for name, value in (("seed", sampling.get("seed", 0)), ("control_after_generate", sampling.get("control_after_generate", "randomize")),
                         ("parts_json", parts_json), ("story", values["H3_PARTS"].get("story", "")),
@@ -971,7 +971,7 @@ def arrange_director(data, director):
         for key in ("pos", "size"):
             if isinstance(node[key], dict):
                 node[key] = list(node[key].values())
-    guide = [node for node in data["nodes"] if node.get("properties", {}).get("promptforge_guide")]
+    guide = [node for node in data["nodes"] if node.get("properties", {}).get("samuraiforge_guide")]
     notes = [node for node in data["nodes"] if node.get("type") in ("Note", "MarkdownNote") and node not in guide]
     others = [node for node in data["nodes"] if node is not director and node not in notes and node not in guide]
     inputs = [node for node in others if node["id"] not in after]
@@ -1049,12 +1049,12 @@ def guide_height(text):
 
 def guide_keys(catalogue, data):
     """The sections of the guide file that fit a workflow, told from its node types, family and reference mode."""
-    kinds = Counter(str(node.get("type")).removeprefix("PROMPTFORGE_V2_") for node in data["nodes"]
-                    if str(node.get("type")).startswith("PROMPTFORGE_V2_"))
+    kinds = Counter(str(node.get("type")).removeprefix("SAMURAI_V2_") for node in data["nodes"]
+                    if str(node.get("type")).startswith("SAMURAI_V2_"))
 
     def setting(kind, name):
         for node in data["nodes"]:
-            if node.get("type") == f"PROMPTFORGE_V2_{kind}":
+            if node.get("type") == f"SAMURAI_V2_{kind}":
                 return next((value for key, _, _, value in catalogue.mapped(node) or [] if key == name), None)
 
     if "H3_DIRECTOR" in kinds:
@@ -1062,7 +1062,7 @@ def guide_keys(catalogue, data):
     if any(kind.startswith("H3_") for kind in kinds):
         return [f"h3_{setting('H3_REFERENCES', 'mode') or 't2v'}", *(["h3_multipart"] if "H3_SEQUENCE" in kinds else []), "h3", "common"]
     if "IMAGE_MODEL" not in kinds:
-        raise Refused("This is not a PromptForge generation workflow.")
+        raise Refused("This is not a Samurai Forge generation workflow.")
     family = setting("IMAGE_MODEL", "family")
     if "IMAGE_CHARACTER_SWAP" in kinds:
         task = "minimax_swap"
@@ -1080,14 +1080,14 @@ def add_guide(catalogue, data):
     parts = re.split(r"^=== (\w+)\n", GUIDES.read_text(encoding="utf-8"), flags=re.M)
     sections = dict(zip(parts[1::2], parts[2::2]))
     text = "\n".join(sections[key] for key in guide_keys(catalogue, data) if key in sections).strip()
-    note = next((node for node in data["nodes"] if node.get("properties", {}).get("promptforge_guide")), None)
+    note = next((node for node in data["nodes"] if node.get("properties", {}).get("samuraiforge_guide")), None)
     boxes = [box(node) for node in data["nodes"] if node is not note]
     boxes += [[x, y, x + width, y + height] for x, y, width, height in (group["bounding"] for group in data.get("groups", []))]
     left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
     if note is None:
         data["last_node_id"] = data.get("last_node_id", max(node["id"] for node in data["nodes"])) + 1
         note = {"id": data["last_node_id"], "type": "MarkdownNote", "flags": {}, "order": len(data["nodes"]), "mode": 0, "inputs": [],
-                "outputs": [], "title": "How to use this workflow", "properties": {"promptforge_guide": True},
+                "outputs": [], "title": "How to use this workflow", "properties": {"samuraiforge_guide": True},
                 "color": "#432", "bgcolor": "#653"}
         data["nodes"].append(note)
     note.update(pos=[left - GUIDE_WIDTH - 2 * GAP, top + TITLE_HEIGHT], size=[GUIDE_WIDTH, guide_height(text)],
@@ -1095,10 +1095,10 @@ def add_guide(catalogue, data):
 
 
 def keyed(data):
-    """Nodes by what they are for: the PromptForge role when saved, else the type and its place among that type."""
+    """Nodes by what they are for: the Samurai Forge role when saved, else the type and its place among that type."""
     seen, result = Counter(), {}
     for node in sorted(data["nodes"], key=lambda node: node["id"]):
-        role = node.get("properties", {}).get("promptforge_role")
+        role = node.get("properties", {}).get("samuraiforge_role")
         seen[node["type"]] += 1
         result[(node["type"], role or seen[node["type"]])] = node
     return result
@@ -1164,9 +1164,9 @@ def blank_template(catalogue, data, base=None):
             title = before.get("title") or spec.get("display_name", kind)
         clean["title"] = title
         properties = {"Node name for S&R": kind}
-        role = node.get("properties", {}).get("promptforge_role")
+        role = node.get("properties", {}).get("samuraiforge_role")
         if isinstance(role, str) and re.fullmatch(r"[a-z0-9_-]{1,60}", role):
-            properties["promptforge_role"] = role
+            properties["samuraiforge_role"] = role
         clean["properties"] = properties
         for direction, fields in (("inputs", ("type", "link", "shape")), ("outputs", ("type", "links", "slot_index", "shape"))):
             entries = []
@@ -1278,7 +1278,7 @@ def main(argv=None):
     parser.add_argument("ref", nargs="?")
     parser.add_argument("out", nargs="?", help="plan file for apply, output file for template")
     parser.add_argument("--like")
-    parser.add_argument("--type", default="PROMPTFORGE_V2_LORA_STACK", help="widen: the node type")
+    parser.add_argument("--type", default="SAMURAI_V2_LORA_STACK", help="widen: the node type")
     parser.add_argument("--width", type=int, default=959, help="widen: the width every node of that type gets at least")
     parser.add_argument("--dir", type=Path, default=PACK.parents[1] / "user" / "default" / "workflows")
     parser.add_argument("--server", default=os.environ.get("COMFYUI_URL", "http://127.0.0.1:8188"))

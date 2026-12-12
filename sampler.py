@@ -1,4 +1,4 @@
-"""PromptForge Sampler: KSampler / KSampler (Advanced) / custom sigmas in one node.
+"""Samurai Forge Sampler: KSampler / KSampler (Advanced) / custom sigmas in one node.
 
 It runs ComfyUI's own `comfy.sample.sample`, so every sampler, scheduler, model patch and preview works as in
 the stock nodes. On top of that:
@@ -34,7 +34,7 @@ CACHES = {"easycache": nodes_easycache.EasyCacheNode, "lazycache": nodes_easycac
 
 
 def _preset_file():
-    return Path(folder_paths.models_dir) / "PromptForge" / "sampler_presets.json"
+    return Path(folder_paths.models_dir) / "SamuraiForge" / "sampler_presets.json"
 
 
 def _legacy_preset_file():
@@ -50,12 +50,12 @@ def load_presets():
     return {}
 
 
-@PromptServer.instance.routes.get("/promptforge/sampler_presets")
+@PromptServer.instance.routes.get("/samuraiforge/sampler_presets")
 async def _presets_route(request):
     return web.json_response(load_presets())
 
 
-@PromptServer.instance.routes.post("/promptforge/sampler_presets")
+@PromptServer.instance.routes.post("/samuraiforge/sampler_presets")
 async def _save_preset_route(request):
     body = await request.json()
     name = str(body.get("name", "")).strip()
@@ -75,7 +75,7 @@ async def _save_preset_route(request):
     return web.json_response(presets)
 
 
-@PromptServer.instance.routes.get("/promptforge/recommend")
+@PromptServer.instance.routes.get("/samuraiforge/recommend")
 async def _recommend_route(request):
     family, name, folder = (request.query.get(key, "") for key in ("family", "model", "folder"))
     path = folder_paths.get_full_path(folder, name) if folder and name else None
@@ -87,13 +87,13 @@ def parse_sigmas(text):
     """'1, 0.8, 0.5' -> descending sigma tensor ending in 0."""
     values = [float(part) for part in text.replace("\n", ",").split(",") if part.strip()]
     if len(values) < 2 or any(a < b for a, b in zip(values, values[1:])):
-        raise ValueError("[PromptForge] custom_sigmas must be a descending list of at least two numbers, for example 1, 0.8, 0.5, 0.")
+        raise ValueError("[Samurai Forge] custom_sigmas must be a descending list of at least two numbers, for example 1, 0.8, 0.5, 0.")
     if values[-1] > 0:
         values.append(0.0)
     return torch.tensor(values, dtype=torch.float32)
 
 
-class PROMPTFORGE_Sampler:
+class SAMURAI_Sampler:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -111,7 +111,7 @@ class PROMPTFORGE_Sampler:
                 "runs": ("INT", {"default": 1, "min": 1, "max": 64, "tooltip": "Samples this many seeds (seed, seed+1 ...) and returns them as one batch."}),
             },
             "optional": {
-                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a PromptForge Loader: sets the family and fills recommended settings when connected."}),
+                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a Samurai Forge Loader: sets the family and fills recommended settings when connected."}),
                 "sigmas": ("SIGMAS", {"tooltip": "Overrides the scheduler."}),
                 "custom_sigmas": ("STRING", {"default": "", "tooltip": "Comma separated descending sigmas, for example 1, 0.8, 0.5, 0. Overrides the scheduler."}),
                 "step_cache": (["off", "auto", "easycache", "lazycache"], {"default": "off", "tooltip": "Skips model calls on steps where the output barely changes. easycache is general and also handles audio+video models; lazycache is cheaper but rougher. auto = easycache when steps >= 15, else off. Useful for many-step runs; distilled 4-8 step models should stay off."}),
@@ -128,7 +128,7 @@ class PROMPTFORGE_Sampler:
     RETURN_TYPES = ("LATENT", "SIGMAS", "STRING")
     RETURN_NAMES = ("LATENT", "SIGMAS", "INFO")
     FUNCTION = "sample"
-    CATEGORY = "🔮 PromptForge/Sampling"
+    CATEGORY = "🔮 Samurai Forge/Sampling"
     DESCRIPTION = "KSampler with family-aware schedules, custom sigmas, multiple seeds per run and saved presets."
 
     @staticmethod
@@ -161,7 +161,7 @@ class PROMPTFORGE_Sampler:
         samples = comfy.sample.fix_empty_latent_channels(model, latent_image["samples"], latent_image.get("downscale_ratio_spacial"), latent_image.get("downscale_ratio_temporal"))
         used = self._sigmas(model, sampler_name, scheduler, steps, denoise, sigmas, custom_sigmas)
         if runs > 1 and not isinstance(samples, torch.Tensor):
-            raise ValueError("[PromptForge] runs > 1 needs a plain latent; this model uses a combined audio+video latent.")
+            raise ValueError("[Samurai Forge] runs > 1 needs a plain latent; this model uses a combined audio+video latent.")
 
         device = comfy.model_management.get_torch_device()
         if device.type == "cuda":
@@ -173,7 +173,7 @@ class PROMPTFORGE_Sampler:
                 callback = latent_preview.prepare_callback(model, steps)
             except AttributeError:
                 # the tiny decoder file is not a loadable VAE; the colour preview needs no file
-                print("[PromptForge] the tiny preview decoder could not be loaded; using latent2rgb previews.")
+                print("[Samurai Forge] the tiny preview decoder could not be loaded; using latent2rgb previews.")
                 latent_preview.set_preview_method("latent2rgb")
                 callback = latent_preview.prepare_callback(model, steps)
             progress = comfy.utils.PROGRESS_BAR_ENABLED
@@ -202,5 +202,5 @@ class PROMPTFORGE_Sampler:
         return (out, used, info)
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_Sampler": PROMPTFORGE_Sampler}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_Sampler": "PromptForge Sampler"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_Sampler": SAMURAI_Sampler}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_Sampler": "Samurai Forge Sampler"}

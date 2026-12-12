@@ -1,4 +1,4 @@
-"""PromptForge Frame Interpolate: RIFE / FILM frame interpolation in one node that backs off instead of crashing.
+"""Samurai Forge Frame Interpolate: RIFE / FILM frame interpolation in one node that backs off instead of crashing.
 
 It uses ComfyUI's own interpolation models and node (no other custom node pack is needed). The checkpoint list holds
 the models in `models/frame_interpolation` (RIFE 4.25+ and FILM; older RIFE .pth files such as rife49 are not supported by ComfyUI's loader). The clip is
@@ -121,7 +121,7 @@ def _stream(patcher, frames, multiplier, out, small):
                 gc.collect()
                 model_management.soft_empty_cache()
                 if not unloaded:
-                    print("[PromptForge] frame interpolation ran out of memory; unloading the other models.")
+                    print("[Samurai Forge] frame interpolation ran out of memory; unloading the other models.")
                     model_management.unload_all_models()
                     unloaded = True
                     continue
@@ -134,10 +134,10 @@ def _stream(patcher, frames, multiplier, out, small):
             pbar.update_absolute(index)
             console.update(1)
     if blended:
-        print(f"[PromptForge] frame interpolation did not fit for {blended} frame pairs; those were cross-faded.")
+        print(f"[Samurai Forge] frame interpolation did not fit for {blended} frame pairs; those were cross-faded.")
 
 
-class PROMPTFORGE_FrameInterpolate:
+class SAMURAI_FrameInterpolate:
     @classmethod
     def INPUT_TYPES(cls):
         names = list(_checkpoints()) or [NO_CKPT]
@@ -159,7 +159,7 @@ class PROMPTFORGE_FrameInterpolate:
 
     RETURN_TYPES = ("IMAGE",)
     FUNCTION = "interpolate"
-    CATEGORY = "🔮 PromptForge/Video"
+    CATEGORY = "🔮 Samurai Forge/Video"
     DESCRIPTION = "RIFE / FILM frame interpolation with ComfyUI's own models, in memory-sized runs; long clips go to disk instead of running out of memory."
 
     def interpolate(self, frames, multiplier, ckpt_name, batch_size=0, overlap=2, scale=1.0, clear_cache=True, auto=False, hold=0):
@@ -173,7 +173,7 @@ class PROMPTFORGE_FrameInterpolate:
         if ckpt_name != BLEND:
             paths = _checkpoints()
             if ckpt_name not in paths:
-                raise ValueError("[PromptForge] no frame interpolation model was found. Put a RIFE 4.25+ or FILM model in models/frame_interpolation (for example rife_v4.26.safetensors), or choose blend.")
+                raise ValueError("[Samurai Forge] no frame interpolation model was found. Put a RIFE 4.25+ or FILM model in models/frame_interpolation (for example rife_v4.26.safetensors), or choose blend.")
             patcher = _load(paths[ckpt_name])
         total = (count - 1) * multiplier + 1
         shape = (total + hold, height, width, 3)
@@ -206,15 +206,15 @@ class PROMPTFORGE_FrameInterpolate:
                     gc.collect()
                     model_management.soft_empty_cache()
                     if not unloaded:
-                        print("[PromptForge] frame interpolation ran out of memory; unloading the other models.")
+                        print("[Samurai Forge] frame interpolation ran out of memory; unloading the other models.")
                         model_management.unload_all_models()
                         unloaded = True
                         continue
                     if span > 2:
                         span = max(2, span // 2)
-                        print(f"[PromptForge] frame interpolation ran out of memory; continuing in runs of {span} frames.")
+                        print(f"[Samurai Forge] frame interpolation ran out of memory; continuing in runs of {span} frames.")
                         continue
-                    print(f"[PromptForge] frame interpolation ran out of memory even for two frames; cross-fading frames {start + 1} to {end}.")
+                    print(f"[Samurai Forge] frame interpolation ran out of memory even for two frames; cross-fading frames {start + 1} to {end}.")
                     result = _blend(run, multiplier)
                 if small:
                     result = _resize(result, (height, width))
@@ -246,5 +246,5 @@ class PROMPTFORGE_FrameInterpolate:
         return (out,)
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_FrameInterpolate": PROMPTFORGE_FrameInterpolate}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_FrameInterpolate": "PromptForge Frame Interpolate (low memory)"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_FrameInterpolate": SAMURAI_FrameInterpolate}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_FrameInterpolate": "Samurai Forge Frame Interpolate (low memory)"}

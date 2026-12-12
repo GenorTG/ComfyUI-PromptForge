@@ -200,7 +200,7 @@ def fix_camera(parts, script):
     """The clip writer follows the part's Camera line: put a height or a move the prompt names back into it, part by part."""
     move = "slow high-angle orbit around the pair" if _HIGH.search(script) else \
            "slow orbit at chest height around the pair" if _EYE.search(script) else "slow continuous orbit around the pair, both bodies fully in frame"
-    print(f"[PromptForge] camera fix check: motion={bool(_MOTION.search(script))}", flush=True)
+    print(f"[Samurai Forge] camera fix check: motion={bool(_MOTION.search(script))}", flush=True)
     for part in parts:
         cameras = "\n".join(line for line in part["text"].splitlines() if line.startswith("Camera:"))
         if _MOTION.search(script) and not _MOTION.search(cameras):
@@ -238,7 +238,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
         request.append(rejected)
     service = _services()
     images = [image for image in pipe["artifacts"].get("reference_images") or []][:3]
-    encoder = service.PROMPTFORGE_PromptEnhancer()
+    encoder = service.SAMURAI_PromptEnhancer()
     encoder.resident = {}
     best, wrong = None, ""
     try:
@@ -275,7 +275,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
             wrong = ("\n\nYour last reply was not usable: " + "; ".join(faults)
                      + ". Check the plan against the video prompt: did you lose any instruction, person, prop, place or line? Keep every one, in the clip where it happens.")
             if attempt < 2:
-                print(f"[PromptForge] asking the writer for the plan again: {'; '.join(faults)}.", flush=True)
+                print(f"[Samurai Forge] asking the writer for the plan again: {'; '.join(faults)}.", flush=True)
     finally:
         encoder.release()
     if best:

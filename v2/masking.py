@@ -164,5 +164,5 @@ def clear_disconnected(mask, min_fraction=0.005):
     return value
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_V2_SUBJECT_MASK": SubjectMask}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_V2_SUBJECT_MASK": "PromptForge V2 · Subject Mask"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_V2_SUBJECT_MASK": SubjectMask}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_V2_SUBJECT_MASK": "Samurai Forge V2 · Subject Mask"}

@@ -1,7 +1,7 @@
-"""PromptForge LoRA loader: a searchable list of every LoRA you have, with per-LoRA strengths.
+"""Samurai Forge LoRA loader: a searchable list of every LoRA you have, with per-LoRA strengths.
 
-The list is drawn by web/promptforge_lora.js; this file holds the state format, the library index
-(served at /promptforge/loras) and the node. The state is one JSON string:
+The list is drawn by web/samuraiforge_lora.js; this file holds the state format, the library index
+(served at /samuraiforge/loras) and the node. The state is one JSON string:
 
     {"filter": "all", "items": [{"name": "sub/a.safetensors", "on": true, "model": 1.0, "clip": null,
                                  "random": false, "min": 0.6, "max": 1.0, "group": "", "part": "all"}]}
@@ -95,7 +95,7 @@ def library():
     }
 
 
-@PromptServer.instance.routes.get("/promptforge/loras")
+@PromptServer.instance.routes.get("/samuraiforge/loras")
 async def _library_route(request):
     return web.json_response(library())
 
@@ -141,7 +141,7 @@ def _training_info(path):
     return fields, [tag for tag, _ in sorted(counts.items(), key=lambda entry: -entry[1])[:24] if tag]
 
 
-@PromptServer.instance.routes.get("/promptforge/lora_info")
+@PromptServer.instance.routes.get("/samuraiforge/lora_info")
 async def _info_route(request):
     name = request.query.get("name", "")
     path = folder_paths.get_full_path("loras", name)
@@ -189,7 +189,7 @@ async def _info_route(request):
     })
 
 
-@PromptServer.instance.routes.get("/promptforge/lora_preview")
+@PromptServer.instance.routes.get("/samuraiforge/lora_preview")
 async def _preview_route(request):
     name = request.query.get("name", "")
     if folder_paths.get_full_path("loras", name) is None or (path := _preview_path(name)) is None:
@@ -319,7 +319,7 @@ def overlap_words(cosine):
     return "opposing" if cosine < -0.15 else "aligned" if cosine > 0.4 else "partly aligned" if cosine > 0.15 else "independent"
 
 
-class PROMPTFORGE_LoraLoader:
+class SAMURAI_LoraLoader:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -331,7 +331,7 @@ class PROMPTFORGE_LoraLoader:
             },
             "optional": {
                 "clip": ("CLIP",),
-                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a PromptForge Loader: the list switches to that model's family."}),
+                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a Samurai Forge Loader: the list switches to that model's family."}),
                 "balance": ("BOOLEAN", {"default": False, "tooltip": "When the LoRAs together push harder than the strongest one alone, lower all strengths by the same factor (the report shows the numbers). Image models can go down to 0.85 of the set strengths; video and audio models are left alone unless balance_floor is set."}),
                 "balance_floor": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.05, "tooltip": "Lowest factor balance may apply. 0 = by model kind: 0.85 for image models, 1.0 (no change) for video and audio."}),
             },
@@ -340,14 +340,14 @@ class PROMPTFORGE_LoraLoader:
     RETURN_TYPES = ("MODEL", "CLIP", "STRING", "STRING")
     RETURN_NAMES = ("MODEL", "CLIP", "TRIGGER_WORDS", "REPORT")
     FUNCTION = "load"
-    CATEGORY = "🔮 PromptForge/Load"
+    CATEGORY = "🔮 Samurai Forge/Load"
     DESCRIPTION = "Searchable LoRA list with per-LoRA strengths, random strengths and random groups."
 
     def load(self, model, loras, seed, skip_mismatched, clip=None, pipe=None, balance=False, balance_floor=0.0, second_pass=False):
         try:
             items = json.loads(loras or "{}").get("items", [])
         except ValueError as exc:
-            raise ValueError(f"[PromptForge] the LoRA list is not valid JSON: {exc}")
+            raise ValueError(f"[Samurai Forge] the LoRA list is not valid JSON: {exc}")
         target = _model_family(model) if skip_mismatched else None
 
         report, words = [], []
@@ -358,11 +358,11 @@ class PROMPTFORGE_LoraLoader:
             found, entry = _repair(name)
             if entry is None:
                 report.append(f"missing {name}: not in the loras folders, kept out of this run")
-                print(f"[PromptForge] LoRA '{name}' is missing; skipped. Re-add it in the list or put the file back.", flush=True)
+                print(f"[Samurai Forge] LoRA '{name}' is missing; skipped. Re-add it in the list or put the file back.", flush=True)
                 continue
             if found != name:
                 report.append(f"found {name} as {found}")
-                print(f"[PromptForge] LoRA '{name}' moved; using '{found}'.", flush=True)
+                print(f"[Samurai Forge] LoRA '{name}' moved; using '{found}'.", flush=True)
             name = found
             if target is not None and entry["family"] and entry["family"] != target.key:
                 report.append(f"skipped {name}: made for {entry['family']}, model is {target.key}")
@@ -432,5 +432,5 @@ class PROMPTFORGE_LoraLoader:
         return (patched_model, patched_clip, ", ".join(words), "\n".join(report))
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_LoraLoader": PROMPTFORGE_LoraLoader}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_LoraLoader": "PromptForge LoRA Loader"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_LoraLoader": SAMURAI_LoraLoader}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_LoraLoader": "Samurai Forge LoRA Loader"}

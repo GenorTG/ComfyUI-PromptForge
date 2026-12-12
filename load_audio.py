@@ -1,11 +1,11 @@
-"""PromptForge Load Audio: a sound from the input folder with a description of it, and nothing at all when no file is chosen."""
+"""Samurai Forge Load Audio: a sound from the input folder with a description of it, and nothing at all when no file is chosen."""
 import os
 
 import folder_paths
 from comfy_extras import nodes_audio
 
 
-class PROMPTFORGE_LoadAudio:
+class SAMURAI_LoadAudio:
     @classmethod
     def INPUT_TYPES(cls):
         files = folder_paths.filter_files_content_types(os.listdir(folder_paths.get_input_directory()), ["audio", "video"])
@@ -20,7 +20,7 @@ class PROMPTFORGE_LoadAudio:
     RETURN_TYPES = ("AUDIO", "STRING")
     RETURN_NAMES = ("AUDIO", "DESCRIPTION")
     FUNCTION = "load"
-    CATEGORY = "🔮 PromptForge/Load"
+    CATEGORY = "🔮 Samurai Forge/Load"
     DESCRIPTION = "Load a sound from the input folder together with a description of it. With no file chosen the audio output is empty."
 
     @classmethod
@@ -38,5 +38,5 @@ class PROMPTFORGE_LoadAudio:
         return ({"waveform": waveform.unsqueeze(0), "sample_rate": sample_rate}, description.strip())
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_LoadAudio": PROMPTFORGE_LoadAudio}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_LoadAudio": "PromptForge Load Audio"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_LoadAudio": SAMURAI_LoadAudio}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_LoadAudio": "Samurai Forge Load Audio"}

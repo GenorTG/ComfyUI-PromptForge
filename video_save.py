@@ -43,7 +43,7 @@ BT709_TAG, LIMITED_RANGE = 1, 1  # ffmpeg's numbers for BT.709 matrix / primarie
 def bit_depth_for(codec, bit_depth):
     """The bit depth the codec can be saved with; an unsupported choice falls back to 8-bit instead of failing the run."""
     if codec == EIGHT_BIT_ONLY and bit_depth == "10":
-        print(f"[PromptForge] Save Video: {codec} has no 10-bit, saving 8-bit.")
+        print(f"[Samurai Forge] Save Video: {codec} has no 10-bit, saving 8-bit.")
         return "8"
     return bit_depth
 
@@ -94,14 +94,14 @@ def _audio_stream(container, audio, seconds, bitrate_kbps):
     return stream, frames()
 
 
-class PROMPTFORGE_SaveVideo:
+class SAMURAI_SaveVideo:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
                 "images": ("IMAGE", {"tooltip": "The frames. An empty input (for example the first pass when it is not returned) saves nothing."}),
                 "frame_rate": ("FLOAT", {"default": 24.0, "min": 1.0, "max": 240.0, "step": 0.01}),
-                "filename_prefix": ("STRING", {"default": "PromptForge/video", "tooltip": "Saved under the output folder (or temp when save_output is off)."}),
+                "filename_prefix": ("STRING", {"default": "Samurai Forge/video", "tooltip": "Saved under the output folder (or temp when save_output is off)."}),
                 "codec": (list(CODECS), {"default": "h264 (nvenc)", "tooltip": "nvenc encodes on the GPU (fastest). The cpu encoders are slower but work everywhere. av1 nvenc needs an RTX 40 series or newer."}),
                 "speed": (list(SPEEDS), {"default": "slow", "tooltip": "Encoder preset: fastest trades file size for time."}),
                 "rate_control": (["quality", "bitrate"], {"default": "quality", "tooltip": "quality uses crf/cq, bitrate uses bitrate_mbit."}),
@@ -126,17 +126,17 @@ class PROMPTFORGE_SaveVideo:
     RETURN_TYPES = ()
     FUNCTION = "save"
     OUTPUT_NODE = True
-    CATEGORY = "🔮 PromptForge/Video"
+    CATEGORY = "🔮 Samurai Forge/Video"
     DESCRIPTION = "VHS-style video save with GPU colour conversion and a single encoding pass for video and audio."
 
     def save(self, images, frame_rate, filename_prefix, codec, speed, rate_control, quality, bitrate_mbit, bit_depth,
              save_output, pingpong, save_metadata, audio=None, audio_bitrate_kbps=192, show_preview=True, loop_preview=True, autoplay_preview=True, film_grain=0.0, prompt=None, extra_pnginfo=None):
         if images is None:
-            print("[PromptForge] Save Video: nothing to save, its input is empty.")
+            print("[Samurai Forge] Save Video: nothing to save, its input is empty.")
             return {"ui": {}}
         count, height, width = (int(size) for size in images.shape[:3])
         if speed != "slow":
-            print(f"[PromptForge] quality: the {speed} encoder preset bands gradients more than slow.")
+            print(f"[Samurai Forge] quality: the {speed} encoder preset bands gradients more than slow.")
         bits = int(bit_depth_for(codec, bit_depth))
         encoder, presets, quality_flag, pix_fmt_10 = CODECS[codec]
         order = list(range(count)) + (list(range(count - 2, 0, -1)) if pingpong else [])
@@ -175,14 +175,14 @@ class PROMPTFORGE_SaveVideo:
                 self._encode(container, stream, sound, images, order, bits, film_grain)
         except av.FFmpegError as exc:
             target.unlink(missing_ok=True)
-            raise ValueError(f"[PromptForge] video encoding failed ({encoder}): {exc}") from exc
+            raise ValueError(f"[Samurai Forge] video encoding failed ({encoder}): {exc}") from exc
         except BaseException:
             target.unlink(missing_ok=True)
             raise
 
         preview = {"filename": filename, "subfolder": subfolder, "type": "output" if save_output else "temp"}
         info = f"{out_width}x{out_height} - {frame_rate:g} fps - {len(order)} frames ({len(order) / frame_rate:.1f} s) - {codec}, {bits}-bit - {'with sound' if audio is not None else 'no sound'} - {target.stat().st_size / 1024 ** 2:.1f} MB"
-        return {"ui": {"images": [preview], "animated": (True,), "promptforge_info": [info]}}
+        return {"ui": {"images": [preview], "animated": (True,), "samuraiforge_info": [info]}}
 
     def _encode(self, container, stream, sound, images, order, bits, grain):
         total = len(order)
@@ -264,5 +264,5 @@ class PROMPTFORGE_SaveVideo:
             worker.join()
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_SaveVideo": PROMPTFORGE_SaveVideo}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_SaveVideo": "PromptForge Save Video (fast)"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_SaveVideo": SAMURAI_SaveVideo}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_SaveVideo": "Samurai Forge Save Video (fast)"}

@@ -129,5 +129,5 @@ class CharacterSwap(io.ComfyNode):
         return io.NodeOutput(out, text, marked)
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_V2_IMAGE_CHARACTER_SWAP": CharacterSwap}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_V2_IMAGE_CHARACTER_SWAP": "PromptForge V2 · Image · Character Swap (MiniMax)"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_V2_IMAGE_CHARACTER_SWAP": CharacterSwap}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_V2_IMAGE_CHARACTER_SWAP": "Samurai Forge V2 · Image · Character Swap (MiniMax)"}

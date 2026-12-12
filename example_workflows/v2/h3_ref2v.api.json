@@ -1,6 +1,6 @@
 {
   "1": {
-    "class_type": "PROMPTFORGE_V2_H3_MODEL",
+    "class_type": "SAMURAI_V2_H3_MODEL",
     "inputs": {
       "model_name": "<SELECT_H3_DIFFUSION_MODEL>",
       "clip_name": "<SELECT_H3_TEXT_ENCODER>",
@@ -13,7 +13,7 @@
     }
   },
   "6": {
-    "class_type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+    "class_type": "SAMURAI_V2_IMAGE_FORMAT",
     "inputs": {
       "sizing": "custom",
       "preset": "minimax h3 1 -> 2 MP",
@@ -29,7 +29,7 @@
     }
   },
   "7": {
-    "class_type": "PROMPTFORGE_V2_REFERENCES_MANAGER",
+    "class_type": "SAMURAI_V2_REFERENCES_MANAGER",
     "inputs": {
       "items": "[]",
       "names": "",
@@ -42,7 +42,7 @@
     }
   },
   "8": {
-    "class_type": "PROMPTFORGE_V2_H3_REFERENCES",
+    "class_type": "SAMURAI_V2_H3_REFERENCES",
     "inputs": {
       "mode": "ref2v",
       "ref_image_size": "match",
@@ -54,7 +54,7 @@
     }
   },
   "2": {
-    "class_type": "PROMPTFORGE_V2_LORA_STACK",
+    "class_type": "SAMURAI_V2_LORA_STACK",
     "inputs": {
       "loras": "{\"filter\":\"all\",\"items\":[]}",
       "layer_controls": "auto",
@@ -69,7 +69,7 @@
     }
   },
   "3": {
-    "class_type": "PROMPTFORGE_V2_PERFORMANCE",
+    "class_type": "SAMURAI_V2_PERFORMANCE",
     "inputs": {
       "attention": "comfy kitchen attention",
       "ffn_chunks": 2,
@@ -86,7 +86,7 @@
     }
   },
   "4": {
-    "class_type": "PROMPTFORGE_V2_PREVIEW_SETTINGS",
+    "class_type": "SAMURAI_V2_PREVIEW_SETTINGS",
     "inputs": {
       "enabled": false,
       "max_resolution": 512,
@@ -101,7 +101,7 @@
     }
   },
   "5": {
-    "class_type": "PROMPTFORGE_V2_H3_SPEEDUP",
+    "class_type": "SAMURAI_V2_H3_SPEEDUP",
     "inputs": {
       "sol_attention": false,
       "sol_tau": 1.3,
@@ -118,7 +118,7 @@
     }
   },
   "28": {
-    "class_type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
+    "class_type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
     "inputs": {
       "image": "",
       "enabled": false,
@@ -130,7 +130,7 @@
     }
   },
   "10": {
-    "class_type": "PROMPTFORGE_V2_H3_PROMPT",
+    "class_type": "SAMURAI_V2_H3_PROMPT",
     "inputs": {
       "source": "raw",
       "text": "",
@@ -155,7 +155,7 @@
     }
   },
   "11": {
-    "class_type": "PROMPTFORGE_V2_H3_PROMPT_WRITER",
+    "class_type": "SAMURAI_V2_H3_PROMPT_WRITER",
     "inputs": {
       "writer_preset": "auto",
       "seed": 1,
@@ -182,7 +182,7 @@
     }
   },
   "12": {
-    "class_type": "PROMPTFORGE_V2_PROMPT_INSPECT",
+    "class_type": "SAMURAI_V2_PROMPT_INSPECT",
     "inputs": {
       "pipe": [
         "11",
@@ -191,7 +191,7 @@
     }
   },
   "13": {
-    "class_type": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
+    "class_type": "SAMURAI_V2_H3_SAMPLING_SETTINGS",
     "inputs": {
       "seed": 0,
       "steps": 8,
@@ -212,7 +212,7 @@
     }
   },
   "14": {
-    "class_type": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS",
+    "class_type": "SAMURAI_V2_H3_UPSCALE_SETTINGS",
     "inputs": {
       "upscale_model": "<SELECT_H3_FP32_LATENT_UPSCALER>",
       "enabled": false,
@@ -226,7 +226,7 @@
     }
   },
   "15": {
-    "class_type": "PROMPTFORGE_V2_H3_ENCODE",
+    "class_type": "SAMURAI_V2_H3_ENCODE",
     "inputs": {
       "clip_skip": -1,
       "pipe": [
@@ -236,7 +236,7 @@
     }
   },
   "16": {
-    "class_type": "PROMPTFORGE_V2_H3_SAMPLE",
+    "class_type": "SAMURAI_V2_H3_SAMPLE",
     "inputs": {
       "pipe_settings": true,
       "steps": 8,
@@ -252,11 +252,11 @@
     }
   },
   "17": {
-    "class_type": "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW",
+    "class_type": "SAMURAI_V2_H3_FIRST_PASS_PREVIEW",
     "inputs": {
       "enabled": false,
       "save": true,
-      "filename_prefix": "video/PromptForge/h3_ref2v_first_pass",
+      "filename_prefix": "video/SamuraiForge/h3_ref2v_first_pass",
       "decode_with": "decode vae",
       "pipe": [
         "16",
@@ -265,7 +265,7 @@
     }
   },
   "18": {
-    "class_type": "PROMPTFORGE_V2_H3_LATENT_UPSCALE",
+    "class_type": "SAMURAI_V2_H3_LATENT_UPSCALE",
     "inputs": {
       "enabled": false,
       "pipe": [
@@ -275,7 +275,7 @@
     }
   },
   "19": {
-    "class_type": "PROMPTFORGE_V2_H3_REFINE",
+    "class_type": "SAMURAI_V2_H3_REFINE",
     "inputs": {
       "enabled": false,
       "pipe": [
@@ -285,7 +285,7 @@
     }
   },
   "20": {
-    "class_type": "PROMPTFORGE_V2_H3_DECODE",
+    "class_type": "SAMURAI_V2_H3_DECODE",
     "inputs": {
       "tile_size": 256,
       "frames_per_pass": 0,
@@ -301,7 +301,7 @@
     }
   },
   "21": {
-    "class_type": "PROMPTFORGE_V2_FRAME_INTERPOLATE",
+    "class_type": "SAMURAI_V2_FRAME_INTERPOLATE",
     "inputs": {
       "enabled": false,
       "multiplier": 2,
@@ -317,7 +317,7 @@
     }
   },
   "22": {
-    "class_type": "PROMPTFORGE_V2_VIDEO_CLEANUP",
+    "class_type": "SAMURAI_V2_VIDEO_CLEANUP",
     "inputs": {
       "enabled": false,
       "denoise": false,
@@ -331,10 +331,10 @@
     }
   },
   "23": {
-    "class_type": "PROMPTFORGE_V2_H3_PREVIEW_SAVE",
+    "class_type": "SAMURAI_V2_H3_PREVIEW_SAVE",
     "inputs": {
       "save": true,
-      "filename_prefix": "video/PromptForge/h3_ref2v_second_pass",
+      "filename_prefix": "video/SamuraiForge/h3_ref2v_second_pass",
       "encoder_preset": "high quality",
       "codec": "h265 (cpu x265)",
       "speed": "slow",
@@ -356,7 +356,7 @@
     }
   },
   "24": {
-    "class_type": "PROMPTFORGE_V2_PRESETS",
+    "class_type": "SAMURAI_V2_PRESETS",
     "inputs": {
       "preset_name": "",
       "presets": "{\"schema_version\":2,\"presets\":{}}",
@@ -368,7 +368,7 @@
     }
   },
   "25": {
-    "class_type": "PROMPTFORGE_V2_RUN_INSPECT",
+    "class_type": "SAMURAI_V2_RUN_INSPECT",
     "inputs": {
       "pipe": [
         "24",

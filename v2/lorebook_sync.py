@@ -1,4 +1,4 @@
-"""Lorebook sync between ComfyUI instances, driven from the PromptForge sidebar.
+"""Lorebook sync between ComfyUI instances, driven from the Samurai Forge sidebar.
 
 The browser posts a target URL and an optional key; this module does the HTTP and merges newer files only.
 Every book is a plain file in the pack's lorebooks folder. Nothing is tracked by git.
@@ -24,7 +24,7 @@ NAME = re.compile(r"^[\w .()-]+\.(?:json|npz)$")
 CONFIG = data_store.path("lorebook_sync.json")
 MAX_BYTES = 64 * 1024 * 1024
 MAX_FILES = 1000
-HEADER = "X-PromptForge-Key"
+HEADER = "X-Samurai Forge-Key"
 
 
 def _config():
@@ -120,19 +120,19 @@ def _peer(url, key=""):
     return url
 
 
-@PromptServer.instance.routes.get("/promptforge/lorebooks/server")
+@PromptServer.instance.routes.get("/samuraiforge/lorebooks/server")
 async def _server(request):
     return web.json_response({"key_set": bool(_config().get("key")), "books": len(_local_books())})
 
 
-@PromptServer.instance.routes.post("/promptforge/lorebooks/server")
+@PromptServer.instance.routes.post("/samuraiforge/lorebooks/server")
 async def _set_server(request):
     body = await request.json()
     _save(str(body.get("key") or "").strip())
     return web.json_response({"ok": True, "key_set": bool(_config().get("key"))})
 
 
-@PromptServer.instance.routes.get("/promptforge/lorebooks/export")
+@PromptServer.instance.routes.get("/samuraiforge/lorebooks/export")
 async def _export(request):
     if not _allowed(request):
         return web.json_response({"error": "wrong key"}, status=401)
@@ -142,7 +142,7 @@ async def _export(request):
     return web.json_response({"books": books})
 
 
-@PromptServer.instance.routes.post("/promptforge/lorebooks/import")
+@PromptServer.instance.routes.post("/samuraiforge/lorebooks/import")
 async def _import(request):
     if not _allowed(request):
         return web.json_response({"error": "wrong key"}, status=401)
@@ -156,17 +156,17 @@ async def _import(request):
     return web.json_response({"written": written, "skipped": skipped})
 
 
-@PromptServer.instance.routes.get("/promptforge/lorebooks/download")
+@PromptServer.instance.routes.get("/samuraiforge/lorebooks/download")
 async def _download(request):
     """The books this instance has, as a zip, straight to the browser."""
     books = _local_books()
     if not books:
         return web.json_response({"error": "this instance has no lorebooks"}, status=400)
     return web.Response(body=_archive(list(books)).read(), content_type="application/zip",
-                        headers={"Content-Disposition": 'attachment; filename="promptforge_lorebooks.zip"'})
+                        headers={"Content-Disposition": 'attachment; filename="samuraiforge_lorebooks.zip"'})
 
 
-@PromptServer.instance.routes.post("/promptforge/lorebooks/push")
+@PromptServer.instance.routes.post("/samuraiforge/lorebooks/push")
 async def _push(request):
     """Upload a browser-provided zip; used only for a manual file transfer."""
     if not _allowed(request):
@@ -179,7 +179,7 @@ async def _push(request):
     return web.json_response({"written": written, "skipped": skipped})
 
 
-@PromptServer.instance.routes.post("/promptforge/lorebooks/sync")
+@PromptServer.instance.routes.post("/samuraiforge/lorebooks/sync")
 async def _sync(request):
     body = await request.json()
     url, key, direction = str(body.get("url") or ""), str(body.get("key") or ""), str(body.get("direction") or "both")
@@ -189,13 +189,13 @@ async def _sync(request):
     report = {"pulled": [], "pushed": [], "skipped": []}
     try:
         if direction in ("both", "pull"):
-            data = await _fetch(url + "/promptforge/lorebooks/download", key)
+            data = await _fetch(url + "/samuraiforge/lorebooks/download", key)
             written, skipped = _merge(data)
             report["pulled"], report["skipped"] = written, skipped
         if direction in ("both", "push"):
             mine = _local_books()
             if mine:
-                result = await _send(url + "/promptforge/lorebooks/import", key, _archive(list(mine)).read())
+                result = await _send(url + "/samuraiforge/lorebooks/import", key, _archive(list(mine)).read())
                 report["pushed"] = result.get("written") or []
     except Exception as error:  # noqa: BLE001 - report the real reason to the page
         import traceback

@@ -4,7 +4,7 @@
   "nodes": [
     {
       "id": 1,
-      "type": "PROMPTFORGE_V2_IMAGE_MODEL",
+      "type": "SAMURAI_V2_IMAGE_MODEL",
       "pos": [
         40,
         40
@@ -53,9 +53,9 @@
       ],
       "title": "Model",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_MODEL",
-        "promptforge_role": "model",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_MODEL",
+        "samuraiforge_role": "model",
+        "samuraiforge_v2_widget_values": {
           "family": "moss_image",
           "model": "<SELECT_DIFFUSION_MODEL>",
           "clip": "<SELECT_TEXT_ENCODER>",
@@ -64,7 +64,7 @@
           "optimize_for": "balanced",
           "clip_device": "default"
         },
-        "promptforgeProfileAuto": false
+        "samuraiforgeProfileAuto": false
       },
       "widgets_values": [
         "moss_image",
@@ -80,7 +80,7 @@
     },
     {
       "id": 2,
-      "type": "PROMPTFORGE_V2_LORA_STACK",
+      "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
         440,
         40
@@ -117,7 +117,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             3
@@ -151,9 +151,9 @@
       ],
       "title": "Loras",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_LORA_STACK",
-        "promptforge_role": "loras",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_LORA_STACK",
+        "samuraiforge_role": "loras",
+        "samuraiforge_v2_widget_values": {
           "loras": "{\"filter\":\"all\",\"items\":[]}",
           "layer_controls": "auto",
           "seed": 0,
@@ -177,7 +177,7 @@
     },
     {
       "id": 3,
-      "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+      "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
         40,
         856
@@ -223,9 +223,9 @@
       ],
       "title": "Format",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_FORMAT",
-        "promptforge_role": "format",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_FORMAT",
+        "samuraiforge_role": "format",
+        "samuraiforge_v2_widget_values": {
           "sizing": "megapixels",
           "preset": "krea square 1024x1024",
           "aspect": "4:3",
@@ -258,7 +258,7 @@
     },
     {
       "id": 5,
-      "type": "PROMPTFORGE_V2_IMAGE_PROMPT",
+      "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
         840,
         856
@@ -304,9 +304,9 @@
       ],
       "title": "Prompt",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_PROMPT",
-        "promptforge_role": "prompt",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT",
+        "samuraiforge_role": "prompt",
+        "samuraiforge_v2_widget_values": {
           "source": "raw",
           "text": "",
           "negative": "",
@@ -349,7 +349,7 @@
     },
     {
       "id": 6,
-      "type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
+      "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
       "pos": [
         1960,
         856
@@ -402,9 +402,9 @@
       ],
       "title": "Prompt Writer",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
-        "promptforge_role": "prompt_writer",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
+        "samuraiforge_role": "prompt_writer",
+        "samuraiforge_v2_widget_values": {
           "writer_preset": "auto",
           "seed": 1,
           "max_tokens": 4096,
@@ -458,7 +458,7 @@
     },
     {
       "id": 7,
-      "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
+      "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
         40,
         2260
@@ -504,9 +504,9 @@
       ],
       "title": "Prompt Review",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_INSPECT",
-        "promptforge_role": "prompt_review",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_PROMPT_INSPECT",
+        "samuraiforge_role": "prompt_review",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#4a7a35",
@@ -514,7 +514,7 @@
     },
     {
       "id": 8,
-      "type": "PROMPTFORGE_V2_IMAGE_ENCODE",
+      "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
         440,
         2700
@@ -600,9 +600,9 @@
       ],
       "title": "Encode",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_ENCODE",
-        "promptforge_role": "encode",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_ENCODE",
+        "samuraiforge_role": "encode",
+        "samuraiforge_v2_widget_values": {
           "task": "t2i",
           "clip_skip": -1,
           "pipe_format": true,
@@ -624,7 +624,7 @@
     },
     {
       "id": 9,
-      "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+      "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
         40,
         2700
@@ -654,7 +654,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             9
@@ -664,9 +664,9 @@
       ],
       "title": "Sampling Settings",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
-        "promptforge_role": "sampling_first",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
+        "samuraiforge_role": "sampling_first",
+        "samuraiforge_v2_widget_values": {
           "seed": 0,
           "steps": 8,
           "cfg": 1.0,
@@ -713,7 +713,7 @@
     },
     {
       "id": 10,
-      "type": "PROMPTFORGE_V2_IMAGE_SAMPLE",
+      "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
         840,
         2700
@@ -787,9 +787,9 @@
       ],
       "title": "Sample",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLE",
-        "promptforge_role": "sample_first",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLE",
+        "samuraiforge_role": "sample_first",
+        "samuraiforge_v2_widget_values": {
           "pipe_settings": true,
           "steps": 10,
           "cfg": 1.0,
@@ -811,7 +811,7 @@
     },
     {
       "id": 11,
-      "type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
+      "type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
       "pos": [
         1240,
         2700
@@ -857,9 +857,9 @@
       ],
       "title": "Latent Upscale",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
-        "promptforge_role": "latent_upscale",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
+        "samuraiforge_role": "latent_upscale",
+        "samuraiforge_v2_widget_values": {
           "method": "SesquiLSR Flux 2",
           "scale": 1.41,
           "enabled": false,
@@ -880,7 +880,7 @@
     },
     {
       "id": 12,
-      "type": "PROMPTFORGE_V2_IMAGE_DECODE",
+      "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
         2040,
         2700
@@ -933,9 +933,9 @@
       ],
       "title": "Decode",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_DECODE",
-        "promptforge_role": "decode",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_IMAGE_DECODE",
+        "samuraiforge_role": "decode",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#7a3b8a",
@@ -943,7 +943,7 @@
     },
     {
       "id": 13,
-      "type": "PROMPTFORGE_V2_IMAGE_SAVE",
+      "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
         40,
         3562
@@ -989,15 +989,15 @@
       ],
       "title": "Save Image",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAVE",
-        "promptforge_role": "save_image",
-        "promptforge_v2_widget_values": {
-          "filename_prefix": "PromptForge/moss_t2i",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAVE",
+        "samuraiforge_role": "save_image",
+        "samuraiforge_v2_widget_values": {
+          "filename_prefix": "Samurai Forge/moss_t2i",
           "save": true
         }
       },
       "widgets_values": [
-        "PromptForge/moss_t2i",
+        "Samurai Forge/moss_t2i",
         true
       ],
       "color": "#3b7a8a",
@@ -1005,7 +1005,7 @@
     },
     {
       "id": 14,
-      "type": "PROMPTFORGE_V2_PRESETS",
+      "type": "SAMURAI_V2_PRESETS",
       "pos": [
         1160,
         3562
@@ -1028,7 +1028,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             17
@@ -1038,9 +1038,9 @@
       ],
       "title": "Presets",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PRESETS",
-        "promptforge_role": "presets",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_PRESETS",
+        "samuraiforge_role": "presets",
+        "samuraiforge_v2_widget_values": {
           "preset_name": "",
           "presets": "{\"schema_version\":2,\"presets\":{}}",
           "include_text": false
@@ -1057,7 +1057,7 @@
     },
     {
       "id": 15,
-      "type": "PROMPTFORGE_V2_RUN_INSPECT",
+      "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
         1640,
         3562
@@ -1080,7 +1080,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [],
           "slot_index": 0
@@ -1094,9 +1094,9 @@
       ],
       "title": "Run Inspect",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_RUN_INSPECT",
-        "promptforge_role": "run_inspect",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_RUN_INSPECT",
+        "samuraiforge_role": "run_inspect",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#3b7a8a",
@@ -1104,7 +1104,7 @@
     },
     {
       "id": 16,
-      "type": "PROMPTFORGE_V2_IMAGE_REFINE",
+      "type": "SAMURAI_V2_IMAGE_REFINE",
       "pos": [
         1640,
         2700
@@ -1154,7 +1154,7 @@
       ],
       "title": "Refine",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFINE"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_REFINE"
       },
       "widgets_values": [],
       "color": "#7a3b8a",
@@ -1162,7 +1162,7 @@
     },
     {
       "id": 17,
-      "type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+      "type": "SAMURAI_V2_IMAGE_COMPARE",
       "pos": [
         540,
         3562
@@ -1194,7 +1194,7 @@
       ],
       "title": "Compare",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_COMPARE"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_COMPARE"
       },
       "widgets_values": [
         ""
@@ -1212,7 +1212,7 @@
       "outputs": [],
       "title": "How to use this workflow",
       "properties": {
-        "promptforge_guide": true
+        "samuraiforge_guide": true
       },
       "color": "#432",
       "bgcolor": "#653",
@@ -1230,7 +1230,7 @@
     },
     {
       "id": 19,
-      "type": "PROMPTFORGE_V2_LOREBOOK",
+      "type": "SAMURAI_V2_LOREBOOK",
       "pos": [
         1520,
         856
@@ -1277,7 +1277,7 @@
     },
     {
       "id": 20,
-      "type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
+      "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
         440,
         856
@@ -1314,7 +1314,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE"
+        "Node name for S&R": "SAMURAI_V2_PROMPT_WRITER_REFERENCE"
       },
       "widgets_values": [
         "",
@@ -1516,7 +1516,7 @@
         30
       ]
     },
-    "promptforge_v2": {
+    "samuraiforge_v2": {
       "template": "moss_t2i",
       "blank": true,
       "family": "moss_image",

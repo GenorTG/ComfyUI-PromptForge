@@ -94,7 +94,7 @@ def _preview_png(filename, settings, checkpoint):
     return buffer.getvalue()
 
 
-@PromptServer.instance.routes.post("/promptforge/v2/focus-preview")
+@PromptServer.instance.routes.post("/samuraiforge/v2/focus-preview")
 async def focus_preview(request):
     body = await request.json()
     if PromptServer.instance.prompt_queue.get_current_queue()[0]:

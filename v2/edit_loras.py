@@ -56,10 +56,10 @@ def ensure(family, mode):
         target.mkdir(parents=True, exist_ok=True)
         try:
             from huggingface_hub import hf_hub_download
-            print(f"[PromptForge] the edit mode needs {name}; fetching it from HuggingFace ({repo}).", flush=True)
+            print(f"[Samurai Forge] the edit mode needs {name}; fetching it from HuggingFace ({repo}).", flush=True)
             hf_hub_download(repo_id=repo, filename=filename, local_dir=target)
         except Exception as error:
-            print(f"[PromptForge] could not fetch {name}: {error}", flush=True)
+            print(f"[Samurai Forge] could not fetch {name}: {error}", flush=True)
             broken.append(name)
             continue
         folder_paths.cache_helper.clear()

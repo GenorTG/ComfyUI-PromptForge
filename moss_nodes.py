@@ -1,4 +1,4 @@
-"""PromptForge wrappers for the core nodes the image workflows need."""
+"""Samurai Forge wrappers for the core nodes the image workflows need."""
 import json
 
 import nodes as comfy_nodes
@@ -8,9 +8,9 @@ from comfy_extras.nodes_post_processing import ImageScaleToTotalPixels
 from comfy_extras.nodes_moss_image import TextEncodeMOSSImageEdit
 
 
-class PROMPTFORGE_TextEncode:
+class SAMURAI_TextEncode:
     """Positive and negative text in one node, so a workflow needs one encode instead of two."""
-    CATEGORY = "🔮 PromptForge/Prompts"
+    CATEGORY = "🔮 Samurai Forge/Prompts"
     RETURN_TYPES = ("CONDITIONING", "CONDITIONING")
     RETURN_NAMES = ("POSITIVE", "NEGATIVE")
     FUNCTION = "encode"
@@ -30,9 +30,9 @@ class PROMPTFORGE_TextEncode:
         return encoder.encode(clip, text)[0], encoder.encode(clip, negative)[0]
 
 
-class PROMPTFORGE_MossEditEncode:
+class SAMURAI_MossEditEncode:
     """MOSS edit conditioning for both CFG passes: the prompt and the negative share the reference images."""
-    CATEGORY = "🔮 PromptForge/Prompts"
+    CATEGORY = "🔮 Samurai Forge/Prompts"
     RETURN_TYPES = ("CONDITIONING", "CONDITIONING")
     RETURN_NAMES = ("POSITIVE", "NEGATIVE")
     FUNCTION = "encode"
@@ -65,9 +65,9 @@ class PROMPTFORGE_MossEditEncode:
         return positive, negative_out
 
 
-class PROMPTFORGE_KreaEditEncode:
+class SAMURAI_KreaEditEncode:
     """Grounded Krea edit positive and negative in one node; both see the source image."""
-    CATEGORY = "🔮 PromptForge/Prompts"
+    CATEGORY = "🔮 Samurai Forge/Prompts"
     RETURN_TYPES = ("CONDITIONING", "CONDITIONING")
     RETURN_NAMES = ("POSITIVE", "NEGATIVE")
     FUNCTION = "encode"
@@ -95,9 +95,9 @@ class PROMPTFORGE_KreaEditEncode:
         return positive, negative_out
 
 
-class PROMPTFORGE_PromptLibrary:
+class SAMURAI_PromptLibrary:
     """A saved prompt you can switch quickly; the bar comes from the browser side."""
-    CATEGORY = "🔮 PromptForge/Prompts"
+    CATEGORY = "🔮 Samurai Forge/Prompts"
     RETURN_TYPES = ("STRING",)
     FUNCTION = "get"
 
@@ -116,9 +116,9 @@ EDIT_LORAS = {
 }
 
 
-class PROMPTFORGE_EditLora:
+class SAMURAI_EditLora:
     """The one edit LoRA of a family, fixed by name; only strength and an off switch can change."""
-    CATEGORY = "🔮 PromptForge/Prompts"
+    CATEGORY = "🔮 Samurai Forge/Prompts"
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "apply"
 
@@ -138,13 +138,13 @@ class PROMPTFORGE_EditLora:
             return (model,)
         item = {"name": EDIT_LORAS[family], "on": True, "model": strength, "clip": None, "random": False,
                 "min": 0.6, "max": 1, "group": ""}
-        return (comfy_nodes.NODE_CLASS_MAPPINGS["PROMPTFORGE_LoraLoader"]().load(
+        return (comfy_nodes.NODE_CLASS_MAPPINGS["SAMURAI_LoraLoader"]().load(
             model, json.dumps({"filter": "", "items": [item]}, separators=(",", ":")), 0, True)[0],)
 
 
-class PROMPTFORGE_KreaNAG:
+class SAMURAI_KreaNAG:
     """Krea2 text-to-image NAG as a model patch, with an off switch."""
-    CATEGORY = "🔮 PromptForge/Sampling"
+    CATEGORY = "🔮 Samurai Forge/Sampling"
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "patch"
 
@@ -172,9 +172,9 @@ class PROMPTFORGE_KreaNAG:
             model, nag_negative, phi, tau, alpha, 1000.0, 0.0)
 
 
-class PROMPTFORGE_KreaEditModelPatch:
+class SAMURAI_KreaEditModelPatch:
     """Krea2 edit source patch; the same node can also apply NAG to the negative prompt."""
-    CATEGORY = "🔮 PromptForge/Sampling"
+    CATEGORY = "🔮 Samurai Forge/Sampling"
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "patch"
 
@@ -220,8 +220,8 @@ class PROMPTFORGE_KreaEditModelPatch:
         return comfy_nodes.NODE_CLASS_MAPPINGS["Krea2EditModelPatch"]().patch(model, source_latent, **rest)
 
 
-class PROMPTFORGE_SkipLayerGuidance:
-    CATEGORY = "🔮 PromptForge/Sampling"
+class SAMURAI_SkipLayerGuidance:
+    CATEGORY = "🔮 Samurai Forge/Sampling"
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "patch"
 
@@ -240,8 +240,8 @@ class PROMPTFORGE_SkipLayerGuidance:
         return SkipLayerGuidanceDiTSimple.execute(model, start_percent, end_percent, "", single_layers).result
 
 
-class PROMPTFORGE_ImageScale:
-    CATEGORY = "🔮 PromptForge/Load"
+class SAMURAI_ImageScale:
+    CATEGORY = "🔮 Samurai Forge/Load"
     RETURN_TYPES = ("IMAGE", "INT", "INT")
     RETURN_NAMES = ("IMAGE", "WIDTH", "HEIGHT")
     FUNCTION = "scale"
@@ -262,8 +262,8 @@ class PROMPTFORGE_ImageScale:
         return (out, int(out.shape[2]), int(out.shape[1]))
 
 
-class PROMPTFORGE_VAEDecode:
-    CATEGORY = "🔮 PromptForge/Load"
+class SAMURAI_VAEDecode:
+    CATEGORY = "🔮 Samurai Forge/Load"
     RETURN_TYPES = ("IMAGE",)
     FUNCTION = "decode"
 
@@ -275,45 +275,45 @@ class PROMPTFORGE_VAEDecode:
         return comfy_nodes.VAEDecode().decode(vae, samples)
 
 
-class PROMPTFORGE_SaveImage:
-    CATEGORY = "🔮 PromptForge/Load"
+class SAMURAI_SaveImage:
+    CATEGORY = "🔮 Samurai Forge/Load"
     RETURN_TYPES = ()
     OUTPUT_NODE = True
     FUNCTION = "save"
 
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"images": ("IMAGE",), "filename_prefix": ("STRING", {"default": "PromptForge/image"})},
+        return {"required": {"images": ("IMAGE",), "filename_prefix": ("STRING", {"default": "Samurai Forge/image"})},
                 "optional": {"save": ("BOOLEAN", {"default": True, "label_on": "save file", "label_off": "preview only", "tooltip": "Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."})}}
 
-    def save(self, images, filename_prefix="PromptForge/image", save=True):
+    def save(self, images, filename_prefix="Samurai Forge/image", save=True):
         saver = comfy_nodes.NODE_CLASS_MAPPINGS["SaveImage" if save else "PreviewImage"]()
         return saver.save_images(images, filename_prefix=filename_prefix)
 
 
 NODE_CLASS_MAPPINGS = {
-    "PROMPTFORGE_TextEncode": PROMPTFORGE_TextEncode,
-    "PROMPTFORGE_MossEditEncode": PROMPTFORGE_MossEditEncode,
-    "PROMPTFORGE_KreaEditEncode": PROMPTFORGE_KreaEditEncode,
-    "PROMPTFORGE_PromptLibrary": PROMPTFORGE_PromptLibrary,
-    "PROMPTFORGE_EditLora": PROMPTFORGE_EditLora,
-    "PROMPTFORGE_KreaNAG": PROMPTFORGE_KreaNAG,
-    "PROMPTFORGE_KreaEditModelPatch": PROMPTFORGE_KreaEditModelPatch,
-    "PROMPTFORGE_SkipLayerGuidance": PROMPTFORGE_SkipLayerGuidance,
-    "PROMPTFORGE_ImageScale": PROMPTFORGE_ImageScale,
-    "PROMPTFORGE_VAEDecode": PROMPTFORGE_VAEDecode,
-    "PROMPTFORGE_SaveImage": PROMPTFORGE_SaveImage,
+    "SAMURAI_TextEncode": SAMURAI_TextEncode,
+    "SAMURAI_MossEditEncode": SAMURAI_MossEditEncode,
+    "SAMURAI_KreaEditEncode": SAMURAI_KreaEditEncode,
+    "SAMURAI_PromptLibrary": SAMURAI_PromptLibrary,
+    "SAMURAI_EditLora": SAMURAI_EditLora,
+    "SAMURAI_KreaNAG": SAMURAI_KreaNAG,
+    "SAMURAI_KreaEditModelPatch": SAMURAI_KreaEditModelPatch,
+    "SAMURAI_SkipLayerGuidance": SAMURAI_SkipLayerGuidance,
+    "SAMURAI_ImageScale": SAMURAI_ImageScale,
+    "SAMURAI_VAEDecode": SAMURAI_VAEDecode,
+    "SAMURAI_SaveImage": SAMURAI_SaveImage,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "PROMPTFORGE_TextEncode": "PromptForge Text Encode",
-    "PROMPTFORGE_MossEditEncode": "PromptForge MOSS Edit Encode",
-    "PROMPTFORGE_KreaEditEncode": "PromptForge Krea Edit Encode",
-    "PROMPTFORGE_PromptLibrary": "PromptForge Prompt Library",
-    "PROMPTFORGE_EditLora": "PromptForge Edit LoRA",
-    "PROMPTFORGE_KreaNAG": "PromptForge Krea NAG",
-    "PROMPTFORGE_KreaEditModelPatch": "PromptForge Krea Edit Model Patch",
-    "PROMPTFORGE_SkipLayerGuidance": "PromptForge Skip Layer Guidance",
-    "PROMPTFORGE_ImageScale": "PromptForge Image Scale",
-    "PROMPTFORGE_VAEDecode": "PromptForge VAE Decode",
-    "PROMPTFORGE_SaveImage": "PromptForge Save Image",
+    "SAMURAI_TextEncode": "Samurai Forge Text Encode",
+    "SAMURAI_MossEditEncode": "Samurai Forge MOSS Edit Encode",
+    "SAMURAI_KreaEditEncode": "Samurai Forge Krea Edit Encode",
+    "SAMURAI_PromptLibrary": "Samurai Forge Prompt Library",
+    "SAMURAI_EditLora": "Samurai Forge Edit LoRA",
+    "SAMURAI_KreaNAG": "Samurai Forge Krea NAG",
+    "SAMURAI_KreaEditModelPatch": "Samurai Forge Krea Edit Model Patch",
+    "SAMURAI_SkipLayerGuidance": "Samurai Forge Skip Layer Guidance",
+    "SAMURAI_ImageScale": "Samurai Forge Image Scale",
+    "SAMURAI_VAEDecode": "Samurai Forge VAE Decode",
+    "SAMURAI_SaveImage": "Samurai Forge Save Image",
 }

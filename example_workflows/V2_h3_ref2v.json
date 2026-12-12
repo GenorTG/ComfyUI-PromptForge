@@ -4,7 +4,7 @@
   "nodes": [
     {
       "id": 1,
-      "type": "PROMPTFORGE_V2_H3_MODEL",
+      "type": "SAMURAI_V2_H3_MODEL",
       "pos": [
         40,
         40
@@ -67,9 +67,9 @@
       ],
       "title": "Model",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_MODEL",
-        "promptforge_role": "model",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_MODEL",
+        "samuraiforge_role": "model",
+        "samuraiforge_v2_widget_values": {
           "model_name": "<SELECT_H3_DIFFUSION_MODEL>",
           "clip_name": "<SELECT_H3_TEXT_ENCODER>",
           "vae_name": "<SELECT_H3_VIDEO_VAE>",
@@ -96,7 +96,7 @@
     },
     {
       "id": 2,
-      "type": "PROMPTFORGE_V2_LORA_STACK",
+      "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
         440,
         40
@@ -133,7 +133,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             5
@@ -167,9 +167,9 @@
       ],
       "title": "Loras",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_LORA_STACK",
-        "promptforge_role": "loras",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_LORA_STACK",
+        "samuraiforge_role": "loras",
+        "samuraiforge_v2_widget_values": {
           "loras": "{\"filter\":\"all\",\"items\":[]}",
           "layer_controls": "auto",
           "seed": 0,
@@ -193,7 +193,7 @@
     },
     {
       "id": 3,
-      "type": "PROMPTFORGE_V2_PERFORMANCE",
+      "type": "SAMURAI_V2_PERFORMANCE",
       "pos": [
         40,
         3620
@@ -223,7 +223,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             6
@@ -239,9 +239,9 @@
       ],
       "title": "Performance",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PERFORMANCE",
-        "promptforge_role": "performance",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_PERFORMANCE",
+        "samuraiforge_role": "performance",
+        "samuraiforge_v2_widget_values": {
           "attention": "as loaded",
           "ffn_chunks": 2,
           "sparse_attention": false,
@@ -267,7 +267,7 @@
     },
     {
       "id": 4,
-      "type": "PROMPTFORGE_V2_PREVIEW_SETTINGS",
+      "type": "SAMURAI_V2_PREVIEW_SETTINGS",
       "pos": [
         440,
         3620
@@ -297,7 +297,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             7
@@ -307,9 +307,9 @@
       ],
       "title": "Preview",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PREVIEW_SETTINGS",
-        "promptforge_role": "preview",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_PREVIEW_SETTINGS",
+        "samuraiforge_role": "preview",
+        "samuraiforge_v2_widget_values": {
           "enabled": true,
           "max_resolution": 512,
           "preview_frames": 4,
@@ -332,7 +332,7 @@
     },
     {
       "id": 5,
-      "type": "PROMPTFORGE_V2_H3_SPEEDUP",
+      "type": "SAMURAI_V2_H3_SPEEDUP",
       "pos": [
         920,
         3620
@@ -362,7 +362,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             8
@@ -378,9 +378,9 @@
       ],
       "title": "Speedup",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_SPEEDUP",
-        "promptforge_role": "speedup",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_SPEEDUP",
+        "samuraiforge_role": "speedup",
+        "samuraiforge_v2_widget_values": {
           "sol_attention": true,
           "sol_tau": 1.3,
           "sol_start_percent": 0.2,
@@ -406,7 +406,7 @@
     },
     {
       "id": 6,
-      "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+      "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
         40,
         856
@@ -445,9 +445,9 @@
       ],
       "title": "Format",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_FORMAT",
-        "promptforge_role": "format",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_FORMAT",
+        "samuraiforge_role": "format",
+        "samuraiforge_v2_widget_values": {
           "width": 960,
           "height": 544,
           "seconds": 5.0,
@@ -494,7 +494,7 @@
     },
     {
       "id": 7,
-      "type": "PROMPTFORGE_V2_REFERENCES_MANAGER",
+      "type": "SAMURAI_V2_REFERENCES_MANAGER",
       "pos": [
         440,
         856
@@ -517,7 +517,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             3
@@ -527,9 +527,9 @@
       ],
       "title": "Reference Board",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_REFERENCES_MANAGER",
-        "promptforge_role": "reference_board",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_REFERENCES_MANAGER",
+        "samuraiforge_role": "reference_board",
+        "samuraiforge_v2_widget_values": {
           "items": "[]",
           "names": "",
           "extra_video_fps": 24.0,
@@ -548,7 +548,7 @@
     },
     {
       "id": 8,
-      "type": "PROMPTFORGE_V2_H3_REFERENCES",
+      "type": "SAMURAI_V2_H3_REFERENCES",
       "pos": [
         1480,
         856
@@ -599,7 +599,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             4
@@ -609,9 +609,9 @@
       ],
       "title": "References",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_REFERENCES",
-        "promptforge_role": "references",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_REFERENCES",
+        "samuraiforge_role": "references",
+        "samuraiforge_v2_widget_values": {
           "mode": "ref2v",
           "ref_image_size": "match",
           "frame_fit": "match first frame"
@@ -627,7 +627,7 @@
     },
     {
       "id": 10,
-      "type": "PROMPTFORGE_V2_H3_PROMPT",
+      "type": "SAMURAI_V2_H3_PROMPT",
       "pos": [
         40,
         2126
@@ -673,9 +673,9 @@
       ],
       "title": "Prompt",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_PROMPT",
-        "promptforge_role": "prompt",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_PROMPT",
+        "samuraiforge_role": "prompt",
+        "samuraiforge_v2_widget_values": {
           "source": "raw",
           "text": "",
           "negative": "",
@@ -718,7 +718,7 @@
     },
     {
       "id": 11,
-      "type": "PROMPTFORGE_V2_H3_PROMPT_WRITER",
+      "type": "SAMURAI_V2_H3_PROMPT_WRITER",
       "pos": [
         720,
         2126
@@ -771,9 +771,9 @@
       ],
       "title": "Prompt Writer",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_PROMPT_WRITER",
-        "promptforge_role": "prompt_writer",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_PROMPT_WRITER",
+        "samuraiforge_role": "prompt_writer",
+        "samuraiforge_v2_widget_values": {
           "writer_preset": "auto",
           "seed": 1,
           "max_tokens": 4096,
@@ -827,7 +827,7 @@
     },
     {
       "id": 12,
-      "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
+      "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
         1300,
         2126
@@ -873,9 +873,9 @@
       ],
       "title": "Prompt Review",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_INSPECT",
-        "promptforge_role": "prompt_review",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_PROMPT_INSPECT",
+        "samuraiforge_role": "prompt_review",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#4a7a35",
@@ -883,7 +883,7 @@
     },
     {
       "id": 13,
-      "type": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
+      "type": "SAMURAI_V2_H3_SAMPLING_SETTINGS",
       "pos": [
         1320,
         3620
@@ -906,7 +906,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             13
@@ -916,9 +916,9 @@
       ],
       "title": "Sampling First And Refine",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_SAMPLING_SETTINGS",
-        "promptforge_role": "sampling_first_and_refine",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_SAMPLING_SETTINGS",
+        "samuraiforge_role": "sampling_first_and_refine",
+        "samuraiforge_v2_widget_values": {
           "seed": 0,
           "steps": 8,
           "cfg": 1.0,
@@ -953,7 +953,7 @@
     },
     {
       "id": 14,
-      "type": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS",
+      "type": "SAMURAI_V2_H3_UPSCALE_SETTINGS",
       "pos": [
         1720,
         3620
@@ -976,7 +976,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             14
@@ -986,9 +986,9 @@
       ],
       "title": "Upscale Settings",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_UPSCALE_SETTINGS",
-        "promptforge_role": "upscale_settings",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_UPSCALE_SETTINGS",
+        "samuraiforge_role": "upscale_settings",
+        "samuraiforge_v2_widget_values": {
           "upscale_model": "<SELECT_H3_FP32_LATENT_UPSCALER>",
           "enabled": true,
           "mode": "percent simplified",
@@ -1008,7 +1008,7 @@
     },
     {
       "id": 15,
-      "type": "PROMPTFORGE_V2_H3_ENCODE",
+      "type": "SAMURAI_V2_H3_ENCODE",
       "pos": [
         2120,
         3620
@@ -1094,9 +1094,9 @@
       ],
       "title": "Encode",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_ENCODE",
-        "promptforge_role": "encode",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_ENCODE",
+        "samuraiforge_role": "encode",
+        "samuraiforge_v2_widget_values": {
           "clip_skip": -1
         }
       },
@@ -1108,7 +1108,7 @@
     },
     {
       "id": 16,
-      "type": "PROMPTFORGE_V2_H3_SAMPLE",
+      "type": "SAMURAI_V2_H3_SAMPLE",
       "pos": [
         40,
         4190
@@ -1182,9 +1182,9 @@
       ],
       "title": "Sample First",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_SAMPLE",
-        "promptforge_role": "sample_first",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_SAMPLE",
+        "samuraiforge_role": "sample_first",
+        "samuraiforge_v2_widget_values": {
           "pipe_settings": true,
           "steps": 8,
           "cfg": 1.0,
@@ -1208,7 +1208,7 @@
     },
     {
       "id": 17,
-      "type": "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW",
+      "type": "SAMURAI_V2_H3_FIRST_PASS_PREVIEW",
       "pos": [
         440,
         4190
@@ -1231,7 +1231,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             17
@@ -1241,12 +1241,12 @@
       ],
       "title": "First Pass Preview",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW",
-        "promptforge_role": "first_pass_preview",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_FIRST_PASS_PREVIEW",
+        "samuraiforge_role": "first_pass_preview",
+        "samuraiforge_v2_widget_values": {
           "enabled": true,
           "save": true,
-          "filename_prefix": "video/PromptForge/h3_ref2v_first_pass",
+          "filename_prefix": "video/SamuraiForge/h3_ref2v_first_pass",
           "decode_with": "decode vae",
           "show_preview": true,
           "loop_preview": true,
@@ -1256,7 +1256,7 @@
       "widgets_values": [
         true,
         true,
-        "video/PromptForge/h3_ref2v_first_pass",
+        "video/SamuraiForge/h3_ref2v_first_pass",
         "decode vae",
         true,
         true,
@@ -1268,7 +1268,7 @@
     },
     {
       "id": 18,
-      "type": "PROMPTFORGE_V2_H3_LATENT_UPSCALE",
+      "type": "SAMURAI_V2_H3_LATENT_UPSCALE",
       "pos": [
         840,
         4190
@@ -1314,9 +1314,9 @@
       ],
       "title": "Latent Upscale",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_LATENT_UPSCALE",
-        "promptforge_role": "latent_upscale",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_LATENT_UPSCALE",
+        "samuraiforge_role": "latent_upscale",
+        "samuraiforge_v2_widget_values": {
           "enabled": true
         }
       },
@@ -1328,7 +1328,7 @@
     },
     {
       "id": 19,
-      "type": "PROMPTFORGE_V2_H3_REFINE",
+      "type": "SAMURAI_V2_H3_REFINE",
       "pos": [
         1240,
         4190
@@ -1381,9 +1381,9 @@
       ],
       "title": "Sample Refine",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_REFINE",
-        "promptforge_role": "sample_refine",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_REFINE",
+        "samuraiforge_role": "sample_refine",
+        "samuraiforge_v2_widget_values": {
           "enabled": true
         }
       },
@@ -1395,7 +1395,7 @@
     },
     {
       "id": 20,
-      "type": "PROMPTFORGE_V2_H3_DECODE",
+      "type": "SAMURAI_V2_H3_DECODE",
       "pos": [
         1640,
         4190
@@ -1454,9 +1454,9 @@
       ],
       "title": "Decode",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_DECODE",
-        "promptforge_role": "decode",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_DECODE",
+        "samuraiforge_role": "decode",
+        "samuraiforge_v2_widget_values": {
           "tile_size": 256,
           "frames_per_pass": 0,
           "output_device": "auto",
@@ -1481,7 +1481,7 @@
     },
     {
       "id": 21,
-      "type": "PROMPTFORGE_V2_FRAME_INTERPOLATE",
+      "type": "SAMURAI_V2_FRAME_INTERPOLATE",
       "pos": [
         2040,
         4190
@@ -1504,7 +1504,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             21
@@ -1526,9 +1526,9 @@
       ],
       "title": "Optional Rife",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_FRAME_INTERPOLATE",
-        "promptforge_role": "optional_rife",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_FRAME_INTERPOLATE",
+        "samuraiforge_role": "optional_rife",
+        "samuraiforge_v2_widget_values": {
           "enabled": true,
           "multiplier": 2,
           "model_name": "rife_v4.26.safetensors",
@@ -1552,7 +1552,7 @@
     },
     {
       "id": 22,
-      "type": "PROMPTFORGE_V2_VIDEO_CLEANUP",
+      "type": "SAMURAI_V2_VIDEO_CLEANUP",
       "pos": [
         40,
         4746
@@ -1582,7 +1582,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             22
@@ -1598,9 +1598,9 @@
       ],
       "title": "Optional Cleanup",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_VIDEO_CLEANUP",
-        "promptforge_role": "optional_cleanup",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_VIDEO_CLEANUP",
+        "samuraiforge_role": "optional_cleanup",
+        "samuraiforge_v2_widget_values": {
           "enabled": false,
           "denoise": false,
           "denoise_quality": "Ultra",
@@ -1620,7 +1620,7 @@
     },
     {
       "id": 23,
-      "type": "PROMPTFORGE_V2_H3_PREVIEW_SAVE",
+      "type": "SAMURAI_V2_H3_PREVIEW_SAVE",
       "pos": [
         40,
         5140
@@ -1674,11 +1674,11 @@
       ],
       "title": "Save Video",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_H3_PREVIEW_SAVE",
-        "promptforge_role": "save_video",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_H3_PREVIEW_SAVE",
+        "samuraiforge_role": "save_video",
+        "samuraiforge_v2_widget_values": {
           "save": true,
-          "filename_prefix": "video/PromptForge/h3_ref2v_second_pass",
+          "filename_prefix": "video/SamuraiForge/h3_ref2v_second_pass",
           "encoder_preset": "high quality",
           "codec": "h265 (cpu x265)",
           "speed": "slow",
@@ -1697,7 +1697,7 @@
       },
       "widgets_values": [
         true,
-        "video/PromptForge/h3_ref2v_second_pass",
+        "video/SamuraiForge/h3_ref2v_second_pass",
         "high quality",
         "h265 (cpu x265)",
         "slow",
@@ -1718,7 +1718,7 @@
     },
     {
       "id": 24,
-      "type": "PROMPTFORGE_V2_PRESETS",
+      "type": "SAMURAI_V2_PRESETS",
       "pos": [
         540,
         5140
@@ -1741,7 +1741,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [
             24
@@ -1751,9 +1751,9 @@
       ],
       "title": "Presets",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PRESETS",
-        "promptforge_role": "presets",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_PRESETS",
+        "samuraiforge_role": "presets",
+        "samuraiforge_v2_widget_values": {
           "preset_name": "",
           "presets": "{\"schema_version\":2,\"presets\":{}}",
           "include_text": false
@@ -1770,7 +1770,7 @@
     },
     {
       "id": 25,
-      "type": "PROMPTFORGE_V2_RUN_INSPECT",
+      "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
         1020,
         5140
@@ -1793,7 +1793,7 @@
       ],
       "outputs": [
         {
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "type": "PROMPTFORGE_V2_PIPE",
           "links": [],
           "slot_index": 0
@@ -1807,9 +1807,9 @@
       ],
       "title": "Run Inspect",
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_RUN_INSPECT",
-        "promptforge_role": "run_inspect",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_RUN_INSPECT",
+        "samuraiforge_role": "run_inspect",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#3b7a8a",
@@ -1825,7 +1825,7 @@
       "outputs": [],
       "title": "How to use this workflow",
       "properties": {
-        "promptforge_guide": true
+        "samuraiforge_guide": true
       },
       "color": "#432",
       "bgcolor": "#653",
@@ -1838,12 +1838,12 @@
         426
       ],
       "widgets_values": [
-        "# MiniMax H3: from references\nAdd pictures, videos and voices on the **Reference Board**, name them, and refer to those names in **Prompt**. A scene picture competes with the people for the position; describing the place in words is safer.\n\n\n## Settings that work (MiniMax H3)\nChoosing a checkpoint on **Video Model** fills these in.\n\n| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |\n|---|---|---|---|---|\n| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |\n| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |\n| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |\n\n- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.\n- Check the first pass on **First Pass Preview** before paying for the second.\n- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.\n- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+        "# MiniMax H3: from references\nAdd pictures, videos and voices on the **Reference Board**, name them, and refer to those names in **Prompt**. A scene picture competes with the people for the position; describing the place in words is safer.\n\n\n## Settings that work (MiniMax H3)\nChoosing a checkpoint on **Video Model** fills these in.\n\n| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |\n|---|---|---|---|---|\n| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |\n| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |\n| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |\n\n- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.\n- Check the first pass on **First Pass Preview** before paying for the second.\n- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.\n- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `\u25b82` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
       ]
     },
     {
       "id": 27,
-      "type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
+      "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
         1880,
         856
@@ -1880,7 +1880,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE"
+        "Node name for S&R": "SAMURAI_V2_PROMPT_WRITER_REFERENCE"
       },
       "widgets_values": [
         "",
@@ -2138,7 +2138,7 @@
         30
       ]
     },
-    "promptforge_v2": {
+    "samuraiforge_v2": {
       "template": "h3_ref2v",
       "blank": true,
       "family": "h3",

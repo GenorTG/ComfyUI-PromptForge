@@ -1,8 +1,8 @@
 """LoRAs the prompt writer may add on its own: what each one does, when it fits, and how strong.
 
-Every entry is stored in a sidecar next to its LoRA (`<file>.promptforge.json`), so it travels with the file.
+Every entry is stored in a sidecar next to its LoRA (`<file>.samuraiforge.json`), so it travels with the file.
 The sidecar keeps the file's sha256 and size, so an entry finds its LoRA again after a move, a rename or a re-download.
-Nothing is offered unless its entry is switched on. PromptForge's own data folder keeps the list for LoRAs outside
+Nothing is offered unless its entry is switched on. Samurai Forge's own data folder keeps the list for LoRAs outside
 every lora folder.
 """
 import hashlib
@@ -16,7 +16,7 @@ from server import PromptServer
 
 from .. import data_store, lora_loader
 
-SUFFIX = ".promptforge.json"
+SUFFIX = ".samuraiforge.json"
 LEGACY = data_store.path("auto_loras.json")
 FAMILIES = {"krea2": "Krea 2", "moss_image": "MOSS Image", "minimax_image": "MiniMax H3 Image", "anima": "Anima", "minimax_h3": "MiniMax H3"}
 TRIGGER_SOURCES = ("own words", "own words and metadata", "metadata only", "none")
@@ -298,14 +298,14 @@ def block(family):
 routes = PromptServer.instance.routes
 
 
-@routes.get("/promptforge/v2/auto-loras")
+@routes.get("/samuraiforge/v2/auto-loras")
 async def _list(request):
     family = request.query.get("family", "")
     listed = entries(family)
     return web.json_response({"families": FAMILIES, "entries": listed, "available": available(family)})
 
 
-@routes.post("/promptforge/v2/auto-loras")
+@routes.post("/samuraiforge/v2/auto-loras")
 async def _save(request):
     body = await request.json()
     try:
@@ -315,7 +315,7 @@ async def _save(request):
     return web.json_response({"entry": entry})
 
 
-@routes.post("/promptforge/v2/auto-loras/bulk")
+@routes.post("/samuraiforge/v2/auto-loras/bulk")
 async def _bulk(request):
     """Delete, offer or withdraw several entries at once; everything else on them stays as it is."""
     body = await request.json()
@@ -332,7 +332,7 @@ async def _bulk(request):
     return web.json_response({"done": done})
 
 
-@routes.delete("/promptforge/v2/auto-loras")
+@routes.delete("/samuraiforge/v2/auto-loras")
 async def _delete(request):
     if not delete(request.query.get("name", "")):
         return web.json_response({"error": "No such entry."}, status=404)

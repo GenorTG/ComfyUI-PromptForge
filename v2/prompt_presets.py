@@ -1,4 +1,4 @@
-"""Saved presets of the V2 Prompt node, one pool per prompt source, in user/promptforge/prompt_presets.json.
+"""Saved presets of the V2 Prompt node, one pool per prompt source, in user/samuraiforge/prompt_presets.json.
 
 The first read takes over the older single ideas list (ideas.json, still used by the legacy H3 panel) and sorts it by source.
 """
@@ -59,13 +59,13 @@ def _error(message):
     return web.json_response({"error": message}, status=400)
 
 
-@PromptServer.instance.routes.get("/promptforge/v2/prompt-presets")
+@PromptServer.instance.routes.get("/samuraiforge/v2/prompt-presets")
 async def _list(request):
     pool = request.query.get("pool", "")
     return web.json_response(read()[pool]) if pool in POOLS else _error("unknown pool")
 
 
-@PromptServer.instance.routes.post("/promptforge/v2/prompt-presets")
+@PromptServer.instance.routes.post("/samuraiforge/v2/prompt-presets")
 async def _save(request):
     body = await request.json()
     pool, name, data = body.get("pool"), str(body.get("name", "")).strip(), body.get("data")
@@ -74,7 +74,7 @@ async def _save(request):
     return web.json_response(change(pool, name, data))
 
 
-@PromptServer.instance.routes.delete("/promptforge/v2/prompt-presets")
+@PromptServer.instance.routes.delete("/samuraiforge/v2/prompt-presets")
 async def _delete(request):
     pool = request.query.get("pool", "")
     return web.json_response(change(pool, request.query.get("name", ""))) if pool in POOLS else _error("unknown pool")

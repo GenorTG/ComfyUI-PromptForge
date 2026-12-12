@@ -6,7 +6,7 @@
   "nodes": [
     {
       "id": 1,
-      "type": "PROMPTFORGE_V2_IMAGE_MODEL",
+      "type": "SAMURAI_V2_IMAGE_MODEL",
       "pos": [
         40,
         40
@@ -251,11 +251,11 @@
       ],
       "title": "Model",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_MODEL",
-        "promptforge_role": "model",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_MODEL",
+        "samuraiforge_role": "model",
+        "samuraiforge_v2_widget_values": {
           "family": "krea2",
           "model": "<SELECT_DIFFUSION_MODEL>",
           "clip": "<SELECT_TEXT_ENCODER>",
@@ -270,7 +270,7 @@
           "edit_lora": "auto",
           "profile": ""
         },
-        "promptforgeProfileAuto": false
+        "samuraiforgeProfileAuto": false
       },
       "widgets_values": [
         "krea2",
@@ -307,7 +307,7 @@
     },
     {
       "id": 2,
-      "type": "PROMPTFORGE_V2_LORA_STACK",
+      "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
         440,
         40
@@ -486,9 +486,9 @@
           "color_on": null,
           "dir": null,
           "label": null,
-          "localized_name": "PROMPTFORGE_V2_PIPE",
+          "localized_name": "SAMURAI_V2_PIPE",
           "locked": null,
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "nameLocked": null,
           "removable": null,
           "shape": null,
@@ -566,11 +566,11 @@
       ],
       "title": "Loras",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_LORA_STACK",
-        "promptforge_role": "loras",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_LORA_STACK",
+        "samuraiforge_role": "loras",
+        "samuraiforge_v2_widget_values": {
           "loras": "{\"filter\":\"all\",\"items\":[{\"name\":\"Krea 2/tool/krea2_identity_edit_v2.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1},{\"name\":\"Krea 2/tool/krea2_general_edit_v2.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1}]}",
           "layer_controls": "auto",
           "seed": 0,
@@ -604,7 +604,7 @@
     },
     {
       "id": 3,
-      "type": "PROMPTFORGE_V2_SINGLE_LORA",
+      "type": "SAMURAI_V2_SINGLE_LORA",
       "pos": [
         1459,
         40
@@ -781,9 +781,9 @@
           "color_on": null,
           "dir": null,
           "label": null,
-          "localized_name": "PROMPTFORGE_V2_PIPE",
+          "localized_name": "SAMURAI_V2_PIPE",
           "locked": null,
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "nameLocked": null,
           "removable": null,
           "shape": null,
@@ -829,11 +829,11 @@
       ],
       "title": "Edit Lora",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_SINGLE_LORA",
-        "promptforge_role": "edit_lora",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_SINGLE_LORA",
+        "samuraiforge_role": "edit_lora",
+        "samuraiforge_v2_widget_values": {
           "lora_name": "Krea 2/tool/krea2_identity_edit_v2.safetensors",
           "enabled": true,
           "model_strength": 1,
@@ -863,7 +863,7 @@
     },
     {
       "id": 4,
-      "type": "PROMPTFORGE_V2_IMAGE_FORMAT",
+      "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
         40,
         856
@@ -1160,11 +1160,11 @@
       ],
       "title": "Format",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_FORMAT",
-        "promptforge_role": "format",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_FORMAT",
+        "samuraiforge_role": "format",
+        "samuraiforge_v2_widget_values": {
           "sizing": "megapixels",
           "preset": "krea square 1024x1024",
           "aspect": "4:3",
@@ -1211,7 +1211,7 @@
     },
     {
       "id": 8,
-      "type": "PROMPTFORGE_V2_KREA_EDIT_PREPARE",
+      "type": "SAMURAI_V2_KREA_EDIT_PREPARE",
       "pos": [
         1480,
         856
@@ -1454,11 +1454,11 @@
       ],
       "title": "Edit Prepare",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_KREA_EDIT_PREPARE",
-        "promptforge_role": "edit_prepare",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_KREA_EDIT_PREPARE",
+        "samuraiforge_role": "edit_prepare",
+        "samuraiforge_v2_widget_values": {
           "grounding_px": 768,
           "crop_to_mask": false,
           "fit_mode": "fit",
@@ -1491,7 +1491,7 @@
     },
     {
       "id": 10,
-      "type": "PROMPTFORGE_V2_IMAGE_PROMPT",
+      "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
         40,
         1968
@@ -1866,11 +1866,11 @@
       ],
       "title": "Prompt",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_PROMPT",
-        "promptforge_role": "prompt",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT",
+        "samuraiforge_role": "prompt",
+        "samuraiforge_v2_widget_values": {
           "source": "raw",
           "text": "change her jacket to a red leather jacket",
           "negative": "",
@@ -1943,7 +1943,7 @@
     },
     {
       "id": 11,
-      "type": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
+      "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
       "pos": [
         1160,
         1968
@@ -2438,11 +2438,11 @@
       ],
       "title": "Prompt Writer",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_PROMPT_WRITER",
-        "promptforge_role": "prompt_writer",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
+        "samuraiforge_role": "prompt_writer",
+        "samuraiforge_v2_widget_values": {
           "writer_preset": "auto",
           "seed": 1,
           "max_tokens": 4096,
@@ -2521,7 +2521,7 @@
     },
     {
       "id": 12,
-      "type": "PROMPTFORGE_V2_PROMPT_INSPECT",
+      "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
         1740,
         1968
@@ -2606,11 +2606,11 @@
       ],
       "title": "Prompt Review",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_INSPECT",
-        "promptforge_role": "prompt_review",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_PROMPT_INSPECT",
+        "samuraiforge_role": "prompt_review",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [
         "",
@@ -2625,7 +2625,7 @@
     },
     {
       "id": 13,
-      "type": "PROMPTFORGE_V2_IMAGE_ENCODE",
+      "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
         440,
         3462
@@ -2914,11 +2914,11 @@
       ],
       "title": "Encode",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_ENCODE",
-        "promptforge_role": "encode",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_ENCODE",
+        "samuraiforge_role": "encode",
+        "samuraiforge_v2_widget_values": {
           "task": "edit",
           "clip_skip": -1,
           "pipe_format": true,
@@ -2948,7 +2948,7 @@
     },
     {
       "id": 14,
-      "type": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
+      "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
         40,
         3462
@@ -3415,9 +3415,9 @@
           "color_on": null,
           "dir": null,
           "label": null,
-          "localized_name": "PROMPTFORGE_V2_PIPE",
+          "localized_name": "SAMURAI_V2_PIPE",
           "locked": null,
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "nameLocked": null,
           "removable": null,
           "shape": null,
@@ -3431,11 +3431,11 @@
       ],
       "title": "Sampling Settings",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLING_SETTINGS",
-        "promptforge_role": "sampling_first",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
+        "samuraiforge_role": "sampling_first",
+        "samuraiforge_v2_widget_values": {
           "seed": 0,
           "steps": 10,
           "cfg": 1,
@@ -3513,7 +3513,7 @@
     },
     {
       "id": 15,
-      "type": "PROMPTFORGE_V2_IMAGE_SAMPLE",
+      "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
         840,
         3462
@@ -3770,11 +3770,11 @@
       ],
       "title": "Sample",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAMPLE",
-        "promptforge_role": "sample_first",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLE",
+        "samuraiforge_role": "sample_first",
+        "samuraiforge_v2_widget_values": {
           "pipe_settings": true,
           "steps": 10,
           "cfg": 1,
@@ -3804,7 +3804,7 @@
     },
     {
       "id": 16,
-      "type": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
+      "type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
       "pos": [
         1240,
         3462
@@ -3979,11 +3979,11 @@
       ],
       "title": "Latent Upscale",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_LATENT_UPSCALE",
-        "promptforge_role": "latent_upscale",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
+        "samuraiforge_role": "latent_upscale",
+        "samuraiforge_v2_widget_values": {
           "method": "SesquiLSR Wan 2.1",
           "scale": 1.41,
           "enabled": false,
@@ -4011,7 +4011,7 @@
     },
     {
       "id": 17,
-      "type": "PROMPTFORGE_V2_IMAGE_DECODE",
+      "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
         2040,
         3462
@@ -4130,11 +4130,11 @@
       ],
       "title": "Decode",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_DECODE",
-        "promptforge_role": "decode",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_IMAGE_DECODE",
+        "samuraiforge_role": "decode",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [
         1
@@ -4147,7 +4147,7 @@
     },
     {
       "id": 18,
-      "type": "PROMPTFORGE_V2_IMAGE_SAVE",
+      "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
         40,
         4324
@@ -4268,21 +4268,21 @@
       ],
       "title": "Save Image",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_SAVE",
-        "promptforge_role": "save_image",
-        "promptforge_v2_widget_values": {
-          "filename_prefix": "PromptForge/krea_edit",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAVE",
+        "samuraiforge_role": "save_image",
+        "samuraiforge_v2_widget_values": {
+          "filename_prefix": "Samurai Forge/krea_edit",
           "save": true
         }
       },
       "widgets_values": [
-        "PromptForge/krea_edit",
+        "Samurai Forge/krea_edit",
         true
       ],
       "widgets_values_named": {
-        "filename_prefix": "PromptForge/krea_edit",
+        "filename_prefix": "Samurai Forge/krea_edit",
         "save": true
       },
       "color": "#3b7a8a",
@@ -4290,7 +4290,7 @@
     },
     {
       "id": 19,
-      "type": "PROMPTFORGE_V2_PRESETS",
+      "type": "SAMURAI_V2_PRESETS",
       "pos": [
         1160,
         4324
@@ -4381,9 +4381,9 @@
           "color_on": null,
           "dir": null,
           "label": null,
-          "localized_name": "PROMPTFORGE_V2_PIPE",
+          "localized_name": "SAMURAI_V2_PIPE",
           "locked": null,
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "nameLocked": null,
           "removable": null,
           "shape": null,
@@ -4397,11 +4397,11 @@
       ],
       "title": "Presets",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_PRESETS",
-        "promptforge_role": "presets",
-        "promptforge_v2_widget_values": {
+        "Node name for S&R": "SAMURAI_V2_PRESETS",
+        "samuraiforge_role": "presets",
+        "samuraiforge_v2_widget_values": {
           "preset_name": "",
           "presets": "{\"schema_version\":2,\"presets\":{}}",
           "include_text": false
@@ -4424,7 +4424,7 @@
     },
     {
       "id": 20,
-      "type": "PROMPTFORGE_V2_RUN_INSPECT",
+      "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
         1640,
         4324
@@ -4461,9 +4461,9 @@
           "color_on": null,
           "dir": null,
           "label": null,
-          "localized_name": "PROMPTFORGE_V2_PIPE",
+          "localized_name": "SAMURAI_V2_PIPE",
           "locked": null,
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "nameLocked": null,
           "removable": null,
           "shape": null,
@@ -4491,11 +4491,11 @@
       ],
       "title": "Run Inspect",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_RUN_INSPECT",
-        "promptforge_role": "run_inspect",
-        "promptforge_v2_widget_values": {}
+        "Node name for S&R": "SAMURAI_V2_RUN_INSPECT",
+        "samuraiforge_role": "run_inspect",
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [
         "",
@@ -4510,7 +4510,7 @@
     },
     {
       "id": 21,
-      "type": "PROMPTFORGE_V2_IMAGE_REFINE",
+      "type": "SAMURAI_V2_IMAGE_REFINE",
       "pos": [
         1640,
         3462
@@ -4627,17 +4627,17 @@
       ],
       "title": "Refine",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFINE",
-        "promptforge_role": "be36ed08-59aa-414e-a834-251353c9da8d"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_REFINE",
+        "samuraiforge_role": "be36ed08-59aa-414e-a834-251353c9da8d"
       },
       "color": "#7a3b8a",
       "bgcolor": "#3d2248"
     },
     {
       "id": 22,
-      "type": "PROMPTFORGE_V2_IMAGE_COMPARE",
+      "type": "SAMURAI_V2_IMAGE_COMPARE",
       "pos": [
         540,
         4324
@@ -4690,10 +4690,10 @@
       ],
       "title": "Compare",
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_COMPARE",
-        "promptforge_role": "639e58c0-8ee2-48d1-a85a-707bb98d64ee"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_COMPARE",
+        "samuraiforge_role": "639e58c0-8ee2-48d1-a85a-707bb98d64ee"
       },
       "widgets_values": [
         ""
@@ -4723,20 +4723,20 @@
       "outputs": [],
       "title": "How to use this workflow",
       "properties": {
-        "promptforge_guide": true
+        "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# Krea 2: identity edit\n1. Load the person's picture on **Reference 1**.\n2. **Subject Mask** finds the area to keep (the template asks for face, hair and neck); a painted mask can replace it.\n3. Describe the new picture in **Prompt**.\n\n`ref_boost` on Edit Prepare (4 for one reference) sets how strongly the likeness holds. The Krea identity edit LoRA goes on **Edit Lora**.\n\n\n## Settings that work (Krea 2)\nChoosing a model on **Model** fills these in.\n\n| Checkpoint | Steps / CFG | Sampler | Refine |\n|---|---|---|---|\n| Krea 2 Turbo anime | 8 / 1 | euler, simple | 4 at 0.25 |\n| Muse by Stable Yogi V4.0 | 16 / 2 | er_sde, beta | 4 at 0.30 |\n\nStart near 1 MP and let the second stage double it. Krea needs its Qwen3-VL text encoder and the Qwen or Krea VAE.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+        "# Krea 2: identity edit\n1. Load the person's picture on **Reference 1**.\n2. **Subject Mask** finds the area to keep (the template asks for face, hair and neck); a painted mask can replace it.\n3. Describe the new picture in **Prompt**.\n\n`ref_boost` on Edit Prepare (4 for one reference) sets how strongly the likeness holds. The Krea identity edit LoRA goes on **Edit Lora**.\n\n\n## Settings that work (Krea 2)\nChoosing a model on **Model** fills these in.\n\n| Checkpoint | Steps / CFG | Sampler | Refine |\n|---|---|---|---|\n| Krea 2 Turbo anime | 8 / 1 | euler, simple | 4 at 0.25 |\n| Muse by Stable Yogi V4.0 | 16 / 2 | er_sde, beta | 4 at 0.30 |\n\nStart near 1 MP and let the second stage double it. Krea needs its Qwen3-VL text encoder and the Qwen or Krea VAE.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280\u00d7720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `\u25b82` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
       ],
       "widgets_values_named": {
-        "text": "# Krea 2: identity edit\n1. Load the person's picture on **Reference 1**.\n2. **Subject Mask** finds the area to keep (the template asks for face, hair and neck); a painted mask can replace it.\n3. Describe the new picture in **Prompt**.\n\n`ref_boost` on Edit Prepare (4 for one reference) sets how strongly the likeness holds. The Krea identity edit LoRA goes on **Edit Lora**.\n\n\n## Settings that work (Krea 2)\nChoosing a model on **Model** fills these in.\n\n| Checkpoint | Steps / CFG | Sampler | Refine |\n|---|---|---|---|\n| Krea 2 Turbo anime | 8 / 1 | euler, simple | 4 at 0.25 |\n| Muse by Stable Yogi V4.0 | 16 / 2 | er_sde, beta | 4 at 0.30 |\n\nStart near 1 MP and let the second stage double it. Krea needs its Qwen3-VL text encoder and the Qwen or Krea VAE.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+        "text": "# Krea 2: identity edit\n1. Load the person's picture on **Reference 1**.\n2. **Subject Mask** finds the area to keep (the template asks for face, hair and neck); a painted mask can replace it.\n3. Describe the new picture in **Prompt**.\n\n`ref_boost` on Edit Prepare (4 for one reference) sets how strongly the likeness holds. The Krea identity edit LoRA goes on **Edit Lora**.\n\n\n## Settings that work (Krea 2)\nChoosing a model on **Model** fills these in.\n\n| Checkpoint | Steps / CFG | Sampler | Refine |\n|---|---|---|---|\n| Krea 2 Turbo anime | 8 / 1 | euler, simple | 4 at 0.25 |\n| Muse by Stable Yogi V4.0 | 16 / 2 | er_sde, beta | 4 at 0.30 |\n\nStart near 1 MP and let the second stage double it. Krea needs its Qwen3-VL text encoder and the Qwen or Krea VAE.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280\u00d7720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `\u25b82` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
       },
       "color": "#432",
       "bgcolor": "#653"
     },
     {
       "id": 24,
-      "type": "PROMPTFORGE_V2_LOREBOOK",
+      "type": "SAMURAI_V2_LOREBOOK",
       "pos": [
         720,
         1968
@@ -4899,9 +4899,9 @@
           "color_on": null,
           "dir": null,
           "label": null,
-          "localized_name": "PROMPTFORGE_V2_PIPE",
+          "localized_name": "SAMURAI_V2_PIPE",
           "locked": null,
-          "name": "PROMPTFORGE_V2_PIPE",
+          "name": "SAMURAI_V2_PIPE",
           "nameLocked": null,
           "removable": null,
           "shape": null,
@@ -4914,10 +4914,10 @@
         }
       ],
       "properties": {
-        "cnr_id": "ComfyUI-PromptForge",
+        "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65",
-        "Node name for S&R": "PROMPTFORGE_V2_LOREBOOK",
-        "promptforge_role": "92ea3ec4-1129-4dc2-9dff-edaff283eeed"
+        "Node name for S&R": "SAMURAI_V2_LOREBOOK",
+        "samuraiforge_role": "92ea3ec4-1129-4dc2-9dff-edaff283eeed"
       },
       "widgets_values": [
         "(all books)",
@@ -4944,7 +4944,7 @@
     },
     {
       "id": 25,
-      "type": "PROMPTFORGE_V2_IMAGE_REFERENCES",
+      "type": "SAMURAI_V2_IMAGE_REFERENCES",
       "pos": [
         440,
         856
@@ -5033,7 +5033,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_IMAGE_REFERENCES"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_REFERENCES"
       },
       "widgets_values": [
         "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2, \"slot\": \"a\"}]",
@@ -5052,7 +5052,7 @@
     },
     {
       "id": 26,
-      "type": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE",
+      "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
         1880,
         856
@@ -5089,7 +5089,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "PROMPTFORGE_V2_PROMPT_WRITER_REFERENCE"
+        "Node name for S&R": "SAMURAI_V2_PROMPT_WRITER_REFERENCE"
       },
       "widgets_values": [
         "",
@@ -5333,7 +5333,7 @@
         30
       ]
     },
-    "promptforge_v2": {
+    "samuraiforge_v2": {
       "template": "krea_edit",
       "blank": true,
       "family": "krea2",

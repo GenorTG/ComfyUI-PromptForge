@@ -1,4 +1,4 @@
-# ComfyUI PromptForge Git Ignore File
+# ComfyUI Samurai Forge Git Ignore File
 
 __pycache__/
 *.py[cod]

@@ -86,13 +86,13 @@ def _write(model, name, settings):
     data_store.write_json(USER, stored)
 
 
-@PromptServer.instance.routes.get("/promptforge/v2/model-profile")
+@PromptServer.instance.routes.get("/samuraiforge/v2/model-profile")
 async def get_profile(request):
     model = request.query.get("model", "")
     return web.json_response({**catalogue(model), "profile": profile(model)})
 
 
-@PromptServer.instance.routes.post("/promptforge/v2/model-profile")
+@PromptServer.instance.routes.post("/samuraiforge/v2/model-profile")
 async def save_profile(request):
     body = await request.json()
     settings = {name: body["settings"][name] for name in FIELDS + H3_FIELDS if name in body.get("settings", {})}
@@ -103,7 +103,7 @@ async def save_profile(request):
     return web.json_response({**catalogue(body["model"]), "profile": profile(body["model"])})
 
 
-@PromptServer.instance.routes.delete("/promptforge/v2/model-profile")
+@PromptServer.instance.routes.delete("/samuraiforge/v2/model-profile")
 async def delete_profile(request):
     model = request.query.get("model", "")
     name = request.query.get("name", "")

@@ -1,4 +1,4 @@
-"""PromptForge Load Video: a video from the input folder as 24 fps frames, its sound and a description; nothing at all when no file is chosen or the node is switched off."""
+"""Samurai Forge Load Video: a video from the input folder as 24 fps frames, its sound and a description; nothing at all when no file is chosen or the node is switched off."""
 import os
 
 import torch
@@ -9,7 +9,7 @@ from comfy_api.latest import InputImpl
 FPS = 24
 
 
-class PROMPTFORGE_LoadVideo:
+class SAMURAI_LoadVideo:
     @classmethod
     def INPUT_TYPES(cls):
         files = folder_paths.filter_files_content_types(os.listdir(folder_paths.get_input_directory()), ["video"])
@@ -25,7 +25,7 @@ class PROMPTFORGE_LoadVideo:
     RETURN_TYPES = ("IMAGE", "AUDIO", "STRING")
     RETURN_NAMES = ("IMAGES", "AUDIO", "DESCRIPTION")
     FUNCTION = "load"
-    CATEGORY = "\U0001f52e PromptForge/Load"
+    CATEGORY = "\U0001f52e Samurai Forge/Load"
     DESCRIPTION = "Load a video from the input folder as 24 fps frames with its sound and a description. With no file chosen, or switched off, the outputs are empty."
 
     @classmethod
@@ -51,5 +51,5 @@ class PROMPTFORGE_LoadVideo:
         return (frames, audio, description.strip())
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_LoadVideo": PROMPTFORGE_LoadVideo}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_LoadVideo": "PromptForge Load Video"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_LoadVideo": SAMURAI_LoadVideo}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_LoadVideo": "Samurai Forge Load Video"}

@@ -1,4 +1,4 @@
-"""Owned Krea edit/NAG adapters, adapted for PromptForge V2.
+"""Owned Krea edit/NAG adapters, adapted for Samurai Forge V2.
 
 Modified from comfyui-krea2edit (Apache-2.0) geometry helpers and
 krea2-nag (MIT, copyright 2026 iljung1106) guidance math.
@@ -586,7 +586,7 @@ def patch_model(model, negative, sources, edit, sampling):
         return _forward(executor.class_obj, x, timesteps, context, sources, negative_context, edit, sampling, options)
 
     patched = model.clone()
-    patched.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, "promptforge_v2_krea", wrapper)
+    patched.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, "samuraiforge_v2_krea", wrapper)
     return patched
 
 
@@ -660,7 +660,7 @@ class KreaEditPrepare(io.ComfyNode):
         if untouched and mode not in ("off", "") and "grounding_px" not in prompt_settings:
             # people need the encoder to see the face at more than 768 px
             grounding_px = 1024 if identity else grounding_px
-        print(f"[PromptForge] krea prepare: mode {mode}, lora {override}, position {position}/{position_a}, boost {ref_boost}/{ref_boost_a}, mask_boost {mask_boost}, fit {fit_mode}, refs {len(references)}", flush=True)
+        print(f"[Samurai Forge] krea prepare: mode {mode}, lora {override}, position {position}/{position_a}, boost {ref_boost}/{ref_boost_a}, mask_boost {mask_boost}, fit {fit_mode}, refs {len(references)}", flush=True)
         settings = {"fit_mode": fit_mode, "position": position, "position_a": position_a, "mask_boost": float(mask_boost),
                         "ref_boost": ref_boost, "ref_boost_a": ref_boost_a, "grounding_px": grounding_px}
         text_references = []
@@ -677,5 +677,5 @@ class KreaEditPrepare(io.ComfyNode):
                                     invalidate=("positive", "negative", "latent", "images")))
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_V2_KREA_EDIT_PREPARE": KreaEditPrepare}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_V2_KREA_EDIT_PREPARE": "PromptForge V2 · Krea 2 · Edit Prepare"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_V2_KREA_EDIT_PREPARE": KreaEditPrepare}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_V2_KREA_EDIT_PREPARE": "Samurai Forge V2 · Krea 2 · Edit Prepare"}

@@ -1,61 +1,135 @@
-# PromptForge — Model Workflow Suite for ComfyUI
+# Samurai Forge — Model Workflow Suite for ComfyUI
 
-PromptForge adds a complete workflow layer around the models you already run in ComfyUI: loaders for models, LoRAs and media, a local prompt writer with per-family templates, encoding, sampling, upscaling, video assembly and saving. Everything is a node, so it works inside normal ComfyUI graphs, and the same stages are wired into the example workflows that ship with the pack.
+Samurai Forge is a complete workflow layer around the image and video models you already run in ComfyUI:
+model, LoRA and media loaders, a local prompt writer with per-family templates, encoding, sampling,
+refinement, upscaling, video joining and saving. Every stage is a normal ComfyUI node, so the same
+building blocks are wired into the example workflows that ship with the pack.
+
+The pack is **free and MIT-licensed**: copy it, change it, sell what you make with it. Keep the
+copyright notice if you redistribute the code.
 
 ## Install
 
-1. Install through ComfyUI Manager (search **PromptForge**) or clone this repository into `ComfyUI/custom_nodes/`.
-2. Restart ComfyUI. Dependencies from `pyproject.toml` are installed by the manager; if you install by hand, install them with ComfyUI's Python.
-3. Open one of the workflows in `example_workflows/` (or the `Workflows` browser in the left sidebar) to see the intended wiring.
+1. Install through ComfyUI Manager (search **SamuraiForge** or **Samurai Forge**) and restart ComfyUI,
+   or clone this repository into `ComfyUI/custom_nodes/` and restart.
+2. Dependencies from `pyproject.toml` are installed by the manager. If you install by hand, install
+   them with ComfyUI's Python.
+3. Put your model files in the normal ComfyUI model folders (checkpoints, `text_encoders`, `vae`,
+   `loras`, `diffusion_models`, `upscale_models`). The pack never downloads a model on its own;
+   the small helper files it needs (for example SAM3 checkpoints) are fetched only when you start
+   the action that uses them.
+
+## Start using it
+
+1. **Open ComfyUI** and load a workflow. The fastest path is the **Workflows** tab in the left
+   sidebar: the pack's templates are listed there. You can also open a JSON file from
+   `example_workflows/` through *File → Load*.
+2. **Pick a template that matches your model.** Image: Krea 2, MOSS or MiniMax H3 image
+   (text-to-image or edit). Video: MiniMax H3 text-to-video, image-to-video, first/last frame,
+   reference-to-video, continue-existing, or the long-video **Director**.
+3. **Fill the model nodes.** Each pipeline starts with a Model node: choose the checkpoint, clip and
+   VAE from the dropdowns. If a file is missing, add its folder under ComfyUI's *Extra model paths*
+   (`extra_model_paths.yaml`) and restart.
+4. **Write the prompt.** The Idea/Prompt node takes your request; the Prompt Writer turns it into the
+   final prompt using a per-family preset. Both work with a local GGUF model or an external
+   OpenAI-compatible / Anthropic endpoint (see *Writer backends*).
+5. **Queue and watch.** Press **Queue Prompt**. Live previews appear in the graph when the Live
+   Preview node is enabled. Results land in `ComfyUI/output/SamuraiForge/` (video in
+   `output/SamuraiForgeV2/`), and the Save node can also write a run-metadata JSON next to them.
+6. **Save your work.** *Ctrl+S* saves the current graph into ComfyUI's workflow list. The pack's
+   Presets node can capture and restore a whole workflow's settings in one click.
+
+## The pipe
+
+Most V2 nodes pass a `SAMURAI_V2_PIPE` between stages. It carries the loaded model, conditioning,
+latent and settings, so a pipeline is a straight line: Model → Format → Prompt/Writer → Encode →
+Sampling Settings → Sample → (Latent Upscale) → (Refine) → Decode → Save. The legacy 1.30 nodes use
+`SAMURAI_PIPE` and separate `MODEL`/`CLIP`/`VAE` links in the same spirit. Core ComfyUI types
+(`MODEL`, `CLIP`, `VAE`, `LATENT`, `IMAGE`, `MASK`, `AUDIO`) pass through unchanged, so you can mix
+in core nodes at any point.
 
 ## What is in the pack
 
-**Loaders**
-- Unified model loader for image and video families, with per-family presets.
-- LoRA stack with per-LoRA strength, per-part targeting, a searchable list, `Enabled first` and `Sort A–Z` ordering, silence-all, and a second-pass strength switch.
-- Image, video and audio reference loaders, plus a reference board that names assets and feeds them to the writer.
+**Image pipeline (V2)** — Model, Format, Sampling Settings, Encode, Sample, Latent Upscale, Refine,
+Decode, Save, Compare, Image Scale/Composite, Character Swap, Krea 2 Edit Prepare, Mask/Subject Mask.
 
-**Prompting**
-- Local prompt writer (GGUF, transformers, or an external OpenAI-compatible / Anthropic endpoint) with per-family system templates, structured output, and optional plan-then-prompt flow for multi-clip videos.
-- Idea, Action and Prompt nodes; an optional lorebook node for user-managed background knowledge; prompt inspector.
-- External API profiles are saved locally and can be selected on the writer nodes.
+**MiniMax H3 video (V2)** — Video Model, References, Encode, Sampling Settings, Sample First Pass,
+Upscale Settings, Latent Upscale, Refine, Decode, Join, Preview/Save, First Pass Preview, plus the
+long-video trio **Parts → Continuity → Sequence** and the **Director** node.
 
-**Sampling and output**
-- Format node for every family: image sizes for image models, and for MiniMax H3 video a **first-pass → second-pass megapixel pair** chosen separately from the aspect.
-- Sampling settings with first-pass and refine stages, second-pass size control, sparse-attention speedups, live preview settings, and per-step timing in the console.
-- Latent upscale, refine, decode, join/continuity, frame interpolation and video save nodes.
+**Prompting** — Image Prompt / H3 Prompt, Image Prompt Writer / H3 Prompt Writer, Writer Settings,
+Writer Reference, Prompt Inspect, Prompt Library, and a local writer engine with per-family presets
+(GGUF, transformers, or an external endpoint).
 
-**Workflow tools**
-- **H3 Director** node: a timeline for long MiniMax H3 videos with parts, prompts, seeds, assets, joining, review and a full-screen settings view (Video, Join, Writer, Run).
-- Presets node (save and restore a workflow's settings), Run Inspect, Show Text, Save Run Metadata.
-- Sidebar browsers for input/output files, templates and saved prompts.
+**References and media** — Load Reference Image/Video/Audio, Image References (ordered pictures with
+descriptions, SAM3 focus, masks), References Manager, Video Cleanup, Frame Interpolate.
 
-## Requirements
+**Workflow tools** — Workflow Presets (save/restore settings), Run Inspect, Show Text, Save Run
+Metadata, LoRA Stack / Single LoRA, Lorebook (experimental), Save Image, and the sidebar browsers
+for input/output files, templates and saved prompts.
 
-- A recent ComfyUI build.
-- The model files you intend to use (checkpoints, encoders, VAEs, LoRAs, upscalers). The pack never downloads models on its own except the small helper files it needs, and only when you start that action.
-- For the local writer: a text model in one of the supported formats. The writer runs on your machine unless you choose an external endpoint.
+**Legacy 1.30 nodes** — the original all-in-one set (Loader, Sampler, Text Encode, H3 Endless Video,
+and so on) stays registered and labelled `Samurai Forge Legacy · …`. It is frozen: same behaviour,
+same inputs. New work should use the V2 nodes.
+
+A complete node-by-node reference with every input and output is in **[docs/NODES.md](docs/NODES.md)**.
 
 ## Example workflows
 
-`example_workflows/` contains graph templates and matching API prompts for:
+`example_workflows/` contains graph templates plus matching API prompts:
 
-- text-to-image, image edit and two-stage image workflows for Krea 2, MOSS and MiniMax image models
-- text-to-video, image-to-video, first/last-frame, last-frame, reference-to-video and continue-existing for MiniMax H3
-- the long-video Director workflow
+- **Image**: `krea_t2i`, `krea_edit`, `moss_t2i`, `moss_edit`, `minimax_t2i`, `minimax_edit`, `anima_t2i`
+- **Video**: `h3_t2v`, `h3_i2v`, `h3_fl2v`, `h3_l2v`, `h3_ref2v`, `h3_continue_existing`, `h3_long_video`
 
-The templates ship empty: no LoRA enabled, no prompt filled in. The edit templates keep only the edit LoRA they require.
+The templates ship empty on purpose: no LoRA enabled and no prompt filled in. The edit templates
+keep only the edit LoRA they require. Each folder also has `.api.json` files (the same graph in API
+format) and `.manifest.json` metadata.
 
-## Configuration and data
+## Writer backends
 
-Node settings are saved in the workflow itself. Local caches, saved prompts, plans, API profiles and library metadata live under `ComfyUI/models/PromptForge/` and `ComfyUI/user/`, never in this repository. Nothing is sent anywhere: the pack has no telemetry, analytics, update checks or usage reporting. Endpoint calls happen only when you configure and use an external writer.
+- **Local**: a GGUF or transformers text model on your machine. Choose it on the writer node; the
+  writer downloads nothing. Vision-capable models can also read reference images.
+- **External**: any OpenAI-compatible or Anthropic endpoint. Create a profile in the writer's
+  *API profile* dropdown; keys are stored locally under `ComfyUI/models/SamuraiForge/` and are never
+  sent anywhere else. The pack has no telemetry, analytics, update checks or usage reporting.
 
-## Notes
+## Data and configuration
 
-- `docs/` collects design notes and per-area documentation.
-- `presets/` holds the JSON that configures writer templates, actions and model profiles. User edits go to the `*_extra.json` files, which are ignored by git.
-- The registry entry is `ComfyUI-PromptForge`; releases are published from tags.
+- `ComfyUI/models/SamuraiForge/` — user data that travels with the models: writer presets, model
+  profiles, API profiles, prompt/idea libraries, lorebooks, image tags and descriptions, caches.
+- `ComfyUI/user/samuraiforge/` — older per-browser stores; still read as a fallback.
+- `ComfyUI/output/SamuraiForge/` and `output/SamuraiForgeV2/` — generated images and videos.
+- `presets/` in the pack — shipped writer presets, action presets and model profiles. Your own edits
+  go in the `*_extra.json` files, which git ignores.
+- Node settings are saved in the workflow itself.
+
+If you are moving from an older install, the old `models/PromptForge`, `user/promptforge` and
+`output/PromptForge` folders are still read as fallbacks; new runs write to the Samurai Forge names.
+
+## Renamed from PromptForge
+
+The pack was previously published as PromptForge. Node ids changed from `PROMPTFORGE_*` to
+`SAMURAI_*`, and the registry entry keeps the id `ComfyUI-PromptForge` so manager updates keep
+working. Everything you see — display names, node menu, categories, routes, data folders — is
+Samurai Forge.
+
+**Old workflows keep working.** The old `PROMPTFORGE_*` class keys are registered as aliases of the
+same nodes, so a graph saved before the rename loads and runs unchanged; the node menu shows both
+names until you rebuild a graph. The pack's internal pipe type strings (`PROMPTFORGE_PIPE`,
+`PROMPTFORGE_V2_PIPE`, `PROMPTFORGE_MODEL`, `PROMPTFORGE_H3_*`) were deliberately left unchanged for
+the same reason — they are invisible plumbing, and renaming them would break saved links. New graphs
+use the `SAMURAI_*` node ids.
+
+## Troubleshooting
+
+- **Missing node types in an old workflow** — the graph was saved with `PROMPTFORGE_*` ids; load a
+  current template instead, or find-and-replace the ids in the JSON.
+- **Model dropdowns are empty** — add the model folder in ComfyUI's extra model paths and restart.
+- **Writer produces nothing** — check the writer model is loaded and the preset fits your family;
+  *Prompt Inspect* prints exactly what the writer received and returned.
+- **Runs are slow or run out of memory** — use the Performance node (attention backend, FFN chunks,
+  sparse attention) and the H3 Speedup node; lower the megapixels on Format/Upscale Settings.
 
 ## License
 
-See `LICENSE`.
+MIT — see `LICENSE`. Do whatever you want with it.

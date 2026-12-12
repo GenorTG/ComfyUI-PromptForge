@@ -1,4 +1,4 @@
-# PromptForge V2: image and video suite
+# Samurai Forge V2: image and video suite
 
 Status: implementation reference, based on the local source and workflow audit on
 2026-11-16. The initial plan has been implemented and refined against live ComfyUI
@@ -17,7 +17,7 @@ per-module names below as a second, competing implementation spec.
 - Keep every existing node key, input schema and execution behavior compatible.
   Keep old workflow files in place. No scheduled removal of legacy nodes.
 - Register V2 under new keys, with family and task in their display names.
-- New workflows require only PromptForge, a supported ComfyUI installation,
+- New workflows require only Samurai Forge, a supported ComfyUI installation,
   declared Python dependencies, and the selected model artifacts. No other custom pack.
 - Show the order of work. Prompt writing, encoding, sampling, refinement and
   decoding must be independently inspectable stages.
@@ -66,13 +66,13 @@ Suggested modules: `contracts.py`, `presets.py`, `prompting/`, `shared/`, and
 `families/{krea2,moss,anima,h3}/`. Split further only when an actual responsibility
 needs its own module. Pure configuration/validation must import without GPU libraries.
 
-Display example: `PromptForge V2 · MiniMax H3 · Encode References`.
-Key example: `PROMPTFORGE_V2_H3_ENCODE_REFERENCES`.
-Categories: `PromptForge V2/<family>` and `PromptForge V2/Shared`.
+Display example: `Samurai Forge V2 · MiniMax H3 · Encode References`.
+Key example: `SAMURAI_V2_H3_ENCODE_REFERENCES`.
+Categories: `Samurai Forge V2/<family>` and `Samurai Forge V2/Shared`.
 
 ### Pipe and normal sockets
 
-Use a new `PROMPTFORGE_V2_PIPE` socket with a schema version. Every stage on the
+Use a new `SAMURAI_V2_PIPE` socket with a schema version. Every stage on the
 main chain accepts and returns it; starting configuration nodes can create it.
 Use copy-on-write sections so branches never mutate their upstream configuration.
 

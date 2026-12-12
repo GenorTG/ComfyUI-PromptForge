@@ -1,10 +1,10 @@
-"""PromptForge Preview Override: live previews of the sampling, drawn and shown by PromptForge itself.
+"""Samurai Forge Preview Override: live previews of the sampling, drawn and shown by Samurai Forge itself.
 
 A model patch around ComfyUI's outer sampling call. While a sampler runs it takes the latents of every step, draws a few
 (or all) of their frames with a tiny decoder from models/vae_approx (or the model's own latent-to-RGB factors), and sends
 them to the node as a short animation, so a video model's progress can be watched as it happens. It works for any sampler
 and for audio+video models (the video stream is unpacked from the packed latent). The Endless Video node uses the same
-patch for its own stages; the `PromptForge Preview Override` node puts it in front of any other sampler.
+patch for its own stages; the `Samurai Forge Preview Override` node puts it in front of any other sampler.
 
 Designed after the preview override of KJNodes (behaviour: step callback wrapper, tiny decoder choice, animated preview,
 optional suppression of ComfyUI's own preview); the code here is new.
@@ -31,7 +31,7 @@ try:
 except ImportError:
     av = None
 
-KEY = "promptforge_preview"
+KEY = "samuraiforge_preview"
 
 
 class _Encoder:
@@ -53,7 +53,7 @@ class _Encoder:
             try:
                 job()
             except Exception as error:
-                logging.warning(f"[PromptForge] preview could not be sent: {error}")
+                logging.warning(f"[Samurai Forge] preview could not be sent: {error}")
 
     def stop(self):
         self.jobs.put(None)
@@ -84,7 +84,7 @@ def encode(frames, fps, quality):
             if data:
                 return "video/mp4", data
         except Exception as error:  # PyAV raises its own error types
-            logging.warning(f"[PromptForge] mp4 preview failed ({error}); using animated WebP.")
+            logging.warning(f"[Samurai Forge] mp4 preview failed ({error}); using animated WebP.")
         buffer = io.BytesIO()
         pictures = [Image.fromarray(frame) for frame in frames]
         pictures[0].save(buffer, "WEBP", save_all=True, append_images=pictures[1:], duration=int(1000 / max(1, fps)), loop=0, quality=quality)
@@ -126,7 +126,7 @@ class PreviewOverrideWrapper:
                     with comfy.model_prefetch.pause_malloc_graph():
                         rgb = decoder.frames(video, indices)
                 except RuntimeError as error:
-                    logging.warning(f"[PromptForge] the preview decoder failed ({error}); using latent2rgb.")
+                    logging.warning(f"[Samurai Forge] the preview decoder failed ({error}); using latent2rgb.")
                     decoder = None
             if rgb is None:
                 if factors is None:
@@ -145,9 +145,9 @@ class PreviewOverrideWrapper:
                 try:
                     live.set_frames(frames, self.fps, self.quality)
                 except Exception as error:
-                    logging.warning(f"[PromptForge] live tab frame failed: {error}")
+                    logging.warning(f"[Samurai Forge] live tab frame failed: {error}")
                 mime, data = encode(frames, self.fps, self.quality)
-                PromptServer.instance.send_sync("promptforge.preview", {**payload, "mime": mime, "image": base64.b64encode(data).decode()}, PromptServer.instance.client_id)
+                PromptServer.instance.send_sync("samuraiforge.preview", {**payload, "mime": mime, "image": base64.b64encode(data).decode()}, PromptServer.instance.client_id)
             encoder.submit(send)
 
         def new_callback(step, x0, x, total):
@@ -155,7 +155,7 @@ class PreviewOverrideWrapper:
                 try:
                     draw(step, x0, total)
                 except (RuntimeError, ValueError, AttributeError) as error:
-                    logging.warning(f"[PromptForge] preview failed: {error}")
+                    logging.warning(f"[Samurai Forge] preview failed: {error}")
             if self.suppress_default:
                 progress.update_absolute(step + 1, total)
             elif callback is not None:
@@ -176,7 +176,7 @@ def apply(model, node_id, **options):
     return patched
 
 
-class PROMPTFORGE_PreviewOverride:
+class SAMURAI_PreviewOverride:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -195,12 +195,12 @@ class PROMPTFORGE_PreviewOverride:
     RETURN_TYPES = ("MODEL",)
     RETURN_NAMES = ("model",)
     FUNCTION = "patch"
-    CATEGORY = "🔮 PromptForge/Sampling"
+    CATEGORY = "🔮 Samurai Forge/Sampling"
     DESCRIPTION = "Live preview of any sampler, shown in this node: a short animation of the latent frames, drawn by a tiny decoder or latent2rgb."
 
     def patch(self, model, max_resolution, jpeg_quality, suppress_default_preview, preview_frames, preview_fps, tiny_vae, unique_id=None):
         return (apply(model, unique_id, label="", max_resolution=max_resolution, quality=jpeg_quality, suppress_default=suppress_default_preview, frames=preview_frames, fps=preview_fps, tiny_vae=tiny_vae),)
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_PreviewOverride": PROMPTFORGE_PreviewOverride}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_PreviewOverride": "PromptForge Preview Override"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_PreviewOverride": SAMURAI_PreviewOverride}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_PreviewOverride": "Samurai Forge Preview Override"}

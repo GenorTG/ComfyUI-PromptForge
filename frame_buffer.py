@@ -37,8 +37,8 @@ def empty(shape, dtype, device="cpu"):
     buffer = on_disk(shape, dtype)
     if buffer is None:
         free = shutil.disk_usage(folder_paths.get_temp_directory()).free
-        raise ValueError(f"[PromptForge] a {size / 1024 ** 3:.1f} GB clip fits neither in free RAM nor on the disk of the temp folder ({free / 1024 ** 3:.1f} GB free).")
-    print(f"[PromptForge] low RAM: keeping a {size / 1024 ** 3:.1f} GB clip in the temp folder instead.")
+        raise ValueError(f"[Samurai Forge] a {size / 1024 ** 3:.1f} GB clip fits neither in free RAM nor on the disk of the temp folder ({free / 1024 ** 3:.1f} GB free).")
+    print(f"[Samurai Forge] low RAM: keeping a {size / 1024 ** 3:.1f} GB clip in the temp folder instead.")
     return buffer
 
 
@@ -50,7 +50,7 @@ def on_disk(shape, dtype):
     os.makedirs(folder, exist_ok=True)
     if size + DISK_SPARE > shutil.disk_usage(folder).free:
         return None
-    path = os.path.join(folder, f"promptforge_frames_{uuid.uuid4().hex}.bin")
+    path = os.path.join(folder, f"samuraiforge_frames_{uuid.uuid4().hex}.bin")
     with open(path, "wb") as file:
         if hasattr(os, "posix_fallocate"):
             os.posix_fallocate(file.fileno(), 0, size)  # a full disk fails here instead of crashing while frames are written

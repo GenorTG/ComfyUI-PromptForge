@@ -258,7 +258,7 @@ class H3Director(io.ComfyNode):
                 parts_json = json.dumps(planned["parts"])
                 pipe, filled = fill_blanks(pipe, referenced, planned)
                 if node_id is not None:
-                    PromptServer.instance.send_sync("promptforge.v2.plan", {"node": str(node_id), "parts": planned["parts"], "plan_story": plan_story,
+                    PromptServer.instance.send_sync("samuraiforge.v2.plan", {"node": str(node_id), "parts": planned["parts"], "plan_story": plan_story,
                                                     "plan_about": auto["plan_about"], "filled": filled}, PromptServer.instance.client_id)
             story = "\n".join(text for text in (story.strip(), plan_story) if text)
         pipe = H3Parts.execute(pipe, parts_json, saved.get("parts", {}).get("seed_policy", "increment"), story).args[0]
@@ -280,15 +280,15 @@ class H3Director(io.ComfyNode):
                 prompts.append({"artifacts": {"text": text, "writer": prompted["artifacts"].get("writer")}})
                 previous = prompts[-1]
             return io.NodeOutput(evolve(pipe, artifacts={"sequence_report": report}), None, None, "\n\n".join(report),
-                                 ui={"promptforge_prompts": [entry["artifacts"]["text"] for entry in prompts]})
+                                 ui={"samuraiforge_prompts": [entry["artifacts"]["text"] for entry in prompts]})
         # the first pass is decoded and kept only when a First Pass Preview node is there to show it
-        keep_first = any(entry.get("class_type") == "PROMPTFORGE_V2_H3_FIRST_PASS_PREVIEW" and entry["inputs"].get("enabled", True)
+        keep_first = any(entry.get("class_type") == "SAMURAI_V2_H3_FIRST_PASS_PREVIEW" and entry["inputs"].get("enabled", True)
                          for entry in (cls.hidden.prompt if cls.hidden and cls.hidden.prompt else {}).values())
         result, images, audio, report = run_sequence(node_id, pipe, run["max_parts"], keep_first, resume, writer_model, run["run_name"],
                                                      run["review"], automatic and auto.get("ask_prompts", True), progress_text=False).args
         audio = lay_over(audio, clips, load, replayed)
         prompts = [part["artifacts"]["text"] for part in result["artifacts"]["sequence_parts"]]
-        return io.NodeOutput(evolve(result, artifacts={"audio": audio}), images, audio, report, ui={"promptforge_prompts": prompts})
+        return io.NodeOutput(evolve(result, artifacts={"audio": audio}), images, audio, report, ui={"samuraiforge_prompts": prompts})
 
 
 NODES = [H3Director]

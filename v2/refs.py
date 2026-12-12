@@ -87,7 +87,7 @@ def _finish_frame(pipe, images):
                                          dtype=comfy.model_management.intermediate_dtype()),
                   "downscale_ratio_spacial": ratio}
         result = evolve(result, artifacts={"latent": latent})
-    print(f"[PromptForge] edit frame follows the base picture: {int(w)}x{int(h)} ({aspect}, {orientation})", flush=True)
+    print(f"[Samurai Forge] edit frame follows the base picture: {int(w)}x{int(h)} ({aspect}, {orientation})", flush=True)
     return result
 
 
@@ -135,7 +135,7 @@ class ReferenceManager(io.ComfyNode):
                 pipe, entry, _ = _load(pipe, item, sam3_checkpoint, loaded)
             except (OSError, ValueError) as error:
                 # a row can outlive its file (deleted or replaced): skip it instead of failing the whole run
-                print(f"[PromptForge] reference {item.get('file')!r} skipped: {error}", flush=True)
+                print(f"[Samurai Forge] reference {item.get('file')!r} skipped: {error}", flush=True)
                 continue
             entries.append({**entry, "name": item.get("name") or "", "description": item.get("description", "")})
         for batch in _sockets(extra_images):

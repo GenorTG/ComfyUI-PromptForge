@@ -1,7 +1,7 @@
-"""What the user adds to PromptForge lives in one folder inside ComfyUI's models directory, so it travels with the models.
+"""What the user adds to Samurai Forge lives in one folder inside ComfyUI's models directory, so it travels with the models.
 
 Shipped presets and templates stay in the pack; everything the user saves or imports (their own profiles, presets, action
-entries, lorebooks, saved prompts, ideas, image descriptions and tags, caches) is read from and written to `models/PromptForge`.
+entries, lorebooks, saved prompts, ideas, image descriptions and tags, caches) is read from and written to `models/SamuraiForge`.
 A store that has not been moved yet is still read from its old place.
 """
 import json
@@ -9,11 +9,11 @@ from pathlib import Path
 
 import folder_paths
 
-ROOT = Path(folder_paths.models_dir) / "PromptForge"
+ROOT = Path(folder_paths.models_dir) / "SamuraiForge"
 
 
 def path(*parts):
-    """A path inside the PromptForge data folder; nothing is created."""
+    """A path inside the Samurai Forge data folder; nothing is created."""
     return ROOT.joinpath(*parts)
 
 

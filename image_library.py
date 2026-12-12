@@ -1,8 +1,8 @@
-"""PromptForge image library: tags, themes and NSFW flags for the images in the input folder.
+"""Samurai Forge image library: tags, themes and NSFW flags for the images in the input folder.
 
 A local vision model (a GGUF with its mmproj) looks at each image once and writes keywords, a one line caption,
 how many people are in it and whether it is NSFW. The results live in the user directory
-(`promptforge/image_tags.json`) and are used by the Load Image picker for search and blurring. A second job moves
+(`samuraiforge/image_tags.json`) and are used by the Load Image picker for search and blurring. A second job moves
 images into theme folders (female, male, group, nsfw ...) and can be undone.
 
 Everything here runs locally. Jobs are started from the picker or the sidebar tab, one at a time, in a thread.
@@ -40,7 +40,7 @@ PROMPT = """You catalogue images for a personal library. Look at the image and a
 # ---------------------------------------------------------------- stores
 
 def store_dir():
-    """The PromptForge data folder; the old one under ComfyUI's user directory until it has been moved."""
+    """The Samurai Forge data folder; the old one under ComfyUI's user directory until it has been moved."""
     return data_store.folder_or_legacy(data_store.ROOT, Path(folder_paths.get_user_directory()) / "promptforge")
 
 
@@ -72,7 +72,7 @@ def resolve(name):
     root = input_root()
     path = Path(os.path.abspath(root / name))
     if root not in path.parents or path.suffix.lower() not in EXTENSIONS:
-        raise ValueError(f"[PromptForge] {name} is not an image inside the input folder.")
+        raise ValueError(f"[Samurai Forge] {name} is not an image inside the input folder.")
     return path
 
 
@@ -132,13 +132,13 @@ class Tagger:
     def __init__(self, model_path):
         package = _package()
         if model_path not in {m["id"] for m in vision_models()}:
-            raise ValueError("[PromptForge] pick one of the listed vision models.")
+            raise ValueError("[Samurai Forge] pick one of the listed vision models.")
         from llama_cpp import Llama, llama_chat_format
         path = Path(model_path)
         mmproj = package._local_mmproj(path, None)
         handler = getattr(llama_chat_format, package._gguf_vision_handler(path.name), None)
         if handler is None:
-            raise ValueError("[PromptForge] this llama-cpp-python build cannot run this vision model.")
+            raise ValueError("[Samurai Forge] this llama-cpp-python build cannot run this vision model.")
         package._free_vram()
         layers = -1
         if package._gguf_memory_estimate(path, 4096, layers, mmproj) > _free_bytes():
@@ -151,7 +151,7 @@ class Tagger:
             except (ValueError, RuntimeError):
                 if gpu_layers == 0:
                     raise
-                print("[PromptForge] the vision model does not fit the free VRAM; running it on the CPU.")
+                print("[Samurai Forge] the vision model does not fit the free VRAM; running it on the CPU.")
         self.split_thinking = package._split_thinking
 
     def ask(self, path):
@@ -296,7 +296,7 @@ def _unique(target):
         candidate = target.with_name(f"{target.stem}_{number}{target.suffix}")
         if not candidate.exists():
             return candidate
-    raise ValueError("[PromptForge] too many files with the same name.")
+    raise ValueError("[Samurai Forge] too many files with the same name.")
 
 
 def _organize(plan):
@@ -353,23 +353,23 @@ def _undo():
 routes = PromptServer.instance.routes
 
 
-@routes.get("/promptforge/library/models")
+@routes.get("/samuraiforge/library/models")
 async def _models_route(request):
     return web.json_response({"models": vision_models()})
 
 
-@routes.get("/promptforge/library/status")
+@routes.get("/samuraiforge/library/status")
 async def _status_route(request):
     with _job_lock:
         return web.json_response({key: value for key, value in _job.items() if key != "cancel"})
 
 
-@routes.get("/promptforge/library/info")
+@routes.get("/samuraiforge/library/info")
 async def _info_route(request):
     return web.json_response(tags().get(request.query.get("name", ""), {}))
 
 
-@routes.post("/promptforge/library/tag")
+@routes.post("/samuraiforge/library/tag")
 async def _tag_route(request):
     body = await request.json()
     names = _targets(body.get("names") if isinstance(body.get("names"), list) else "all", bool(body.get("retag")))
@@ -382,13 +382,13 @@ async def _tag_route(request):
     return web.json_response({"started": started, "count": len(names), "message": "" if started else "A job is already running."})
 
 
-@routes.post("/promptforge/library/cancel")
+@routes.post("/samuraiforge/library/cancel")
 async def _cancel_route(request):
     _set(cancel=True)
     return web.json_response({})
 
 
-@routes.post("/promptforge/library/organize")
+@routes.post("/samuraiforge/library/organize")
 async def _organize_route(request):
     body = await request.json()
     with _job_lock:
@@ -404,12 +404,12 @@ async def _organize_route(request):
     return web.json_response({"moved": len(moves)})
 
 
-@routes.post("/promptforge/library/undo")
+@routes.post("/samuraiforge/library/undo")
 async def _undo_route(request):
     return web.json_response({"restored": await asyncio.get_running_loop().run_in_executor(None, _undo)})
 
 
-@routes.post("/promptforge/library/edit")
+@routes.post("/samuraiforge/library/edit")
 async def _edit_route(request):
     body = await request.json()
     name = str(body.get("name", ""))

@@ -106,5 +106,5 @@ def load(name):
             return H3Decoder({key.split(".", 1)[1]: value for key, value in state.items()}, device, dtype)
         return TinyDecoder(state, device, dtype)
     except (ValueError, KeyError, RuntimeError) as error:
-        logging.warning(f"[PromptForge] preview decoder {name} cannot be used ({error}); using latent2rgb.")
+        logging.warning(f"[Samurai Forge] preview decoder {name} cannot be used ({error}); using latent2rgb.")
         return None

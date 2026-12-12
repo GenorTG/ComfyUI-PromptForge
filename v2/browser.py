@@ -2,7 +2,7 @@
 
 Files in either folder can be deleted; files in the input folder can also be renamed, tagged and described;
 the vision analysis reuses the pack's local vision GGUF loader, so it runs on the machine and
-never blocks the request that starts it. Notes live in `promptforge/browser_meta.json` in the
+never blocks the request that starts it. Notes live in `samuraiforge/browser_meta.json` in the
 user directory, keyed by root and relative path.
 
 Every route takes `root=output|input` plus a path relative to that root and refuses anything
@@ -104,7 +104,7 @@ def _entry(root, path):
             "size": stat.st_size, "mtime": stat.st_mtime}
 
 
-@routes.get("/promptforge/browser/list")
+@routes.get("/samuraiforge/browser/list")
 async def _list(request):
     name = request.query.get("root", "output")
     rel = request.query.get("path", "")
@@ -161,7 +161,7 @@ def _listing(name, rel, query, kind, limit=LIMIT):
             "dirs": dirs, "files": files[:limit], "total": total, "truncated": limit is not None and total > limit}
 
 
-@routes.get("/promptforge/browser/file")
+@routes.get("/samuraiforge/browser/file")
 async def _file(request):
     try:
         _, path = _resolve(request.query.get("root", "output"), request.query.get("path", ""))
@@ -191,7 +191,7 @@ def _thumbnail(path, size):
     return cached
 
 
-@routes.get("/promptforge/browser/thumb")
+@routes.get("/samuraiforge/browser/thumb")
 async def _thumb(request):
     try:
         _, path = _resolve(request.query.get("root", "output"), request.query.get("path", ""))
@@ -241,7 +241,7 @@ def _playable(path):
     return cached
 
 
-@routes.get("/promptforge/browser/media_info")
+@routes.get("/samuraiforge/browser/media_info")
 async def media_info(request):
     """Matched start time of a clip: the save stamp from its metadata, else the file time."""
     try:
@@ -263,7 +263,7 @@ async def media_info(request):
     return web.json_response({"created": stamp})
 
 
-@routes.get("/promptforge/browser/playable")
+@routes.get("/samuraiforge/browser/playable")
 async def _play(request):
     try:
         _, path = _resolve(request.query.get("root", "output"), request.query.get("path", ""))
@@ -278,7 +278,7 @@ async def _play(request):
     return web.FileResponse(cached, headers={"Cache-Control": "private, max-age=3600"})
 
 
-@routes.post("/promptforge/browser/rename")
+@routes.post("/samuraiforge/browser/rename")
 async def _rename(request):
     body = await request.json()
     name = str(body.get("root", ""))
@@ -355,7 +355,7 @@ def _delete_view(name, rel, query, kind, before, dry_run):
     return {**counts, "deleted": len(deleted), "failed": failed}
 
 
-@routes.post("/promptforge/browser/delete")
+@routes.post("/samuraiforge/browser/delete")
 async def _delete(request):
     body = await request.json()
     deleted, failed = _delete_files(str(body.get("root", "")), [body.get("path", "")])
@@ -364,7 +364,7 @@ async def _delete(request):
     return web.json_response({"deleted": deleted[0]})
 
 
-@routes.post("/promptforge/browser/delete-many")
+@routes.post("/samuraiforge/browser/delete-many")
 async def _delete_many(request):
     body = await request.json()
     paths = body.get("paths")
@@ -374,7 +374,7 @@ async def _delete_many(request):
     return web.json_response({"deleted": len(deleted), "failed": failed})
 
 
-@routes.post("/promptforge/browser/delete-view")
+@routes.post("/samuraiforge/browser/delete-view")
 async def _delete_all(request):
     body = await request.json()
     dry_run, before = body.get("dry_run") is not False, body.get("before")
@@ -390,7 +390,7 @@ async def _delete_all(request):
     return web.json_response(result)
 
 
-@routes.post("/promptforge/browser/meta")
+@routes.post("/samuraiforge/browser/meta")
 async def _meta(request):
     body = await request.json()
     name = str(body.get("root", ""))
@@ -441,7 +441,7 @@ def _analyse(path, model):
                 _job["running"] = False
 
 
-@routes.post("/promptforge/browser/analyse")
+@routes.post("/samuraiforge/browser/analyse")
 async def _analyse_start(request):
     body = await request.json()
     name = str(body.get("root", ""))
@@ -464,7 +464,7 @@ async def _analyse_start(request):
     return web.json_response({"started": True})
 
 
-@routes.get("/promptforge/browser/analyse")
+@routes.get("/samuraiforge/browser/analyse")
 async def _analyse_status(request):
     with _job_lock:
         job = dict(_job)
@@ -481,14 +481,14 @@ async def _analyse_status(request):
     return web.json_response(job)
 
 
-@routes.get("/promptforge/browser/templates")
+@routes.get("/samuraiforge/browser/templates")
 async def _templates(request):
     groups = [{"family": family, "templates": [{"name": f"{stem}.json", "title": title} for stem, title in titles.items() if (TEMPLATES / f"{stem}.json").is_file()]}
               for family, titles in TEMPLATE_TITLES.items()]
     return web.json_response({"groups": [group for group in groups if group["templates"]]})
 
 
-@routes.get("/promptforge/browser/template")
+@routes.get("/samuraiforge/browser/template")
 async def _template(request):
     name = request.query.get("name", "")
     root = TEMPLATES.resolve()

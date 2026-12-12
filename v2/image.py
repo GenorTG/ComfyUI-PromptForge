@@ -94,7 +94,7 @@ class ImageModel(io.ComfyNode):
         # VAELoader handles built-in approximate VAEs as well as ordinary files
         if vae != loader.BAKED and vae not in loader._vae_names():
             raise ValueError("Select a registered VAE file.")
-        result = loader.PROMPTFORGE_Loader().load(
+        result = loader.SAMURAI_Loader().load(
             model, FAMILIES[family], weight_dtype, optimize_for, clip,
             loader.NONE, loader.NONE, loader.NONE,
             {"krea2": "krea2", "moss_image": "moss_image", "anima": "stable_diffusion", "minimax_image": "minimax"}[family], clip_device,
@@ -114,7 +114,7 @@ class ImageModel(io.ComfyNode):
                                                        "edit_lora": edit_lora if edit_lora in ("auto", "identity edit", "general edit") else "auto"},
                       {"model": model_obj, "clip": clip_obj, "vae": vae_obj})
         if second_model and second_model != "(same as first)" and second_model != model:
-            stage2 = loader.PROMPTFORGE_Loader().load(
+            stage2 = loader.SAMURAI_Loader().load(
                 second_model, FAMILIES[family], weight_dtype, optimize_for, clip,
                 loader.NONE, loader.NONE, loader.NONE,
                 {"krea2": "krea2", "moss_image": "moss_image", "anima": "stable_diffusion", "minimax_image": "minimax"}[family], clip_device,
@@ -467,7 +467,7 @@ def refine(pipe, latent):
         index = total - steps_run
         sigmas = _samplers.calculate_sigmas(model.get_model_object("model_sampling"),
                                            pick(sampling, "refine_scheduler", "scheduler", "simple"), total)[index:].clone()
-        print(f"[PromptForge] two stage: stage 2 starts at sigma {float(sigmas[0]):.4f} (step {index}/{total}, "
+        print(f"[Samurai Forge] two stage: stage 2 starts at sigma {float(sigmas[0]):.4f} (step {index}/{total}, "
               f"{len(sigmas) - 1} steps of refine_steps {steps_run}) with the "
               f"{'refine model' if pipe['artifacts'].get('refine_model') else 'same model'}.", flush=True)
         def _run_stage2():
@@ -489,7 +489,7 @@ def refine(pipe, latent):
                                        sigmas=sigmas.to(comfy.model_management.get_torch_device()),
                                        callback=callback, disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED,
                                        seed=sampling["refine_seed_used"])
-            print(f"[PromptForge] two stage: stage 2 in {tuple(samples_in.shape)} out {tuple(out.shape)} type {type(out).__name__}", flush=True)
+            print(f"[Samurai Forge] two stage: stage 2 in {tuple(samples_in.shape)} out {tuple(out.shape)} type {type(out).__name__}", flush=True)
             result = latent.copy()
             result.pop("downscale_ratio_spacial", None)
             result.pop("downscale_ratio_temporal", None)
@@ -514,7 +514,7 @@ def refine(pipe, latent):
             generator = _torch.Generator(device="cpu").manual_seed(int(sampling["refine_seed_used"]) % 2**63 + 1)
             noise = _torch.randn(latent["samples"].shape, generator=generator, dtype=_torch.float32)
             latent = dict(latent, samples=(latent["samples"].float() + sigma_t * noise.to(latent["samples"].device)).to(latent["samples"].dtype))
-            print(f"[PromptForge] refine: noise corrected to sigma {sigma_t:.4f} at step {first}/{total}.", flush=True)
+            print(f"[Samurai Forge] refine: noise corrected to sigma {sigma_t:.4f} at step {first}/{total}.", flush=True)
         latent = retry_unloaded("refining", lambda: nodes.common_ksampler(model, sampling["refine_seed_used"], total,
                                        sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
                                        pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, latent,
@@ -718,14 +718,14 @@ class ImageSave(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return schema("SAVE", "Save", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
-                      io.String.Input("filename_prefix", default="PromptForgeV2",
+                      io.String.Input("filename_prefix", default="SamuraiForgeV2",
                                       tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
                       io.Boolean.Input("save", default=True, optional=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output.")],
                       outputs=[Pipe.Output("pipe"), io.Image.Output("images")],
                       output=True, hidden=[io.Hidden.prompt, io.Hidden.extra_pnginfo])
 
     @classmethod
-    def execute(cls, pipe=None, images=None, filename_prefix="PromptForgeV2", save=True):
+    def execute(cls, pipe=None, images=None, filename_prefix="SamuraiForgeV2", save=True):
         pipe = take(image_pipe(ensure_pipe(pipe)), images=images)
         require(pipe, "images")
         hidden = getattr(cls, "hidden", None)
@@ -753,17 +753,17 @@ class ImageCompare(io.ComfyNode):
         if refined is None:
             return io.NodeOutput(pipe)
         refined = refined[:1]
-        ui = {"refined": nodes.PreviewImage().save_images(refined, "PromptForgeCompare")["ui"]["images"]}
+        ui = {"refined": nodes.PreviewImage().save_images(refined, "SamuraiForgeCompare")["ui"]["images"]}
         if pipe["settings"].get("sampling", {}).get("second_stage", False) and vae is not None and a.get("first_pass_latent") is not None:
             first = nodes.VAEDecode().decode(vae, a["first_pass_latent"])[0][:1]
             if first.shape[1:3] != refined.shape[1:3]:
                 first = comfy.utils.common_upscale(first.movedim(-1, 1), refined.shape[2], refined.shape[1], "bicubic", "disabled").movedim(1, -1)
-            ui["first_pass"] = nodes.PreviewImage().save_images(first, "PromptForgeCompare")["ui"]["images"]
+            ui["first_pass"] = nodes.PreviewImage().save_images(first, "SamuraiForgeCompare")["ui"]["images"]
         return io.NodeOutput(pipe, ui=ui)
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_V2_IMAGE_" + key: node for key, node in (
+NODE_CLASS_MAPPINGS = {"SAMURAI_V2_IMAGE_" + key: node for key, node in (
     ("MODEL", ImageModel), ("FORMAT", ImageFormat), ("SAMPLING_SETTINGS", ImageSamplingSettings),
     ("ENCODE", ImageEncode), ("SAMPLE", ImageSample), ("DECODE", ImageDecode), ("SAVE", ImageSave), ("COMPARE", ImageCompare))}
-NODE_DISPLAY_NAME_MAPPINGS = {key: "PromptForge V2 · Image · " + key.removeprefix("PROMPTFORGE_V2_IMAGE_").replace("_", " ").title()
+NODE_DISPLAY_NAME_MAPPINGS = {key: "Samurai Forge V2 · Image · " + key.removeprefix("SAMURAI_V2_IMAGE_").replace("_", " ").title()
                               for key in NODE_CLASS_MAPPINGS}

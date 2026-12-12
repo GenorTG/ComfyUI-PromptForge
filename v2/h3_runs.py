@@ -20,7 +20,7 @@ import comfy.model_management
 import comfy.utils
 import folder_paths
 
-RUNS = "promptforge_runs"
+RUNS = "samuraiforge_runs"
 MEDIA = ("first_frame", "last_frame", "reference_images", "reference_video", "reference_videos", "reference_audio",
          "reference_audios", "reference_video_audio", "reference_video_audios", "lead_video", "lead_audio")
 # node id: the review the page has not answered yet
@@ -126,7 +126,7 @@ def ask(node_id, payload):
     slot = {"event": threading.Event(), "reply": None,
             "payload": dict(payload, node=str(node_id), token=uuid.uuid4().hex)}
     _waiting[str(node_id)] = slot
-    PromptServer.instance.send_sync("promptforge.v2.review", slot["payload"], PromptServer.instance.client_id)
+    PromptServer.instance.send_sync("samuraiforge.v2.review", slot["payload"], PromptServer.instance.client_id)
     try:
         while not slot["event"].wait(0.5):
             comfy.model_management.throw_exception_if_processing_interrupted()
@@ -135,13 +135,13 @@ def ask(node_id, payload):
     return slot["reply"]
 
 
-@PromptServer.instance.routes.get("/promptforge/v2/review")
+@PromptServer.instance.routes.get("/samuraiforge/v2/review")
 async def _waiting_reviews(request):
     # a reloaded page asks for what it missed
     return web.json_response([slot["payload"] for slot in _waiting.values()])
 
 
-@PromptServer.instance.routes.post("/promptforge/v2/review")
+@PromptServer.instance.routes.post("/samuraiforge/v2/review")
 async def _answer_review(request):
     body = await request.json()
     slot = _waiting.get(str(body.get("node")))

@@ -32,7 +32,7 @@ second pass and decodes the first pass only after both sampling passes.
 
 ## Headless
 
-Use `PromptForge_H3_AllInOne_Modes_v5.api.json`. It is already in `/prompt` format. The normal workflow
+Use `SamuraiForge_H3_AllInOne_Modes_v5.api.json`. It is already in `/prompt` format. The normal workflow
 file stores the image picker as an extra leading widget on Load Image; order-based converters that ignore
 that read the filename as the description and send no picture.
 

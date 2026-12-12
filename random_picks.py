@@ -13,4 +13,4 @@ def announce(node_id, picks):
     if node_id is None:
         return
     from server import PromptServer
-    PromptServer.instance.send_sync("promptforge.random", {"node": str(node_id), "picks": picks}, PromptServer.instance.client_id)
+    PromptServer.instance.send_sync("samuraiforge.random", {"node": str(node_id), "picks": picks}, PromptServer.instance.client_id)

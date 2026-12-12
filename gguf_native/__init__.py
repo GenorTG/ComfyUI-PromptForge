@@ -1,4 +1,4 @@
-"""GGUF diffusion models and text encoders for the PromptForge Loader, without the ComfyUI-GGUF pack.
+"""GGUF diffusion models and text encoders for the Samurai Forge Loader, without the ComfyUI-GGUF pack.
 
 dequant.py, ops.py, loader.py and tools/convert.py are ComfyUI-GGUF by City96 (Apache-2.0, see LICENSE-ComfyUI-GGUF),
 included unchanged. This file is the part of that pack's nodes the Loader needs: the `unet_gguf` / `clip_gguf` file
@@ -145,7 +145,7 @@ def load_unet(path, dequant_dtype=None, patch_dtype=None, patch_on_device=False)
     kwargs = {"metadata": extra.get("metadata", {})} if "metadata" in inspect.signature(comfy.sd.load_diffusion_model_state_dict).parameters else {}
     model = comfy.sd.load_diffusion_model_state_dict(state, model_options={"custom_operations": ops}, **kwargs)
     if model is None:
-        raise RuntimeError(f"[PromptForge] could not detect the model type of {path}")
+        raise RuntimeError(f"[Samurai Forge] could not detect the model type of {path}")
     model = GGUFModelPatcher.clone(model)
     model.patch_on_device = patch_on_device
     return model

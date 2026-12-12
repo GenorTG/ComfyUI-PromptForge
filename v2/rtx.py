@@ -40,14 +40,14 @@ def clean(frames, denoise=False, denoise_quality="High", deblur=False, deblur_qu
     if not denoise and not deblur:
         return frames
     if not torch.cuda.is_available():
-        raise RuntimeError("[PromptForge] the RTX cleanup needs an NVIDIA RTX GPU and the nvidia-vfx runtime.")
+        raise RuntimeError("[Samurai Forge] the RTX cleanup needs an NVIDIA RTX GPU and the nvidia-vfx runtime.")
     count, height, width = frames.shape[:3]
     mm.unload_all_models()
     gc.collect()
     mm.soft_empty_cache()
     cuda = torch.device(f"cuda:{device}")
     passes = " + ".join(name for name, on in (("denoise", denoise), ("deblur", deblur)) if on)
-    print(f"[PromptForge] RTX cleanup {passes} on {count} frames at {width}x{height}", flush=True)
+    print(f"[Samurai Forge] RTX cleanup {passes} on {count} frames at {width}x{height}", flush=True)
     padded = aligned_width(width)
     out = frame_buffer.empty((count, height, width, 3), frames.dtype, frames.device)
     with contextlib.ExitStack() as stack:

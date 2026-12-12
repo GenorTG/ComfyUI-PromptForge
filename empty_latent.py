@@ -1,4 +1,4 @@
-"""PromptForge Empty Latent: one empty-latent node for every model family, image or video.
+"""Samurai Forge Empty Latent: one empty-latent node for every model family, image or video.
 
 The latent layout (channels, spatial and temporal compression) comes from ComfyUI's own latent format for
 the family, or from the connected model when there is one. Size can be typed, picked from a preset, or
@@ -70,7 +70,7 @@ def frame_info(width, height, kind, count):
     return f"{width}x{height} px, {ratio} {orientation}, {kind}" + (f", {count} frames" if kind == "video" else "")
 
 
-class PROMPTFORGE_EmptyLatent:
+class SAMURAI_EmptyLatent:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -95,14 +95,14 @@ class PROMPTFORGE_EmptyLatent:
             },
             "optional": {
                 "model": ("MODEL", {"tooltip": "When connected, its own latent format is used."}),
-                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a PromptForge Loader: sets the family."}),
+                "pipe": ("PROMPTFORGE_PIPE", {"tooltip": "From a Samurai Forge Loader: sets the family."}),
             },
         }
 
     RETURN_TYPES = ("LATENT", "INT", "INT", "INT", "STRING", "STRING")
     RETURN_NAMES = ("LATENT", "WIDTH", "HEIGHT", "FRAMES", "INFO", "FRAME_INFO")
     FUNCTION = "make"
-    CATEGORY = "🔮 PromptForge/Sampling"
+    CATEGORY = "🔮 Samurai Forge/Sampling"
     DESCRIPTION = "Empty latent for any model family: custom size, preset or aspect ratio + megapixels, image or video."
 
     def make(self, family, kind, res_mode, aspect_ratio, megapixels, preset, width, height, orientation, randomize_ratio, ratio_pool, randomize_orientation, seed, frames, seconds, fps, batch_size, model=None, pipe=None):
@@ -114,7 +114,7 @@ class PROMPTFORGE_EmptyLatent:
         if latent_format is None and key in LATENT_FORMATS:
             latent_format = getattr(comfy.latent_formats, LATENT_FORMATS[key])()
         if key != "minimax_h3" and latent_format is None:
-            raise ValueError("[PromptForge] Empty Latent needs a family, a PromptForge Loader pipe or a model to know the latent layout.")
+            raise ValueError("[Samurai Forge] Empty Latent needs a family, a Samurai Forge Loader pipe or a model to know the latent layout.")
 
         ratio = latent_format.spacial_downscale_ratio if latent_format is not None else 16
         multiple = SIZE_MULTIPLE.get(key, max(16, ratio * 2 if ratio == 8 else ratio))
@@ -123,7 +123,7 @@ class PROMPTFORGE_EmptyLatent:
             pool = [name.strip() for name in ratio_pool.split(",") if name.strip()] or list(RATIOS)
             unknown = [name for name in pool if name not in RATIOS]
             if unknown:
-                raise ValueError(f"[PromptForge] unknown ratio {unknown[0]} in ratio_pool; use any of {', '.join(RATIOS)}.")
+                raise ValueError(f"[Samurai Forge] unknown ratio {unknown[0]} in ratio_pool; use any of {', '.join(RATIOS)}.")
             aspect_ratio, res_mode = rng.choice(pool), "aspect + megapixels"
         if randomize_orientation:
             orientation = rng.choice(("landscape", "portrait"))
@@ -137,7 +137,7 @@ class PROMPTFORGE_EmptyLatent:
         if key == "minimax_h3":
             latent = nodes.NODE_CLASS_MAPPINGS["EmptyMiniMaxH3LatentAV"].execute(width, height, count).args[0]
             if batch_size > 1:
-                raise ValueError("[PromptForge] MiniMax H3 latents are made one at a time (batch_size 1).")
+                raise ValueError("[Samurai Forge] MiniMax H3 latents are made one at a time (batch_size 1).")
             return (latent, width, height, count, f"{width}x{height}, {count} frames (MiniMax H3 grid)", frame_info(width, height, kind, count))
 
         shape = [batch_size, latent_format.latent_channels, height // ratio, width // ratio]
@@ -150,5 +150,5 @@ class PROMPTFORGE_EmptyLatent:
                 frame_info(width, height, kind, count))
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_EmptyLatent": PROMPTFORGE_EmptyLatent}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_EmptyLatent": "PromptForge Empty Latent"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_EmptyLatent": SAMURAI_EmptyLatent}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_EmptyLatent": "Samurai Forge Empty Latent"}

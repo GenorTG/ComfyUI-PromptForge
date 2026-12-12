@@ -130,7 +130,7 @@ def upscale_latent(pipe, latent, method, scale):
         name = find_h3_model()
         if name is not None:
             return dict(latent, samples=h3_upscale(latent, height, width, name))
-        print("[PromptForge] no minimax_h3_latent_upscaler* model in latent_upscale_models; using bicubic", flush=True)
+        print("[Samurai Forge] no minimax_h3_latent_upscaler* model in latent_upscale_models; using bicubic", flush=True)
     elif not plain:
         format = "Flux 2" if method.endswith("Flux 2") else "Wan 2.1"
         prefix, channels, _ = FORMATS[format]
@@ -140,7 +140,7 @@ def upscale_latent(pipe, latent, method, scale):
             raise ValueError(f"{method} needs {channels}-channel {format} latents; the {pipe['family']} family uses {used}.")
         name = find_model(format)
         if name is None:
-            print(f"[PromptForge] no {prefix}* model in latent_upscale_models; using bicubic", flush=True)
+            print(f"[Samurai Forge] no {prefix}* model in latent_upscale_models; using bicubic", flush=True)
             format = None
     result = dict(latent)
     if format is None:

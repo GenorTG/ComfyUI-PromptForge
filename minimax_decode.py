@@ -1,4 +1,4 @@
-"""PromptForge MiniMax H3 VAE Decode: the H3 video decoder with an out-of-memory ladder.
+"""Samurai Forge MiniMax H3 VAE Decode: the H3 video decoder with an out-of-memory ladder.
 
 The stock decode gives up on an OOM by switching to a generic tiler that ignores H3's blend rules. This node
 calls H3's own decoder instead and, when memory runs out, halves the frames per pass and then the tile size,
@@ -34,7 +34,7 @@ _worked = {}
 def _inner(vae):
     inner = getattr(vae, "first_stage_model", None)
     if not all(hasattr(inner, name) for name in ("tiling", "tile_size", "tile_overlap_min", "decode_output_shape")):
-        raise ValueError("[PromptForge] MiniMax H3 VAE Decode needs the MiniMax H3 video VAE (not the audio VAE).")
+        raise ValueError("[Samurai Forge] MiniMax H3 VAE Decode needs the MiniMax H3 video VAE (not the audio VAE).")
     return inner
 
 
@@ -42,7 +42,7 @@ def _video(samples):
     latent = samples["samples"]
     video = latent.unbind()[0] if latent.is_nested else latent
     if video.ndim != 5:
-        raise ValueError(f"[PromptForge] expected an H3 video latent [B, C, T, H, W], got {tuple(video.shape)}.")
+        raise ValueError(f"[Samurai Forge] expected an H3 video latent [B, C, T, H, W], got {tuple(video.shape)}.")
     return video
 
 
@@ -52,7 +52,7 @@ def _check_packing(inner):
     channels = decoder.proj_out.weight.shape[0] // (decoder.patch_size_t * decoder.patch_size ** 2)
     factor = math.isqrt(channels // 3)
     if channels % 3 or factor * factor * 3 != channels:
-        raise ValueError(f"[PromptForge] the H3 decoder emits {channels} channels per pixel, which is not a packed RGB layout.")
+        raise ValueError(f"[Samurai Forge] the H3 decoder emits {channels} channels per pixel, which is not a packed RGB layout.")
 
 
 def _output(vae, video):
@@ -134,7 +134,7 @@ def _run(vae, video, dest, dtype, tile, groups, tiles_per_call):
     return out[:position].unsqueeze(0)
 
 
-class PROMPTFORGE_MiniMaxDecode:
+class SAMURAI_MiniMaxDecode:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -152,7 +152,7 @@ class PROMPTFORGE_MiniMaxDecode:
     RETURN_TYPES = ("IMAGE", "STRING")
     RETURN_NAMES = ("images", "INFO")
     FUNCTION = "decode"
-    CATEGORY = "🔮 PromptForge/Video"
+    CATEGORY = "🔮 Samurai Forge/Video"
     DESCRIPTION = "MiniMax H3 video decode with 256px tiles that steps down to shorter passes on out-of-memory instead of failing, and remembers what worked."
 
     def decode(self, samples, vae, tile_size, frames_per_pass, tiles_per_call, output_device, retry_on_oom):
@@ -215,5 +215,5 @@ class PROMPTFORGE_MiniMaxDecode:
         return (images.reshape(-1, *images.shape[-3:]), info)
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_MiniMaxDecode": PROMPTFORGE_MiniMaxDecode}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_MiniMaxDecode": "PromptForge MiniMax H3 VAE Decode"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_MiniMaxDecode": SAMURAI_MiniMaxDecode}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_MiniMaxDecode": "Samurai Forge MiniMax H3 VAE Decode"}

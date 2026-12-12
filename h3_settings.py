@@ -1,6 +1,6 @@
 """The small settings nodes of the MiniMax H3 Endless Video generator.
 
-Each one answers a single question and plugs into the generator (PromptForge H3 Endless Video):
+Each one answers a single question and plugs into the generator (Samurai Forge H3 Endless Video):
 
     Modes ............ T2V / I2V / L2V / FL2V / REF2V, one clip or parts, extend a video, second stage on/off; shows which references are on
     Idea ............. your own text (the idea of the video) with saved ideas, the prompt template and the prompt writer
@@ -24,7 +24,7 @@ import comfy.samplers
 from . import h3_actions, h3_upscaler, preview_decoder, random_picks
 from . import empty_latent
 
-CATEGORY = "🔮 PromptForge/Endless Video"
+CATEGORY = "🔮 Samurai Forge/Endless Video"
 FPS = 24
 
 # how the parts join: what the user sees -> what the generator does
@@ -125,7 +125,7 @@ def _dialogue_inputs():
     }
 
 
-class PROMPTFORGE_H3Idea(_Settings):
+class SAMURAI_H3Idea(_Settings):
     KEY = "idea"
     RETURN_TYPES = ("PROMPTFORGE_H3_IDEA",)
     RETURN_NAMES = ("idea",)
@@ -144,7 +144,7 @@ class PROMPTFORGE_H3Idea(_Settings):
         }
 
 
-class PROMPTFORGE_H3Action(_Settings):
+class SAMURAI_H3Action(_Settings):
     KEY = "action"
     RETURN_TYPES = ("PROMPTFORGE_H3_ACTION",)
     RETURN_NAMES = ("action",)
@@ -178,7 +178,7 @@ class PROMPTFORGE_H3Action(_Settings):
         return (_roll_action(values, unique_id),)
 
 
-class PROMPTFORGE_H3Writer(_Settings):
+class SAMURAI_H3Writer(_Settings):
     KEY = "writer"
     RETURN_TYPES = ("PROMPTFORGE_H3_WRITER",)
     RETURN_NAMES = ("writer_settings",)
@@ -213,7 +213,7 @@ class PROMPTFORGE_H3Writer(_Settings):
         }
 
 
-class PROMPTFORGE_H3Parts(_Settings):
+class SAMURAI_H3Parts(_Settings):
     KEY = "parts"
     RETURN_TYPES = ("PROMPTFORGE_H3_PARTS",)
     RETURN_NAMES = ("parts",)
@@ -244,7 +244,7 @@ class PROMPTFORGE_H3Parts(_Settings):
         return (_roll_action(values, unique_id),)
 
 
-class PROMPTFORGE_H3Modes(_Settings):
+class SAMURAI_H3Modes(_Settings):
     KEY = "modes"
     RETURN_TYPES = ("PROMPTFORGE_H3_MODES",)
     RETURN_NAMES = ("modes",)
@@ -265,7 +265,7 @@ class PROMPTFORGE_H3Modes(_Settings):
         }
 
 
-class PROMPTFORGE_H3References(_Settings):
+class SAMURAI_H3References(_Settings):
     KEY = "references"
     RETURN_TYPES = ("PROMPTFORGE_H3_REFERENCES",)
     RETURN_NAMES = ("references",)
@@ -297,7 +297,7 @@ class PROMPTFORGE_H3References(_Settings):
         return {"required": {}, "optional": optional}
 
 
-class PROMPTFORGE_H3Format(_Settings):
+class SAMURAI_H3Format(_Settings):
     KEY = "format"
     RETURN_TYPES = ("PROMPTFORGE_H3_FORMAT",)
     RETURN_NAMES = ("format",)
@@ -315,7 +315,7 @@ class PROMPTFORGE_H3Format(_Settings):
         }
 
 
-class PROMPTFORGE_H3Continuity(_Settings):
+class SAMURAI_H3Continuity(_Settings):
     KEY = "continuity"
     RETURN_TYPES = ("PROMPTFORGE_H3_CONTINUITY",)
     RETURN_NAMES = ("continuity",)
@@ -335,7 +335,7 @@ class PROMPTFORGE_H3Continuity(_Settings):
         }
 
 
-class PROMPTFORGE_H3Sampling(_Settings):
+class SAMURAI_H3Sampling(_Settings):
     KEY = "sampling"
     RETURN_TYPES = ("PROMPTFORGE_H3_SAMPLING",)
     RETURN_NAMES = ("sampling",)
@@ -355,7 +355,7 @@ class PROMPTFORGE_H3Sampling(_Settings):
         }
 
 
-class PROMPTFORGE_H3SecondStage(_Settings):
+class SAMURAI_H3SecondStage(_Settings):
     KEY = "second_stage"
     RETURN_TYPES = ("PROMPTFORGE_H3_SECOND_STAGE",)
     RETURN_NAMES = ("second_stage",)
@@ -383,7 +383,7 @@ class PROMPTFORGE_H3SecondStage(_Settings):
         }
 
 
-class PROMPTFORGE_H3Preview(_Settings):
+class SAMURAI_H3Preview(_Settings):
     KEY = "preview"
     RETURN_TYPES = ("PROMPTFORGE_H3_PREVIEW",)
     RETURN_NAMES = ("preview",)
@@ -393,7 +393,7 @@ class PROMPTFORGE_H3Preview(_Settings):
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "mode": (list(PREVIEW_MODES), {"default": PREVIEW_MODES[0], "tooltip": "live: PromptForge's own preview in the generator node. none: no preview. ComfyUI's own: whatever ComfyUI is set to show."}),
+                "mode": (list(PREVIEW_MODES), {"default": PREVIEW_MODES[0], "tooltip": "live: Samurai Forge's own preview in the generator node. none: no preview. ComfyUI's own: whatever ComfyUI is set to show."}),
                 "frames": ("INT", {"default": 4, "min": 1, "max": 99999, "tooltip": "How many latent frames the loop shows. 99999 shows every frame."}),
                 "fps": ("INT", {"default": 8, "min": 1, "max": 60, "tooltip": "Playback speed of the loop."}),
                 "size": ("INT", {"default": 512, "min": 64, "max": 2048, "step": 16, "tooltip": "Longest side of the preview in pixels."}),
@@ -402,7 +402,7 @@ class PROMPTFORGE_H3Preview(_Settings):
         }
 
 
-class PROMPTFORGE_H3Performance(_Settings):
+class SAMURAI_H3Performance(_Settings):
     KEY = "performance"
     RETURN_TYPES = ("PROMPTFORGE_H3_PERFORMANCE",)
     RETURN_NAMES = ("performance",)
@@ -425,7 +425,7 @@ class PROMPTFORGE_H3Performance(_Settings):
         }
 
 
-class PROMPTFORGE_H3ContinueFrom(_Settings):
+class SAMURAI_H3ContinueFrom(_Settings):
     KEY = "continue_from"
     RETURN_TYPES = ("PROMPTFORGE_H3_CONTINUE",)
     RETURN_NAMES = ("continue_from",)
@@ -440,19 +440,19 @@ class PROMPTFORGE_H3ContinueFrom(_Settings):
 
 
 NODES = {
-    "PROMPTFORGE_H3Modes": ("PromptForge H3 Modes", PROMPTFORGE_H3Modes),
-    "PROMPTFORGE_H3Idea": ("PromptForge H3 Idea (my text)", PROMPTFORGE_H3Idea),
-    "PROMPTFORGE_H3Action": ("PromptForge H3 Action (adult presets)", PROMPTFORGE_H3Action),
-    "PROMPTFORGE_H3Writer": ("PromptForge H3 Prompt Writer Settings", PROMPTFORGE_H3Writer),
-    "PROMPTFORGE_H3Parts": ("PromptForge H3 Parts (long video)", PROMPTFORGE_H3Parts),
-    "PROMPTFORGE_H3References": ("PromptForge H3 References", PROMPTFORGE_H3References),
-    "PROMPTFORGE_H3ContinueFrom": ("PromptForge H3 Continue Existing Video", PROMPTFORGE_H3ContinueFrom),
-    "PROMPTFORGE_H3Format": ("PromptForge H3 Video Format", PROMPTFORGE_H3Format),
-    "PROMPTFORGE_H3Continuity": ("PromptForge H3 Continuity", PROMPTFORGE_H3Continuity),
-    "PROMPTFORGE_H3Sampling": ("PromptForge H3 Sampling", PROMPTFORGE_H3Sampling),
-    "PROMPTFORGE_H3SecondStage": ("PromptForge H3 Second Stage (upscale)", PROMPTFORGE_H3SecondStage),
-    "PROMPTFORGE_H3Preview": ("PromptForge H3 Live Preview", PROMPTFORGE_H3Preview),
-    "PROMPTFORGE_H3Performance": ("PromptForge H3 Speed and Memory", PROMPTFORGE_H3Performance),
+    "SAMURAI_H3Modes": ("Samurai Forge H3 Modes", SAMURAI_H3Modes),
+    "SAMURAI_H3Idea": ("Samurai Forge H3 Idea (my text)", SAMURAI_H3Idea),
+    "SAMURAI_H3Action": ("Samurai Forge H3 Action (adult presets)", SAMURAI_H3Action),
+    "SAMURAI_H3Writer": ("Samurai Forge H3 Prompt Writer Settings", SAMURAI_H3Writer),
+    "SAMURAI_H3Parts": ("Samurai Forge H3 Parts (long video)", SAMURAI_H3Parts),
+    "SAMURAI_H3References": ("Samurai Forge H3 References", SAMURAI_H3References),
+    "SAMURAI_H3ContinueFrom": ("Samurai Forge H3 Continue Existing Video", SAMURAI_H3ContinueFrom),
+    "SAMURAI_H3Format": ("Samurai Forge H3 Video Format", SAMURAI_H3Format),
+    "SAMURAI_H3Continuity": ("Samurai Forge H3 Continuity", SAMURAI_H3Continuity),
+    "SAMURAI_H3Sampling": ("Samurai Forge H3 Sampling", SAMURAI_H3Sampling),
+    "SAMURAI_H3SecondStage": ("Samurai Forge H3 Second Stage (upscale)", SAMURAI_H3SecondStage),
+    "SAMURAI_H3Preview": ("Samurai Forge H3 Live Preview", SAMURAI_H3Preview),
+    "SAMURAI_H3Performance": ("Samurai Forge H3 Speed and Memory", SAMURAI_H3Performance),
 }
 NODE_CLASS_MAPPINGS = {key: node for key, (_, node) in NODES.items()}
 NODE_DISPLAY_NAME_MAPPINGS = {key: name for key, (name, _) in NODES.items()}

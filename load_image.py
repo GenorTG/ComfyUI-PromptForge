@@ -1,7 +1,7 @@
-"""PromptForge Load Image: pick any image from the input folder (subfolders included) in a thumbnail browser,
+"""Samurai Forge Load Image: pick any image from the input folder (subfolders included) in a thumbnail browser,
 and keep a text description per image that the node outputs next to the picture.
 
-The descriptions live in the user directory (`promptforge/image_descriptions.json`, keyed by the path inside
+The descriptions live in the user directory (`samuraiforge/image_descriptions.json`, keyed by the path inside
 the input folder), so switching to another character also switches to its description. A description typed into
 the node wins over the stored one, which makes the node usable with one-off text as well.
 """
@@ -24,7 +24,7 @@ _resolve = image_library.resolve
 _descriptions = image_library.descriptions
 
 
-@PromptServer.instance.routes.get("/promptforge/images")
+@PromptServer.instance.routes.get("/samuraiforge/images")
 async def _images_route(request):
     described, known = _descriptions(), image_library.tags()
     images = await asyncio.get_running_loop().run_in_executor(None, image_library.scan)
@@ -54,7 +54,7 @@ def _thumbnail(path, size):
     return cached
 
 
-@PromptServer.instance.routes.get("/promptforge/image_thumb")
+@PromptServer.instance.routes.get("/samuraiforge/image_thumb")
 async def _thumb_route(request):
     try:
         path = _resolve(request.query.get("name", ""))
@@ -65,12 +65,12 @@ async def _thumb_route(request):
     return web.FileResponse(cached, headers={"Cache-Control": "max-age=86400"})
 
 
-@PromptServer.instance.routes.get("/promptforge/image_description")
+@PromptServer.instance.routes.get("/samuraiforge/image_description")
 async def _description_route(request):
     return web.json_response({"description": _descriptions().get(request.query.get("name", ""), "")})
 
 
-@PromptServer.instance.routes.post("/promptforge/image_description")
+@PromptServer.instance.routes.post("/samuraiforge/image_description")
 async def _save_description_route(request):
     body = await request.json()
     try:
@@ -88,7 +88,7 @@ async def _save_description_route(request):
     return web.json_response({"saved": bool(text)})
 
 
-class PROMPTFORGE_LoadImage:
+class SAMURAI_LoadImage:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -102,7 +102,7 @@ class PROMPTFORGE_LoadImage:
     RETURN_TYPES = ("IMAGE", "MASK", "STRING", "STRING")
     RETURN_NAMES = ("IMAGE", "MASK", "DESCRIPTION", "NAME")
     FUNCTION = "load"
-    CATEGORY = "🔮 PromptForge/Load"
+    CATEGORY = "🔮 Samurai Forge/Load"
     DESCRIPTION = "Load an image from a thumbnail browser of the input folder and output a per-image description (stored, or typed in the node) as text. With no image chosen the image output is empty, so the node can stay in a workflow unused."
 
     @classmethod
@@ -139,5 +139,5 @@ class PROMPTFORGE_LoadImage:
         return (torch.from_numpy(rgb)[None], mask[None], text, path.stem)
 
 
-NODE_CLASS_MAPPINGS = {"PROMPTFORGE_LoadImage": PROMPTFORGE_LoadImage}
-NODE_DISPLAY_NAME_MAPPINGS = {"PROMPTFORGE_LoadImage": "PromptForge Load Image"}
+NODE_CLASS_MAPPINGS = {"SAMURAI_LoadImage": SAMURAI_LoadImage}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_LoadImage": "Samurai Forge Load Image"}

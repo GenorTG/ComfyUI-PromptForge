@@ -42,6 +42,6 @@ def upscale(video, name, mode, scale=2.0, megapixels=1.0, target_width=1280, tar
     height, width = video.shape[-2:]
     out_h, out_w = target_shape(height, width, mode, scale, megapixels, target_width, target_height, align)
     if out_h < height or out_w < width:
-        raise ValueError("[PromptForge] the latent upscaler only makes latents larger; raise the upscale size.")
+        raise ValueError("[Samurai Forge] the latent upscaler only makes latents larger; raise the upscale size.")
     model = nodes_hunyuan.LatentUpscaleModelLoader.execute(name).args[0]
     return nodes_minimax_h3.MiniMaxH3LatentUpscaleWithModel.execute(model, {"samples": video}, out_w * DOWNSAMPLE, out_h * DOWNSAMPLE).args[0]["samples"]

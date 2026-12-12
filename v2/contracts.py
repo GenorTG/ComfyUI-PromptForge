@@ -11,13 +11,65 @@ FAMILIES = {"IMAGE": "Image", "H3": "MiniMax H3", "KREA": "Krea 2", "ACE": "ACE-
             "PROMPT": "Prompts", "SHARED": "Shared", "MEDIA": "Media", "PERFORMANCE": "Performance", "MASK": "Mask"}
 
 
+NODE_DESCRIPTIONS = {
+    "SAMURAI_V2_FRAME_INTERPOLATE": "Interpolates frames to a higher frame rate, optionally with a frame-interpolation model.",
+    "SAMURAI_V2_H3_CONTINUITY": "Controls how parts carry over: frames, transition, overlap, levels and memory frames.",
+    "SAMURAI_V2_H3_DECODE": "Decodes H3 latents to frames and audio, with tiling and device controls.",
+    "SAMURAI_V2_H3_ENCODE": "Encodes the H3 prompt and reference conditioning into the video latent.",
+    "SAMURAI_V2_H3_FIRST_PASS_PREVIEW": "Optionally decodes and saves the first pass before the refine pass.",
+    "SAMURAI_V2_H3_JOIN": "Joins the previous clip with the new one using overlap and transition settings.",
+    "SAMURAI_V2_H3_LATENT_UPSCALE": "Applies the chosen H3 latent upscale to the first-pass latent.",
+    "SAMURAI_V2_H3_MODEL": "Loads the MiniMax H3 video model with its clip, video VAE, audio VAE and decode VAE.",
+    "SAMURAI_V2_H3_PARTS": "Turns a story into a plan of parts, each with its own prompt and seed policy.",
+    "SAMURAI_V2_H3_PREVIEW_SAVE": "Encodes and saves the video, with codec, quality, grain, ping-pong and preview controls.",
+    "SAMURAI_V2_H3_PROMPT": "Builds the prompt for MiniMax H3 video from idea, subjects, camera, sound and style.",
+    "SAMURAI_V2_H3_PROMPT_WRITER": "Writes or rewrites the H3 video prompt locally or through an external API.",
+    "SAMURAI_V2_H3_REFERENCES": "Selects the H3 input mode and reference images/video/audio for the generation.",
+    "SAMURAI_V2_H3_REFINE": "Runs the H3 refine pass that sharpens the upscaled latent.",
+    "SAMURAI_V2_H3_SAMPLE": "Runs the first denoising pass for a MiniMax H3 clip.",
+    "SAMURAI_V2_H3_SAMPLING_SETTINGS": "Collects the H3 sampling settings, including the first-pass/refine split and sigma start.",
+    "SAMURAI_V2_H3_SEQUENCE": "Runs the planned parts in order and joins them into one video with a run report.",
+    "SAMURAI_V2_H3_SOURCE_CLIP": "Passes the source clip (frames and audio) through for continue/reference jobs.",
+    "SAMURAI_V2_H3_UPSCALE_SETTINGS": "Chooses the H3 second-pass upscale model and size (percent or megapixels).",
+    "SAMURAI_V2_IMAGE_COMPARE": "Shows reference and result images side by side in the graph.",
+    "SAMURAI_V2_IMAGE_COMPOSITE": "Composites a source image onto a destination through a mask.",
+    "SAMURAI_V2_IMAGE_DECODE": "Decodes the latent to images with the workflow VAE.",
+    "SAMURAI_V2_IMAGE_ENCODE": "Encodes prompt text and reference images into positive/negative conditioning and the latent.",
+    "SAMURAI_V2_IMAGE_FORMAT": "Chooses the latent size from a preset, aspect and megapixels and makes the empty latent.",
+    "SAMURAI_V2_IMAGE_LATENT_UPSCALE": "Upscales an image latent before decoding, by scale, percent or target megapixels.",
+    "SAMURAI_V2_IMAGE_MODEL": "Loads the image model family (Krea 2, MOSS, MiniMax image) and its clip/VAE, with dtype and optimization controls.",
+    "SAMURAI_V2_IMAGE_PROMPT": "Builds the prompt for image workflows from idea, subjects, camera, style and optional references.",
+    "SAMURAI_V2_IMAGE_PROMPT_WRITER": "Writes or rewrites the image prompt locally or through an external API, with preset, sampling and retry controls.",
+    "SAMURAI_V2_IMAGE_REFINE": "Runs a second-pass refine on the latent with a refine model for more detail.",
+    "SAMURAI_V2_IMAGE_SAMPLE": "Runs the sampler on the conditioning and latent to produce the image latent.",
+    "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS": "Collects the sampling settings for the image pipeline: seed, steps, cfg, sampler, refine stage and caches.",
+    "SAMURAI_V2_IMAGE_SAVE": "Saves images with a filename prefix and optional metadata.",
+    "SAMURAI_V2_IMAGE_SCALE": "Resizes an image by width/height or megapixels, with optional crop.",
+    "SAMURAI_V2_KREA_EDIT_PREPARE": "Prepares Krea 2 edit inputs: grounding crop, fit mode, reference boost and masks.",
+    "SAMURAI_V2_LOAD_AUDIO": "Loads a reference audio file and passes it on the pipe for video sound.",
+    "SAMURAI_V2_LOAD_IMAGE": "Loads a reference image from the input folder, with an optional role/description and SAM3 focus masking.",
+    "SAMURAI_V2_LOAD_VIDEO": "Loads a reference video as frames plus its audio, with start/duration trim.",
+    "SAMURAI_V2_LORA_STACK": "Loads a stack of LoRAs onto the model/clip from the pipe, with per-LoRA strength, per-layer targeting and optional rank limits.",
+    "SAMURAI_V2_MASK_PREPARE": "Prepares a mask: invert, grow, feather.",
+    "SAMURAI_V2_PERFORMANCE": "Applies the performance patch stack to a model: attention backend, FFN chunking, sparse attention and SLG layers.",
+    "SAMURAI_V2_PROMPT_INSPECT": "Prints the prompt text travelling on the pipe and reports its length and structure.",
+    "SAMURAI_V2_PROMPT_LIBRARY": "Stores named prompts in a local library and returns the chosen one on the pipe.",
+    "SAMURAI_V2_RUN_INSPECT": "Collects per-node timings and tensor info from the last run and emits a text report.",
+    "SAMURAI_V2_SAVE_METADATA": "Writes the run settings and prompt text to a JSON file next to the output.",
+    "SAMURAI_V2_SHOW_TEXT": "Passes the pipe through and prints its text so you can read a prompt or report inside the graph.",
+    "SAMURAI_V2_SINGLE_LORA": "Loads one LoRA with separate model and clip strengths, optional MLP-only and max-rank handling.",
+    "SAMURAI_V2_WRITER_MODEL": "Loads the local text model used by the prompt writers; the writer nodes now embed this choice.",
+}
+
+
 def schema(family, key, title, inputs, outputs=None, output=False, **extra):
     """One node schema shape: keyed id, consistent display name and category."""
     label = FAMILIES.get(family, "Shared")
-    node_id = "_".join(part for part in ("PROMPTFORGE_V2", family, key) if part)
-    return io.Schema(node_id=node_id, display_name=f"PromptForge V2 · {label} · {title}",
-                     category=f"PromptForge V2/{label}", inputs=inputs,
-                     outputs=outputs or [io.Custom(PIPE).Output()], is_output_node=output, **extra)
+    node_id = "_".join(part for part in ("SAMURAI_V2", family, key) if part)
+    return io.Schema(node_id=node_id, display_name=f"Samurai Forge V2 · {label} · {title}",
+                     category=f"Samurai Forge V2/{label}", inputs=inputs,
+                     outputs=outputs or [io.Custom(PIPE).Output()], is_output_node=output,
+                     description=extra.pop("description", NODE_DESCRIPTIONS.get(node_id, "")), **extra)
 
 
 def new_pipe(family):
@@ -26,7 +78,7 @@ def new_pipe(family):
 
 def validate(pipe):
     if not isinstance(pipe, dict) or pipe.get("schema_version") != VERSION:
-        raise ValueError("Connect a PromptForge V2 pipe; legacy pipes use a different contract.")
+        raise ValueError("Connect a Samurai Forge V2 pipe; legacy pipes use a different contract.")
     for key, kind in (("family", str), ("settings", dict), ("artifacts", dict), ("history", list)):
         if not isinstance(pipe.get(key), kind):
             raise ValueError(f"Invalid V2 pipe field: {key}.")
@@ -91,7 +143,7 @@ def second_pass_model(pipe):
         return model
     if pair[0] is model:
         return pair[1]
-    logging.warning("[PromptForge] the model changed after the LoRA stack, so the second pass uses the same model as the first.")
+    logging.warning("[Samurai Forge] the model changed after the LoRA stack, so the second pass uses the same model as the first.")
     return model
 
 
