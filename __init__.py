@@ -3498,12 +3498,71 @@ from .v2 import NODE_CLASS_MAPPINGS as V2_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPP
 NODE_CLASS_MAPPINGS.update(V2_CLASS_MAPPINGS)
 NODE_DISPLAY_NAME_MAPPINGS.update(V2_DISPLAY_NAMES)
 
-# Workflows saved before the rename keep loading: the old PromptForge class keys resolve to the
-# same nodes. The picker shows both names until those graphs are rebuilt.
-for _new_key, _node in list(NODE_CLASS_MAPPINGS.items()):
-    _old_key = _new_key.replace("SAMURAI_", "PROMPTFORGE_", 1)
-    NODE_CLASS_MAPPINGS.setdefault(_old_key, _node)
-    NODE_DISPLAY_NAME_MAPPINGS.setdefault(_old_key, NODE_DISPLAY_NAME_MAPPINGS[_new_key])
+# Nodes no shipped or user workflow uses, and their PROMPTFORGE aliases, are not registered any more:
+# the picker only offers what the pack's pipelines actually build. The classes stay importable for the
+# code paths that use them internally (the LoRA loader, the mask helper, the writer model).
+_UNUSED_NODES = {
+    "SAMURAI_ConfigFinder",
+    "SAMURAI_EditLora",
+    "SAMURAI_EmptyLatent",
+    "SAMURAI_FrameInterpolate",
+    "SAMURAI_H3Action",
+    "SAMURAI_H3ContinueFrom",
+    "SAMURAI_H3Continuity",
+    "SAMURAI_H3Format",
+    "SAMURAI_H3Generate",
+    "SAMURAI_H3Idea",
+    "SAMURAI_H3Modes",
+    "SAMURAI_H3Parts",
+    "SAMURAI_H3Performance",
+    "SAMURAI_H3Preview",
+    "SAMURAI_H3References",
+    "SAMURAI_H3Sampling",
+    "SAMURAI_H3SecondStage",
+    "SAMURAI_H3Writer",
+    "SAMURAI_ImageScale",
+    "SAMURAI_KreaEditEncode",
+    "SAMURAI_KreaEditModelPatch",
+    "SAMURAI_KreaNAG",
+    "SAMURAI_LoadAudio",
+    "SAMURAI_LoadImage",
+    "SAMURAI_LoadVideo",
+    "SAMURAI_Loader",
+    "SAMURAI_LoraLoader",
+    "SAMURAI_MiniMaxDecode",
+    "SAMURAI_Model",
+    "SAMURAI_MossEditEncode",
+    "SAMURAI_PreviewOverride",
+    "SAMURAI_PromptEnhancer",
+    "SAMURAI_PromptLibrary",
+    "SAMURAI_QuantizeModel",
+    "SAMURAI_QuantizeTextEncoder",
+    "SAMURAI_Sampler",
+    "SAMURAI_SaveImage",
+    "SAMURAI_SaveVideo",
+    "SAMURAI_SkipLayerGuidance",
+    "SAMURAI_TextEncode",
+    "SAMURAI_TwoStageSampler",
+    "SAMURAI_VAEDecode",
+    "SAMURAI_V2_H3_PARTS",
+    "SAMURAI_V2_H3_SEQUENCE",
+    "SAMURAI_V2_H3_WRITER_SETTINGS",
+    "SAMURAI_V2_IMAGE_CHARACTER_SWAP",
+    "SAMURAI_V2_IMAGE_COMPOSITE",
+    "SAMURAI_V2_IMAGE_RESULT",
+    "SAMURAI_V2_IMAGE_SCALE",
+    "SAMURAI_V2_LOAD_AUDIO",
+    "SAMURAI_V2_LOREBOOK",
+    "SAMURAI_V2_LOREBOOK_WRITE",
+    "SAMURAI_V2_MASK_PREPARE",
+    "SAMURAI_V2_PROMPT_LIBRARY",
+    "SAMURAI_V2_SAVE_METADATA",
+    "SAMURAI_V2_SHOW_TEXT",
+    "SAMURAI_V2_SUBJECT_MASK",
+    "SAMURAI_V2_WRITER_MODEL"}
+for _key in _UNUSED_NODES:
+    NODE_CLASS_MAPPINGS.pop(_key, None)
+    NODE_DISPLAY_NAME_MAPPINGS.pop(_key, None)
 
 def _report_missing_dependencies():
     """Say once, in plain words, which optional packages are missing and how to install them."""

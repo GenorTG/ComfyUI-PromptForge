@@ -40,7 +40,7 @@ function upstreamModel(node) {
 function sync(node) {
   const model = upstreamModel(node);
   if (!model) return;
-  for (const name of ["edit_mode", "edit_frame", "edit_lora"]) {
+  for (const name of ["edit_mode", "edit_frame"]) {
     const from = widget(node, name);
     const to = widget(model, name);
     if (!from || !to) continue;
@@ -146,11 +146,9 @@ function attachPrompt(node) {
   const row = element("div", {}, "display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:2px 0");
   const label = element("span", { textContent: "Edit" }, "font-size:11px;opacity:.7;flex:0 0 auto");
   const mode = element("select", { title: "What this edit does" }, FIELD);
-  const lora = element("select", { title: "Krea: auto picks by the mode" }, FIELD);
   const frame = element("select", { title: "Output frame" }, FIELD);
-  for (const [value, text] of [["auto", "auto LoRA"], ["identity edit", "identity edit"], ["general edit", "general edit"]]) lora.append(new Option(text, value));
   for (const [value, text] of [["fit base reference", "fit reference"], ["custom size", "custom size"]]) frame.append(new Option(text, value));
-  row.append(label, mode, lora, frame);
+  row.append(label, mode, frame);
   column.prepend(row);
 
   const referencePaint = attachReferences(node, row);
@@ -168,9 +166,7 @@ function attachPrompt(node) {
     const allowed = MODES[family] || [...new Set(Object.values(MODES).flat())];
     if (mode.options.length !== allowed.length) mode.replaceChildren(...allowed.map((value) => new Option(MODE_LABELS[value] || value, value)));
     mode.value = widget(node, "edit_mode")?.value || "off";
-    lora.value = widget(node, "edit_lora")?.value || "auto";
     frame.value = widget(node, "edit_frame")?.value || "fit base reference";
-    lora.style.display = family === "krea2" ? "" : "none";
     node.samuraiforgeRefit?.();
   };
   const write = (name, value) => {
@@ -183,10 +179,9 @@ function attachPrompt(node) {
     node.setDirtyCanvas?.(true, true);
   };
   mode.addEventListener("change", () => write("edit_mode", mode.value));
-  lora.addEventListener("change", () => write("edit_lora", lora.value));
   frame.addEventListener("change", () => write("edit_frame", frame.value));
 
-  for (const name of ("edit_mode", "edit_lora", "edit_frame")) hideNative(widget(node, name));
+  for (const name of ("edit_mode", "edit_frame")) hideNative(widget(node, name));
   const configured = node.onConfigure;
   node.onConfigure = function (info) {
     const result = configured?.apply(this, arguments);
@@ -216,7 +211,6 @@ app.registerExtension({
         const result = created?.apply(this, arguments);
         hideNative(widget(this, "edit_mode"));
         hideNative(widget(this, "edit_frame"));
-        hideNative(widget(this, "edit_lora"));
         return result;
       };
     }

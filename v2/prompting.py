@@ -603,7 +603,7 @@ class ImagePrompt(io.ComfyNode):
         return True
 
     @classmethod
-    def execute(cls, pipe=None, source="raw", text="", negative="", edit_mode="off", edit_frame="fit base reference", edit_lora="auto", subject_1="", subject_2="", subject_3="",
+    def execute(cls, pipe=None, source="raw", text="", negative="", edit_mode="off", edit_frame="fit base reference", subject_1="", subject_2="", subject_3="",
                 camera="auto", notes="", text_in=None, soundscape="", music="N/A", generation=None,
                 shot="auto", angle="auto", idea_advanced="", negative_goes_to=NEGATIVE_TARGETS[0], style="none"):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
@@ -651,7 +651,6 @@ class ImagePrompt(io.ComfyNode):
         mode = edit_mode if models.get("edit_model") else "off"
         result = _store_prompt(pipe, source, text, encoded, avoid, shot=shot, angle=angle, style=style,
                                edit_mode=mode if isinstance(mode, str) and mode else "off",
-                               edit_lora=edit_lora if edit_lora in ("auto", "identity edit", "general edit") else "auto",
                                edit_frame=edit_frame if edit_frame in ("fit base reference", "custom size") else "fit base reference",
                                **({"soundscape": soundscape, "music": music} if audio else {}))
         return io.NodeOutput(result, text)

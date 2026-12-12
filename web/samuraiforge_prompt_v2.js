@@ -84,7 +84,7 @@ function promptUI(node, fallback) {
   const owned = ["source", "generation", "action", "text", "text_in", "negative", "notes",
     "subject_1", "subject_2", "subject_3", "camera", "soundscape", "music", "idea_advanced", "negative_goes_to",
     // drawn by this panel: the edit row and the per-picture boxes
-    "edit_mode", "edit_lora", "edit_frame", "shot", "angle"]
+    "edit_mode", "edit_frame", "shot", "angle"]
     .map((name) => widget(node, name)).filter(Boolean);
 
   let panelHeight = MIN_HEIGHT;
