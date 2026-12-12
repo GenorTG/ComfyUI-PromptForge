@@ -26,13 +26,32 @@ ENABLED = True
 LATENT2RGB = "latent2rgb (instant, no file)"
 routes = PromptServer.instance.routes
 
-LATEST = {"frames": [], "time": 0.0, "fps": 10}
+LATEST = {"frames": [], "time": 0.0, "fps": 10, "prompt_id": None}
+
+
+def _running_prompt():
+    """The prompt the frames belong to (the store is server-wide; clients use this to tell their run from others)."""
+    return getattr(PromptServer.instance, "last_prompt_id", None)
+
+
+def _stamp_headers():
+    headers = {"X-Preview-Time": str(LATEST["time"])}
+    if LATEST.get("prompt_id"):
+        headers["X-Preview-Prompt"] = str(LATEST["prompt_id"])
+    return headers
+
+
+def _unchanged(request):
+    """`?since=<X-Preview-Time>`: the client already has these frames."""
+    since = request.query.get("since")
+    return since is not None and LATEST["frames"] and since == str(LATEST["time"])
 
 
 def clear():
     """Forget the last run's frames: a refreshed page must not show that sampling."""
     LATEST["frames"] = []
     LATEST["time"] = 0.0
+    LATEST["prompt_id"] = None
 
 
 class FactorFrames:
@@ -173,6 +192,7 @@ def set_frames(frames, fps=10, quality=80):
         images.append(buffer.getvalue())
     LATEST["frames"] = images
     LATEST["time"] = time.time()
+    LATEST["prompt_id"] = _running_prompt()
     LATEST["fps"] = max(1, min(60, int(fps or 10)))
 
 
@@ -212,6 +232,7 @@ def set_preview(images, size=768, quality=80, fps=10):
     LATEST["frames"] = [_jpeg(image, size, quality) for image in images if image is not None]
     print(f"[Samurai Forge] live store: {len(LATEST['frames'])} frames", flush=True)
     LATEST["time"] = time.time()
+    LATEST["prompt_id"] = _running_prompt()
     LATEST["fps"] = max(1, min(60, int(fps or 10)))
 
 
@@ -225,7 +246,9 @@ async def reset(request):
 async def single(request):
     if not LATEST["frames"]:
         return web.Response(status=204)
-    return web.Response(body=LATEST["frames"][-1], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"})
+    if _unchanged(request):
+        return web.Response(status=304, headers=_stamp_headers())
+    return web.Response(body=LATEST["frames"][-1], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", **_stamp_headers()})
 
 
 @routes.get("/samuraiforge/live.webp")
@@ -233,13 +256,15 @@ async def animated(request):
     frames = LATEST["frames"]
     if not frames:
         return web.Response(status=204)
+    if _unchanged(request):
+        return web.Response(status=304, headers=_stamp_headers())
     if len(frames) == 1:
-        return web.Response(body=frames[0], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"})
+        return web.Response(body=frames[0], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", **_stamp_headers()})
     pictures = [Image.open(io.BytesIO(frame)) for frame in frames]
     buffer = io.BytesIO()
     pictures[0].save(buffer, "WEBP", save_all=True, append_images=pictures[1:], duration=int(1000 / max(1, LATEST["fps"])), loop=0, quality=92)
     return web.Response(body=buffer.getvalue(), content_type="image/webp",
-                        headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", "X-Preview-Time": str(LATEST["time"])})
+                        headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", **_stamp_headers()})
 
 
 @routes.get("/samuraiforge/live.mjpg")
@@ -260,7 +285,8 @@ async def stream(request):
                 continue
             frame = frames[index % len(frames)]
             index += 1
-            await response.write(f"--{boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(frame)}\r\n\r\n".encode() + frame + b"\r\n")
+            prompt = f"X-Preview-Prompt: {LATEST['prompt_id']}\r\n" if LATEST.get("prompt_id") else ""
+            await response.write(f"--{boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(frame)}\r\n{prompt}X-Preview-Time: {LATEST['time']}\r\n\r\n".encode() + frame + b"\r\n")
     except (asyncio.CancelledError, ConnectionResetError):
         pass
     return response
