@@ -103,8 +103,7 @@ format) and `.manifest.json` metadata.
   go in the `*_extra.json` files, which git ignores.
 - Node settings are saved in the workflow itself.
 
-If you are moving from an older install, the old `models/PromptForge`, `user/promptforge` and
-`output/PromptForge` folders are still read as fallbacks; new runs write to the Samurai Forge names.
+Everything lives under the Samurai Forge names; there are no PromptForge-named data folders left.
 
 ## Renamed from PromptForge
 

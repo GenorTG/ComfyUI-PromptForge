@@ -121,7 +121,7 @@ def _embedder():
     return _EMBEDDER["tokenizer"], _EMBEDDER["model"]
 
 
-def _embed(texts):
+def embed(texts):
     tokenizer, model = _embedder()
     vectors = []
     with torch.no_grad():
@@ -145,7 +145,7 @@ def _vectors(name, entries):
             return saved["v"]
     except (OSError, ValueError, KeyError):
         pass
-    vectors = _embed([_entry_text(entry) for entry in entries])
+    vectors = embed([_entry_text(entry) for entry in entries])
     base.mkdir(parents=True, exist_ok=True)
     np.savez(path, v=vectors, stamp=stamp)
     return vectors
@@ -165,7 +165,7 @@ def matched(name, text, limit, semantic=False, threshold=.45, toggles=None):
     query = None
     if semantic:
         try:
-            query = _embed([text])[0]
+            query = embed([text])[0]
         except Exception as error:  # a download or model failure must not stop the prompt
             print(f"[Samurai Forge] lorebook vectors unavailable ({error}); using keys only.", flush=True)
     pool, off = [], set()

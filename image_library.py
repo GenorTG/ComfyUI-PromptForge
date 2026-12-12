@@ -41,7 +41,7 @@ PROMPT = """You catalogue images for a personal library. Look at the image and a
 
 def store_dir():
     """The Samurai Forge data folder; the old one under ComfyUI's user directory until it has been moved."""
-    return data_store.folder_or_legacy(data_store.ROOT, Path(folder_paths.get_user_directory()) / "promptforge")
+    return data_store.folder()
 
 
 def _read(name):

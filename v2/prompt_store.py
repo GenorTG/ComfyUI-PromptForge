@@ -18,7 +18,7 @@ from .net_guard import require_secure_url
 from aiohttp import web
 from server import PromptServer
 
-USER = data_store.folder_or_legacy(data_store.ROOT, Path(folder_paths.get_user_directory()) / "promptforge")
+USER = data_store.ROOT
 ROOT = USER / "saved_prompts"
 KINDS = ("prompts", "plans")
 NAME = re.compile(r"^[\w .()-]+\.json$")

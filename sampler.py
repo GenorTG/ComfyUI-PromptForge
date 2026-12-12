@@ -37,17 +37,11 @@ def _preset_file():
     return Path(folder_paths.models_dir) / "SamuraiForge" / "sampler_presets.json"
 
 
-def _legacy_preset_file():
-    return Path(folder_paths.get_user_directory()) / "promptforge" / "sampler_presets.json"
-
-
 def load_presets():
-    for path in (_preset_file(), _legacy_preset_file()):
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-    return {}
+    try:
+        return json.loads(_preset_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 
 @PromptServer.instance.routes.get("/samuraiforge/sampler_presets")

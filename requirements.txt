@@ -1,0 +1,12 @@
+gguf>=0.13.0
+transformers
+huggingface-hub
+hf_xet
+psutil
+numpy
+Pillow
+bitsandbytes
+accelerate
+llama-cpp-python
+av
+flash-linear-attention

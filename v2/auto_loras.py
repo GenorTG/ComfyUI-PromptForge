@@ -15,6 +15,7 @@ from aiohttp import web
 from server import PromptServer
 
 from .. import data_store, lora_loader
+from .lorebook import embed as _embed_texts
 
 SUFFIX = ".samuraiforge.json"
 LEGACY = data_store.path("auto_loras.json")
@@ -279,13 +280,48 @@ def delete(name_or_file):
     return False
 
 
-def block(family):
-    """The list as the writer reads it: one line per enabled LoRA, with its trigger wording and its conditions."""
+def _entry_text(entry):
+    """What the embedder compares: the name, the effect, the conditions and the wording."""
+    return " ".join([entry.get("name") or "", entry.get("does") or "", entry.get("when") or "", entry.get("triggers") or ""]).strip()
+
+
+_INDEX_CACHE = {}
+
+
+def _vectors(family, listed):
+    stamp = tuple((entry["file"], entry.get("does") or "", entry.get("when") or "", entry.get("triggers") or "") for entry in listed)
+    cached = _INDEX_CACHE.get(family)
+    if cached and cached[0] == stamp:
+        return cached[1]
+    try:
+        vectors = _embed_texts([_entry_text(entry) for entry in listed])
+    except Exception as error:  # a download or model failure must not stop the writer
+        print(f"[Samurai Forge] auto LoRA vectors unavailable ({error}); using wording only.", flush=True)
+        return None
+    _INDEX_CACHE[family] = (stamp, vectors)
+    return vectors
+
+
+def rank(family, text, limit=8, threshold=0.0):
+    """The enabled entries closest in meaning to the request: (entry, score), best first; [] without the embedder."""
     listed = usable(family)
     if not listed:
-        return ""
+        return []
+    vectors = _vectors(family, listed)
+    if vectors is None or len(vectors) != len(listed):
+        return []
+    try:
+        query = _embed_texts([text or ""])[0]
+    except Exception as error:
+        print(f"[Samurai Forge] auto LoRA vectors unavailable ({error}); using wording only.", flush=True)
+        return []
+    scored = sorted(zip(listed, (vectors @ query).tolist()), key=lambda pair: -float(pair[1]))
+    return [(entry, round(float(score), 3)) for entry, score in scored[:limit] if score >= threshold]
+
+
+def render(entries, scores=None):
     lines = []
-    for entry in listed:
+    for entry in entries:
         parts = [entry["name"], f'file {entry["file"]}', f"strength {entry['strength']}"]
         words = trigger_words(entry)
         if words:
@@ -294,8 +330,35 @@ def block(family):
             parts.append("what it does: " + entry["does"])
         if entry.get("when"):
             parts.append("when it fits: " + entry["when"])
+        if scores and scores.get(entry["file"]) is not None:
+            parts.append(f"meaning match {scores[entry['file']]}")
         lines.append("- " + "; ".join(parts))
     return "\n".join(lines)
+
+
+def block(family):
+    """The list as the writer reads it: one line per enabled LoRA, with its trigger wording and its conditions."""
+    listed = usable(family)
+    return render(listed) if listed else ""
+
+
+def shortlist(family, text, limit=6):
+    """(entries this request should consider, {file: meaning score}); every entry when nothing fits."""
+    listed = usable(family)
+    if not listed:
+        return [], {}
+    lower = (text or "").lower()
+    hits = [entry for entry in listed if any(word and word.lower() in lower for word in trigger_words(entry))]
+    ranked = rank(family, text or "", limit=limit)
+    scores = {entry["file"]: score for entry, score in ranked}
+    chosen = list({entry["file"]: entry for entry in [*hits, *(entry for entry, _ in ranked)]}.values())
+    return (chosen, scores) if chosen else (listed, {})
+
+
+def block_for(family, text, limit=6):
+    """The shortlist as the writer reads it: wording hits first, then the closest meanings."""
+    chosen, scores = shortlist(family, text, limit)
+    return render(chosen, scores) if chosen else ""
 
 
 routes = PromptServer.instance.routes

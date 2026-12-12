@@ -23,32 +23,27 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             1
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "model",
           "type": "MODEL",
-          "links": [],
-          "slot_index": 1
+          "links": []
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "links": [],
-          "slot_index": 2
+          "links": []
         },
         {
           "name": "vae",
           "type": "VAE",
-          "links": [],
-          "slot_index": 3
+          "links": []
         },
         {
           "name": "info",
           "type": "STRING",
-          "links": [],
-          "slot_index": 4
+          "links": []
         }
       ],
       "title": "Model",
@@ -74,35 +69,33 @@
       },
       "widgets_values": [
         "minimax_image",
-        "<SELECT_DIFFUSION_MODEL>",
-        "<SELECT_TEXT_ENCODER>",
-        "<SELECT_IMAGE_VAE>",
+        "[unet] MiniMax H3 Image/finetunes/binyuan_H3image_edit_V2.0.safetensors",
+        "[te] Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8/qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8.safetensors",
+        "MiniMax-H3-X2-Detail-v1.safetensors",
         "auto",
         "balanced",
         "default",
-        true,
-        "in-place",
+        "(same as first)",
+        false,
         "fit base reference",
         "auto",
-        "fit base reference",
-        ""
+        "off"
       ],
       "color": "#2b5278",
       "bgcolor": "#1d3347",
       "widgets_values_named": {
-        "edit_model": "in-place",
-        "edit_mode": "fit base reference",
-        "edit_frame": "fit base reference",
         "family": "minimax_image",
-        "model": "<SELECT_DIFFUSION_MODEL>",
-        "clip": "<SELECT_TEXT_ENCODER>",
-        "vae": "<SELECT_IMAGE_VAE>",
+        "model": "[unet] MiniMax H3 Image/finetunes/binyuan_H3image_edit_V2.0.safetensors",
+        "clip": "[te] Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8/qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8.safetensors",
+        "vae": "MiniMax-H3-X2-Detail-v1.safetensors",
         "weight_dtype": "auto",
         "optimize_for": "balanced",
         "clip_device": "default",
-        "second_model": true,
+        "second_model": "(same as first)",
+        "edit_model": false,
+        "edit_frame": "fit base reference",
         "edit_lora": "auto",
-        "profile": ""
+        "edit_mode": "off"
       }
     },
     {
@@ -123,23 +116,17 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 3,
-          "shape": 7,
-          "slot_index": 0
+          "link": 22
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": null
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "link": null,
-          "shape": 7,
-          "slot_index": 2
+          "link": null
         }
       ],
       "outputs": [
@@ -148,32 +135,27 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             4
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "model",
           "type": "MODEL",
-          "links": [],
-          "slot_index": 1
+          "links": []
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "links": [],
-          "slot_index": 2
+          "links": []
         },
         {
           "name": "triggers",
           "type": "STRING",
-          "links": [],
-          "slot_index": 3
+          "links": []
         },
         {
           "name": "report",
           "type": "STRING",
-          "links": [],
-          "slot_index": 4
+          "links": []
         }
       ],
       "title": "Loras",
@@ -193,14 +175,21 @@
         "{\"filter\":\"all\",\"items\":[]}",
         "auto",
         0,
-        "randomize",
+        "fixed",
         true,
         false,
-        0.0,
-        ""
+        0.0
       ],
       "color": "#2b5278",
-      "bgcolor": "#1d3347"
+      "bgcolor": "#1d3347",
+      "widgets_values_named": {
+        "loras": "{\"filter\":\"all\",\"items\":[]}",
+        "layer_controls": "auto",
+        "seed": 0,
+        "skip_mismatched": true,
+        "balance": false,
+        "balance_floor": 0.0
+      }
     },
     {
       "id": 4,
@@ -220,16 +209,22 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 1,
-          "shape": 7,
-          "slot_index": 0
+          "link": 1
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": null
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
         }
       ],
       "outputs": [
@@ -237,15 +232,14 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            2
-          ],
-          "slot_index": 0
+            2,
+            22
+          ]
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Format",
@@ -275,13 +269,26 @@
         1024,
         1024,
         1,
+        5.0,
         0,
         "fixed",
-        "32",
-        ""
+        "32"
       ],
       "color": "#8a6d2f",
-      "bgcolor": "#4a3b1b"
+      "bgcolor": "#4a3b1b",
+      "widgets_values_named": {
+        "sizing": "megapixels",
+        "preset": "krea square 1024x1024",
+        "aspect": "closest to input",
+        "megapixels": 4.0,
+        "orientation": "portrait",
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1,
+        "seconds": 5.0,
+        "seed": 0,
+        "divisible_by": "32"
+      }
     },
     {
       "id": 10,
@@ -301,16 +308,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 5,
-          "shape": 7,
-          "slot_index": 0
-        },
-        {
-          "name": "text_in",
-          "type": "STRING",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": 23
         }
       ],
       "outputs": [
@@ -319,14 +317,12 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             6
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "text",
           "type": "STRING",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Prompt",
@@ -357,8 +353,8 @@
         }
       },
       "widgets_values": [
-        "raw",
-        "change her jacket to a red leather jacket",
+        "idea",
+        "",
         "",
         "",
         "",
@@ -373,16 +369,16 @@
         "writer and encoder",
         "",
         "",
-        "fit base reference",
+        "none",
+        "in-place",
         "auto",
-        "fit base reference",
-        ""
+        "fit base reference"
       ],
       "color": "#2a6b5f",
       "bgcolor": "#1b403a",
       "widgets_values_named": {
-        "source": "raw",
-        "text": "change her jacket to a red leather jacket",
+        "source": "idea",
+        "text": "",
         "negative": "",
         "subject_1": "",
         "subject_2": "",
@@ -395,12 +391,12 @@
         "music": "N/A",
         "generation": "image",
         "negative_goes_to": "writer and encoder",
+        "text_in": "",
         "idea_advanced": "",
-        "style": "",
-        "edit_mode": "fit base reference",
+        "style": "none",
+        "edit_mode": "in-place",
         "edit_lora": "auto",
-        "edit_frame": "fit base reference",
-        "prompt_controls": ""
+        "edit_frame": "fit base reference"
       }
     },
     {
@@ -421,23 +417,17 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 7,
-          "shape": 7,
-          "slot_index": 0
+          "link": 24
         },
         {
           "name": "writer_model",
           "type": "SAMURAI_V2_WRITER_MODEL",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": null
         },
         {
-          "name": "text",
-          "type": "STRING",
-          "link": null,
-          "shape": 7,
-          "slot_index": 2
+          "name": "clip",
+          "type": "CLIP",
+          "link": null
         }
       ],
       "outputs": [
@@ -446,14 +436,12 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             8
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "text",
           "type": "STRING",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Prompt Writer",
@@ -487,7 +475,7 @@
       "widgets_values": [
         "auto",
         1,
-        "randomize",
+        "fixed",
         4096,
         "",
         0.55,
@@ -498,19 +486,65 @@
         "off",
         "strict",
         "1",
+        "",
+        0.04,
         0,
         2048,
         false,
         1,
-        "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+        "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Distill Heretic GGUF [9B, vision]",
         "auto",
         0,
         "",
         "",
-        ""
+        "local",
+        "",
+        "",
+        "auto",
+        "auto",
+        "",
+        "node",
+        "",
+        "on",
+        "off"
       ],
       "color": "#4a7a35",
-      "bgcolor": "#2c4421"
+      "bgcolor": "#2c4421",
+      "widgets_values_named": {
+        "writer_preset": "auto",
+        "seed": 1,
+        "max_tokens": 4096,
+        "style_prefix": "",
+        "temperature": 0.55,
+        "top_p": 0.9,
+        "top_k": 40,
+        "repetition_penalty": 1.05,
+        "presence_penalty": 0.4,
+        "thinking": "off",
+        "checks": "strict",
+        "retries": "1",
+        "text": "",
+        "min_p": 0.04,
+        "length_words": 0,
+        "thinking_tokens": 2048,
+        "agentic": false,
+        "revisions": 1,
+        "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Distill Heretic GGUF [9B, vision]",
+        "llm_quantization": "auto",
+        "llm_context_size": 0,
+        "llm_local_path": "",
+        "llm_mmproj_path": "",
+        "llm_backend": "local",
+        "api_url": "",
+        "api_key": "",
+        "api_type": "auto",
+        "api_model": "auto",
+        "api_model_custom": "",
+        "api_sampling": "node",
+        "api_profile": "",
+        "api_fallback": "on",
+        "auto_loras": "off"
+      }
     },
     {
       "id": 12,
@@ -530,16 +564,17 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 8,
-          "shape": 7,
-          "slot_index": 0
+          "link": 8
         },
         {
-          "name": "text",
-          "type": "STRING",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "name": "prompt",
+          "type": "",
+          "link": null
+        },
+        {
+          "name": "extra_pnginfo",
+          "type": "",
+          "link": null
         }
       ],
       "outputs": [
@@ -548,14 +583,12 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             9
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "report",
           "type": "STRING",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Prompt Review",
@@ -564,9 +597,14 @@
         "samuraiforge_role": "prompt_review",
         "samuraiforge_v2_widget_values": {}
       },
-      "widgets_values": [],
+      "widgets_values": [
+        ""
+      ],
       "color": "#4a7a35",
-      "bgcolor": "#2c4421"
+      "bgcolor": "#2c4421",
+      "widgets_values_named": {
+        "text": ""
+      }
     },
     {
       "id": 13,
@@ -586,44 +624,27 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 10,
-          "shape": 7,
-          "slot_index": 0
+          "link": 10
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
-        },
-        {
-          "name": "text",
-          "type": "STRING",
-          "link": null,
-          "shape": 7,
-          "slot_index": 2
+          "link": null
         },
         {
           "name": "clip",
           "type": "CLIP",
-          "link": null,
-          "shape": 7,
-          "slot_index": 3
+          "link": null
         },
         {
           "name": "vae",
           "type": "VAE",
-          "link": null,
-          "shape": 7,
-          "slot_index": 4
+          "link": null
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": null,
-          "shape": 7,
-          "slot_index": 5
+          "link": null
         }
       ],
       "outputs": [
@@ -632,26 +653,22 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             11
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "positive",
           "type": "CONDITIONING",
-          "links": [],
-          "slot_index": 1
+          "links": []
         },
         {
           "name": "negative",
           "type": "CONDITIONING",
-          "links": [],
-          "slot_index": 2
+          "links": []
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [],
-          "slot_index": 3
+          "links": []
         }
       ],
       "title": "Encode",
@@ -673,10 +690,22 @@
         true,
         1024,
         1024,
-        1
+        1,
+        "",
+        "Moss-Image-Edit"
       ],
       "color": "#8a3b3b",
-      "bgcolor": "#4a2222"
+      "bgcolor": "#4a2222",
+      "widgets_values_named": {
+        "task": "edit",
+        "clip_skip": -1,
+        "pipe_format": true,
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1,
+        "text": "",
+        "moss_edit_format": "Moss-Image-Edit"
+      }
     },
     {
       "id": 14,
@@ -696,16 +725,12 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 9,
-          "shape": 7,
-          "slot_index": 0
+          "link": 9
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": null
         }
       ],
       "outputs": [
@@ -714,8 +739,7 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             10
-          ],
-          "slot_index": 0
+          ]
         }
       ],
       "title": "Sampling Settings",
@@ -745,7 +769,7 @@
       },
       "widgets_values": [
         0,
-        "randomize",
+        "fixed",
         6,
         1.0,
         "lcm",
@@ -762,10 +786,40 @@
         true,
         "same as first pass",
         "same as first pass",
-        0.0
+        0.0,
+        "+1",
+        0,
+        "re-noise",
+        50.0,
+        true
       ],
       "color": "#8a6d2f",
-      "bgcolor": "#4a3b1b"
+      "bgcolor": "#4a3b1b",
+      "widgets_values_named": {
+        "seed": 0,
+        "steps": 6,
+        "cfg": 1.0,
+        "sampler_name": "lcm",
+        "scheduler": "simple",
+        "denoise": 1.0,
+        "refine_denoise": 0.5,
+        "refine_steps": 3,
+        "use_nag": false,
+        "nag_phi": 4.0,
+        "nag_tau": 2.5,
+        "nag_alpha": 0.25,
+        "easycache": false,
+        "easycache_threshold": 0.2,
+        "second_stage": true,
+        "refine_sampler": "same as first pass",
+        "refine_scheduler": "same as first pass",
+        "refine_cfg": 0.0,
+        "refine_seed_mode": "+1",
+        "refine_seed": 0,
+        "refine_mode": "re-noise",
+        "stage2_start": 50.0,
+        "refine_noise_correct": true
+      }
     },
     {
       "id": 15,
@@ -785,44 +839,27 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 11,
-          "shape": 7,
-          "slot_index": 0
+          "link": 11
         },
         {
           "name": "positive",
           "type": "CONDITIONING",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": null
         },
         {
           "name": "negative",
           "type": "CONDITIONING",
-          "link": null,
-          "shape": 7,
-          "slot_index": 2
+          "link": null
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": null,
-          "shape": 7,
-          "slot_index": 3
+          "link": null
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": null,
-          "shape": 7,
-          "slot_index": 4
-        },
-        {
-          "name": "seed",
-          "type": "INT",
-          "link": null,
-          "shape": 7,
-          "slot_index": 5
+          "link": null
         }
       ],
       "outputs": [
@@ -831,14 +868,12 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             12
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Sample",
@@ -854,16 +889,10 @@
           "denoise": 1.0
         }
       },
-      "widgets_values": [
-        true,
-        10,
-        1.0,
-        "euler",
-        "simple",
-        1.0
-      ],
+      "widgets_values": [],
       "color": "#8a3b3b",
-      "bgcolor": "#4a2222"
+      "bgcolor": "#4a2222",
+      "widgets_values_named": {}
     },
     {
       "id": 16,
@@ -883,16 +912,12 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 12,
-          "shape": 7,
-          "slot_index": 0
+          "link": 12
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": null
         }
       ],
       "outputs": [
@@ -901,14 +926,12 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             13
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Latent Upscale",
@@ -932,7 +955,14 @@
         2.0
       ],
       "color": "#7a3b8a",
-      "bgcolor": "#3d2248"
+      "bgcolor": "#3d2248",
+      "widgets_values_named": {
+        "method": "auto",
+        "scale": 1.41,
+        "mode": "percent simplified",
+        "percent": 400.0,
+        "megapixels": 2.0
+      }
     },
     {
       "id": 17,
@@ -952,23 +982,17 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 14,
-          "shape": 7,
-          "slot_index": 0
+          "link": 14
         },
         {
           "name": "vae",
           "type": "VAE",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": null
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": null,
-          "shape": 7,
-          "slot_index": 2
+          "link": null
         }
       ],
       "outputs": [
@@ -977,14 +1001,12 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             15
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "images",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Decode",
@@ -993,9 +1015,14 @@
         "samuraiforge_role": "decode",
         "samuraiforge_v2_widget_values": {}
       },
-      "widgets_values": [],
+      "widgets_values": [
+        1.0
+      ],
       "color": "#7a3b8a",
-      "bgcolor": "#3d2248"
+      "bgcolor": "#3d2248",
+      "widgets_values_named": {
+        "output_scale": 1.0
+      }
     },
     {
       "id": 18,
@@ -1015,16 +1042,22 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 15,
-          "shape": 7,
-          "slot_index": 0
+          "link": 15
         },
         {
           "name": "images",
           "type": "IMAGE",
-          "link": null,
-          "shape": 7,
-          "slot_index": 1
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "type": "",
+          "link": null
+        },
+        {
+          "name": "extra_pnginfo",
+          "type": "",
+          "link": null
         }
       ],
       "outputs": [
@@ -1033,14 +1066,12 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             16
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "images",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Save Image",
@@ -1057,7 +1088,11 @@
         true
       ],
       "color": "#3b7a8a",
-      "bgcolor": "#223d48"
+      "bgcolor": "#223d48",
+      "widgets_values_named": {
+        "filename_prefix": "Samurai Forge/minimax_edit",
+        "save": true
+      }
     },
     {
       "id": 19,
@@ -1077,9 +1112,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 17,
-          "shape": 7,
-          "slot_index": 0
+          "link": 17
         }
       ],
       "outputs": [
@@ -1088,8 +1121,7 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             18
-          ],
-          "slot_index": 0
+          ]
         }
       ],
       "title": "Presets",
@@ -1105,11 +1137,15 @@
       "widgets_values": [
         "",
         "{\"schema_version\":2,\"presets\":{}}",
-        false,
-        ""
+        false
       ],
       "color": "#3b7a8a",
-      "bgcolor": "#223d48"
+      "bgcolor": "#223d48",
+      "widgets_values_named": {
+        "preset_name": "",
+        "presets": "{\"schema_version\":2,\"presets\":{}}",
+        "include_text": false
+      }
     },
     {
       "id": 20,
@@ -1129,23 +1165,29 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 18,
-          "shape": 7,
-          "slot_index": 0
+          "link": 18
+        },
+        {
+          "name": "prompt",
+          "type": "",
+          "link": null
+        },
+        {
+          "name": "extra_pnginfo",
+          "type": "",
+          "link": null
         }
       ],
       "outputs": [
         {
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
-          "links": [],
-          "slot_index": 0
+          "links": []
         },
         {
           "name": "report",
           "type": "STRING",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Run Inspect",
@@ -1156,7 +1198,8 @@
       },
       "widgets_values": [],
       "color": "#3b7a8a",
-      "bgcolor": "#223d48"
+      "bgcolor": "#223d48",
+      "widgets_values_named": {}
     },
     {
       "id": 21,
@@ -1176,20 +1219,22 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 13,
-          "slot_index": 0
+          "link": 13
         },
         {
           "name": "model",
           "type": "MODEL",
-          "link": null,
-          "slot_index": 1
+          "link": null
+        },
+        {
+          "name": "refine_model",
+          "type": "MODEL",
+          "link": null
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "link": null,
-          "slot_index": 2
+          "link": null
         }
       ],
       "outputs": [
@@ -1198,14 +1243,12 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             14
-          ],
-          "slot_index": 0
+          ]
         },
         {
           "name": "latent",
           "type": "LATENT",
-          "links": [],
-          "slot_index": 1
+          "links": []
         }
       ],
       "title": "Refine",
@@ -1214,7 +1257,8 @@
       },
       "widgets_values": [],
       "color": "#7a3b8a",
-      "bgcolor": "#3d2248"
+      "bgcolor": "#3d2248",
+      "widgets_values_named": {}
     },
     {
       "id": 22,
@@ -1234,8 +1278,17 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 16,
-          "slot_index": 0
+          "link": 16
+        },
+        {
+          "name": "prompt",
+          "type": "",
+          "link": null
+        },
+        {
+          "name": "extra_pnginfo",
+          "type": "",
+          "link": null
         }
       ],
       "outputs": [
@@ -1244,19 +1297,17 @@
           "type": "SAMURAI_V2_PIPE",
           "links": [
             17
-          ],
-          "slot_index": 0
+          ]
         }
       ],
       "title": "Compare",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_COMPARE"
       },
-      "widgets_values": [
-        ""
-      ],
+      "widgets_values": [],
       "color": "#3b7a8a",
-      "bgcolor": "#223d48"
+      "bgcolor": "#223d48",
+      "widgets_values_named": {}
     },
     {
       "id": 25,
@@ -1302,34 +1353,43 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 6,
-          "slot_index": 0
+          "link": 6
         }
       ],
       "outputs": [
         {
-          "name": "pipe",
+          "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            7
-          ],
-          "slot_index": 0
+            24
+          ]
         }
       ],
       "properties": {},
       "widgets_values": [
         "(all books)",
-        "[]",
-        "{}",
-        15,
-        "vectors",
+        4,
+        "off",
         0.45,
+        "replace",
+        "[]",
         "replace",
         false,
         ""
       ],
       "color": "#5a3f1f",
-      "bgcolor": "#3a2a15"
+      "bgcolor": "#3a2a15",
+      "widgets_values_named": {
+        "book": "(all books)",
+        "max_entries": 4,
+        "semantic": "off",
+        "threshold": 0.45,
+        "position_reference": "replace",
+        "books": "[]",
+        "entry_toggles": "replace",
+        "enabled": false,
+        "book_file": ""
+      }
     },
     {
       "id": 27,
@@ -1347,74 +1407,61 @@
       "mode": 0,
       "outputs": [
         {
-          "name": null,
+          "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
-          "links": [
-            3
-          ],
-          "slot_index": 0
+          "links": []
         },
         {
           "name": "image",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 1
+          "links": []
         },
         {
           "name": "image_b",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 2
+          "links": []
         },
         {
           "name": "image_c",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 3
+          "links": []
         },
         {
           "name": "image_d",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 4
+          "links": []
         },
         {
           "name": "mask",
           "type": "MASK",
-          "links": [],
-          "slot_index": 5
+          "links": []
         },
         {
           "name": "mask_b",
           "type": "MASK",
-          "links": [],
-          "slot_index": 6
+          "links": []
         },
         {
           "name": "mask_c",
           "type": "MASK",
-          "links": [],
-          "slot_index": 7
+          "links": []
         },
         {
           "name": "mask_d",
           "type": "MASK",
-          "links": [],
-          "slot_index": 8
+          "links": []
         }
       ],
       "inputs": [
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 2,
-          "slot_index": 0
+          "link": 2
         },
         {
           "name": "extra_images",
-          "type": "IMAGE",
-          "link": null,
-          "slot_index": 1
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
         }
       ],
       "properties": {
@@ -1430,7 +1477,18 @@
         false,
         0.5,
         "auto"
-      ]
+      ],
+      "widgets_values_named": {
+        "items": "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_2.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_3.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}]",
+        "mask_mode": "no mask",
+        "crop_padding": 0.15,
+        "mask_grow": 0,
+        "mask_feather": 0,
+        "fill_holes": false,
+        "clear_disconnected": false,
+        "min_island": 0.5,
+        "sam3_checkpoint": "auto"
+      }
     },
     {
       "id": 28,
@@ -1448,36 +1506,38 @@
       "mode": 0,
       "outputs": [
         {
-          "name": null,
+          "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            5
-          ],
-          "slot_index": 0
+            23
+          ]
         }
       ],
       "inputs": [
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 4,
-          "slot_index": 0
+          "link": 4
         },
         {
           "name": "image_in",
           "type": "IMAGE",
-          "link": null,
-          "slot_index": 1
+          "link": null
         }
       ],
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PROMPT_WRITER_REFERENCE"
       },
       "widgets_values": [
-        "",
+        "example.png",
         false,
         ""
-      ]
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "enabled": false,
+        "instructions": ""
+      }
     }
   ],
   "links": [
@@ -1498,14 +1558,6 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      3,
-      27,
-      0,
-      2,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
       4,
       2,
       0,
@@ -1514,26 +1566,10 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      5,
-      28,
-      0,
-      10,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
       6,
       10,
       0,
       26,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      7,
-      26,
-      0,
-      11,
       0,
       "SAMURAI_V2_PIPE"
     ],
@@ -1622,6 +1658,30 @@
       19,
       0,
       20,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      22,
+      4,
+      0,
+      2,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      23,
+      28,
+      0,
+      10,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      24,
+      26,
+      0,
+      11,
       0,
       "SAMURAI_V2_PIPE"
     ]

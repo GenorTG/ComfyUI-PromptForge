@@ -19,233 +19,34 @@
       "order": 0,
       "mode": 0,
       "showAdvanced": null,
-      "inputs": [
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "family",
-          "locked": null,
-          "name": "family",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "family"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
-          "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "model"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip",
-          "locked": null,
-          "name": "clip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "clip"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "vae",
-          "locked": null,
-          "name": "vae",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "vae"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "weight_dtype",
-          "locked": null,
-          "name": "weight_dtype",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "weight_dtype"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "optimize_for",
-          "locked": null,
-          "name": "optimize_for",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "optimize_for"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip_device",
-          "locked": null,
-          "name": "clip_device",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "clip_device"
-          },
-          "link": null,
-          "slot_index": 6
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "second_model",
-          "locked": null,
-          "name": "second_model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "second_model"
-          },
-          "link": null,
-          "slot_index": 7
-        }
-      ],
+      "inputs": [],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
-            1
+            1,
+            23
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "MODEL",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip",
-          "locked": null,
           "name": "clip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "CLIP",
-          "pos": null,
-          "slot_index": 2,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "vae",
-          "locked": null,
           "name": "vae",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "VAE",
-          "pos": null,
-          "slot_index": 3,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "info",
-          "locked": null,
           "name": "info",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "STRING",
-          "pos": null,
-          "slot_index": 4,
           "links": []
         }
       ],
@@ -274,9 +75,9 @@
       },
       "widgets_values": [
         "krea2",
-        "<SELECT_DIFFUSION_MODEL>",
-        "<SELECT_TEXT_ENCODER>",
-        "<SELECT_IMAGE_VAE>",
+        "[unet] Krea 2 Turbo/realistic/krea2_photographic_turbo_fp8_scaled.safetensors",
+        "[gguf] Huihui-Qwen3-VL-4B-Instruct-abliterated/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf",
+        "qwen_image_vae.safetensors",
         "auto",
         "balanced",
         "default",
@@ -284,23 +85,21 @@
         true,
         "fit base reference",
         "auto",
-        "in-place",
-        ""
+        "in-place"
       ],
       "widgets_values_named": {
         "family": "krea2",
-        "model": "<SELECT_DIFFUSION_MODEL>",
-        "clip": "<SELECT_TEXT_ENCODER>",
-        "vae": "<SELECT_IMAGE_VAE>",
+        "model": "[unet] Krea 2 Turbo/realistic/krea2_photographic_turbo_fp8_scaled.safetensors",
+        "clip": "[gguf] Huihui-Qwen3-VL-4B-Instruct-abliterated/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf",
+        "vae": "qwen_image_vae.safetensors",
         "weight_dtype": "auto",
         "optimize_for": "balanced",
         "clip_device": "default",
         "second_model": "(same as first)",
         "edit_model": true,
-        "edit_mode": "in-place",
         "edit_frame": "fit base reference",
         "edit_lora": "auto",
-        "profile": ""
+        "edit_mode": "in-place"
       },
       "color": "#2b5278",
       "bgcolor": "#1d3347"
@@ -324,243 +123,48 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "loras",
-          "locked": null,
-          "name": "loras",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "loras"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "layer_controls",
-          "locked": null,
-          "name": "layer_controls",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "layer_controls"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "seed",
-          "locked": null,
-          "name": "seed",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "skip_mismatched",
-          "locked": null,
-          "name": "skip_mismatched",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "skip_mismatched"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "balance",
-          "locked": null,
-          "name": "balance",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "balance"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "balance_floor",
-          "locked": null,
-          "name": "balance_floor",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "balance_floor"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 4,
-          "slot_index": 6
+          "link": 25
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 7
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip",
-          "locked": null,
           "name": "clip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "CLIP",
-          "pos": null,
-          "link": null,
-          "slot_index": 8
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "SAMURAI_V2_PIPE",
-          "locked": null,
           "name": "SAMURAI_V2_PIPE",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
-            5
+            5,
+            26
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "MODEL",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip",
-          "locked": null,
           "name": "clip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "CLIP",
-          "pos": null,
-          "slot_index": 2,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "triggers",
-          "locked": null,
           "name": "triggers",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "STRING",
-          "pos": null,
-          "slot_index": 3,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "report",
-          "locked": null,
           "name": "report",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "STRING",
-          "pos": null,
-          "slot_index": 4,
           "links": []
         }
       ],
@@ -583,21 +187,18 @@
         "{\"filter\":\"all\",\"items\":[{\"name\":\"Krea 2/tool/krea2_identity_edit_v2.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1},{\"name\":\"Krea 2/tool/krea2_general_edit_v2.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1}]}",
         "auto",
         0,
-        "randomize",
+        "fixed",
         true,
         false,
-        0,
-        ""
+        0
       ],
       "widgets_values_named": {
         "loras": "{\"filter\":\"all\",\"items\":[{\"name\":\"Krea 2/tool/krea2_identity_edit_v2.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1},{\"name\":\"Krea 2/tool/krea2_general_edit_v2.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1}]}",
         "layer_controls": "auto",
         "seed": 0,
-        "control_after_generate": "randomize",
         "skip_mismatched": true,
         "balance": false,
-        "balance_floor": 0,
-        "lora_stack_editor": ""
+        "balance_floor": 0
       },
       "color": "#2b5278",
       "bgcolor": "#1d3347"
@@ -619,211 +220,35 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "lora_name",
-          "locked": null,
-          "name": "lora_name",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "lora_name"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "enabled",
-          "locked": null,
-          "name": "enabled",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "enabled"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model_strength",
-          "locked": null,
-          "name": "model_strength",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "model_strength"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip_strength",
-          "locked": null,
-          "name": "clip_strength",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "clip_strength"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 5,
-          "slot_index": 4
+          "link": 5
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 5
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip",
-          "locked": null,
           "name": "clip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "CLIP",
-          "pos": null,
-          "link": null,
-          "slot_index": 6
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "mlp_only",
-          "locked": null,
-          "name": "mlp_only",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "mlp_only"
-          },
-          "link": null,
-          "slot_index": 7
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "max_rank",
-          "locked": null,
-          "name": "max_rank",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "max_rank"
-          },
-          "link": null,
-          "slot_index": 8
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "SAMURAI_V2_PIPE",
-          "locked": null,
           "name": "SAMURAI_V2_PIPE",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
-          "links": [
-            6
-          ]
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
-          "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "MODEL",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip",
-          "locked": null,
+          "name": "model",
+          "type": "MODEL",
+          "links": []
+        },
+        {
           "name": "clip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "CLIP",
-          "pos": null,
-          "slot_index": 2,
           "links": []
         }
       ],
@@ -878,283 +303,38 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "sizing",
-          "locked": null,
-          "name": "sizing",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "sizing"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "preset",
-          "locked": null,
-          "name": "preset",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "preset"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "aspect",
-          "locked": null,
-          "name": "aspect",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "aspect"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "megapixels",
-          "locked": null,
-          "name": "megapixels",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "megapixels"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "orientation",
-          "locked": null,
-          "name": "orientation",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "orientation"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "width",
-          "locked": null,
-          "name": "width",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "width"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "height",
-          "locked": null,
-          "name": "height",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "height"
-          },
-          "link": null,
-          "slot_index": 6
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "batch_size",
-          "locked": null,
-          "name": "batch_size",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "batch_size"
-          },
-          "link": null,
-          "slot_index": 7
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 1,
-          "slot_index": 8
+          "link": 1
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 9
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "image",
-          "locked": null,
           "name": "image",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "IMAGE",
-          "pos": null,
-          "link": null,
-          "slot_index": 10
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "mask",
-          "locked": null,
           "name": "mask",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MASK",
-          "pos": null,
-          "link": null,
-          "slot_index": 11
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "seed",
-          "locked": null,
-          "name": "seed",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": null,
-          "slot_index": 12
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "divisible_by",
-          "locked": null,
-          "name": "divisible_by",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "divisible_by"
-          },
-          "link": null,
-          "slot_index": 13
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
-            2
+            2,
+            25
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "LATENT",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -1187,10 +367,10 @@
         1024,
         1024,
         1,
+        5.0,
         0,
         "fixed",
-        "32",
-        ""
+        "32"
       ],
       "widgets_values_named": {
         "sizing": "megapixels",
@@ -1201,10 +381,9 @@
         "width": 1024,
         "height": 1024,
         "batch_size": 1,
+        "seconds": 5.0,
         "seed": 0,
-        "control_after_generate": "fixed",
-        "divisible_by": "32",
-        "format_controls": ""
+        "divisible_by": "32"
       },
       "color": "#8a6d2f",
       "bgcolor": "#4a3b1b"
@@ -1226,230 +405,36 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "image",
-          "locked": null,
-          "name": "image",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "IMAGE",
-          "pos": null,
-          "link": 21,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "grounding_px",
-          "locked": null,
-          "name": "grounding_px",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "grounding_px"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "crop_to_mask",
-          "locked": null,
-          "name": "crop_to_mask",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "crop_to_mask"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "fit_mode",
-          "locked": null,
-          "name": "fit_mode",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "fit_mode"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "position",
-          "locked": null,
-          "name": "position",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "position"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "position_a",
-          "locked": null,
-          "name": "position_a",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "position_a"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "ref_boost",
-          "locked": null,
-          "name": "ref_boost",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "ref_boost"
-          },
-          "link": null,
-          "slot_index": 6
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "ref_boost_a",
-          "locked": null,
-          "name": "ref_boost_a",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "ref_boost_a"
-          },
-          "link": null,
-          "slot_index": 7
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 3,
-          "slot_index": 8
+          "link": 23
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "image_b",
-          "locked": null,
-          "name": "image_b",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
+          "name": "image",
           "type": "IMAGE",
-          "pos": null,
-          "link": null,
-          "slot_index": 9
+          "link": 21
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "mask",
-          "locked": null,
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
           "name": "mask",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MASK",
-          "pos": null,
-          "link": 22,
-          "slot_index": 10
+          "link": 22
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "mask_b",
-          "locked": null,
           "name": "mask_b",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MASK",
-          "pos": null,
-          "link": null,
-          "slot_index": 11
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
-          "links": [
-            4
-          ]
+          "links": []
         }
       ],
       "title": "Edit Prepare",
@@ -1475,7 +460,8 @@
         "aligned",
         "aligned",
         1,
-        1
+        1,
+        1.0
       ],
       "widgets_values_named": {
         "grounding_px": 768,
@@ -1484,7 +470,8 @@
         "position": "aligned",
         "position_a": "aligned",
         "ref_boost": 1,
-        "ref_boost_a": 1
+        "ref_boost_a": 1,
+        "mask_boost": 1.0
       },
       "color": "#8a3b3b",
       "bgcolor": "#4a2222"
@@ -1508,359 +495,22 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "source",
-          "locked": null,
-          "name": "source",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "source"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "text",
-          "locked": null,
-          "name": "text",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "text"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "negative",
-          "locked": null,
-          "name": "negative",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "negative"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "action",
-          "locked": null,
-          "name": "action",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "action"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "subject_1",
-          "locked": null,
-          "name": "subject_1",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "subject_1"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "subject_2",
-          "locked": null,
-          "name": "subject_2",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "subject_2"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "subject_3",
-          "locked": null,
-          "name": "subject_3",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "subject_3"
-          },
-          "link": null,
-          "slot_index": 6
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "camera",
-          "locked": null,
-          "name": "camera",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "camera"
-          },
-          "link": null,
-          "slot_index": 7
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "shot",
-          "locked": null,
-          "name": "shot",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "shot"
-          },
-          "link": null,
-          "slot_index": 8
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "angle",
-          "locked": null,
-          "name": "angle",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "angle"
-          },
-          "link": null,
-          "slot_index": 9
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "notes",
-          "locked": null,
-          "name": "notes",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "notes"
-          },
-          "link": null,
-          "slot_index": 10
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "soundscape",
-          "locked": null,
-          "name": "soundscape",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "soundscape"
-          },
-          "link": null,
-          "slot_index": 11
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "music",
-          "locked": null,
-          "name": "music",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "music"
-          },
-          "link": null,
-          "slot_index": 12
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "generation",
-          "locked": null,
-          "name": "generation",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "generation"
-          },
-          "link": null,
-          "slot_index": 13
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "negative_goes_to",
-          "locked": null,
-          "name": "negative_goes_to",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "negative_goes_to"
-          },
-          "link": null,
-          "slot_index": 14
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 7,
-          "slot_index": 15
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "text_in",
-          "locked": null,
-          "name": "text_in",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "STRING",
-          "pos": null,
-          "link": null,
-          "slot_index": 16
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "idea_advanced",
-          "locked": null,
-          "name": "idea_advanced",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "STRING",
-          "widget": {
-            "name": "idea_advanced"
-          },
-          "link": null,
-          "slot_index": 17
+          "link": 27
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             8
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "text",
-          "locked": null,
           "name": "text",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "STRING",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -1894,8 +544,8 @@
         }
       },
       "widgets_values": [
-        "raw",
-        "change her jacket to a red leather jacket",
+        "idea",
+        "",
         "",
         "",
         "",
@@ -1910,16 +560,15 @@
         "writer and encoder",
         "",
         "",
+        "none",
         "in-place",
         "auto",
-        "fit base reference",
-        ""
+        "fit base reference"
       ],
       "widgets_values_named": {
-        "source": "raw",
-        "text": "change her jacket to a red leather jacket",
+        "source": "idea",
+        "text": "",
         "negative": "",
-        "action": "image: Portrait - neutral, facing camera",
         "subject_1": "",
         "subject_2": "",
         "subject_3": "",
@@ -1931,9 +580,9 @@
         "music": "N/A",
         "generation": "image",
         "negative_goes_to": "writer and encoder",
+        "text_in": "",
         "idea_advanced": "",
-        "prompt_controls": "",
-        "style": "",
+        "style": "none",
         "edit_mode": "in-place",
         "edit_lora": "auto",
         "edit_frame": "fit base reference"
@@ -1958,481 +607,32 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "writer_preset",
-          "locked": null,
-          "name": "writer_preset",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "writer_preset"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "seed",
-          "locked": null,
-          "name": "seed",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "max_tokens",
-          "locked": null,
-          "name": "max_tokens",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "max_tokens"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "style_prefix",
-          "locked": null,
-          "name": "style_prefix",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "style_prefix"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "temperature",
-          "locked": null,
-          "name": "temperature",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "temperature"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "top_p",
-          "locked": null,
-          "name": "top_p",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "top_p"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "top_k",
-          "locked": null,
-          "name": "top_k",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "top_k"
-          },
-          "link": null,
-          "slot_index": 6
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "repetition_penalty",
-          "locked": null,
-          "name": "repetition_penalty",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "repetition_penalty"
-          },
-          "link": null,
-          "slot_index": 7
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "presence_penalty",
-          "locked": null,
-          "name": "presence_penalty",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "presence_penalty"
-          },
-          "link": null,
-          "slot_index": 8
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "thinking",
-          "locked": null,
-          "name": "thinking",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "thinking"
-          },
-          "link": null,
-          "slot_index": 9
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "checks",
-          "locked": null,
-          "name": "checks",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "checks"
-          },
-          "link": null,
-          "slot_index": 10
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "retries",
-          "locked": null,
-          "name": "retries",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "retries"
-          },
-          "link": null,
-          "slot_index": 11
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 9,
-          "slot_index": 12
+          "link": 9
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "writer_model",
-          "locked": null,
           "name": "writer_model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_WRITER_MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 13
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "text",
-          "locked": null,
-          "name": "text",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "STRING",
-          "pos": null,
-          "link": null,
-          "slot_index": 14
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "length_words",
-          "locked": null,
-          "name": "length_words",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "length_words"
-          },
-          "link": null,
-          "slot_index": 15
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "thinking_tokens",
-          "locked": null,
-          "name": "thinking_tokens",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "thinking_tokens"
-          },
-          "link": null,
-          "slot_index": 16
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "agentic",
-          "locked": null,
-          "name": "agentic",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "agentic"
-          },
-          "link": null,
-          "slot_index": 17
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "revisions",
-          "locked": null,
-          "name": "revisions",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "revisions"
-          },
-          "link": null,
-          "slot_index": 18
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "writer model",
-          "locked": null,
-          "name": "writer_llm",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "writer_llm"
-          },
-          "link": null,
-          "slot_index": 19
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "writer quantization",
-          "locked": null,
-          "name": "llm_quantization",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "llm_quantization"
-          },
-          "link": null,
-          "slot_index": 20
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "writer context size",
-          "locked": null,
-          "name": "llm_context_size",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "llm_context_size"
-          },
-          "link": null,
-          "slot_index": 21
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "writer model path",
-          "locked": null,
-          "name": "llm_local_path",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "STRING",
-          "widget": {
-            "name": "llm_local_path"
-          },
-          "link": null,
-          "slot_index": 22
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "writer vision file",
-          "locked": null,
-          "name": "llm_mmproj_path",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "STRING",
-          "widget": {
-            "name": "llm_mmproj_path"
-          },
-          "link": null,
-          "slot_index": 23
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip",
-          "locked": null,
           "name": "clip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "CLIP",
-          "pos": null,
-          "link": null,
-          "slot_index": 24
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             10
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "text",
-          "locked": null,
           "name": "text",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "STRING",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -2469,7 +669,7 @@
       "widgets_values": [
         "auto",
         1,
-        "randomize",
+        "fixed",
         4096,
         "",
         0.55,
@@ -2480,21 +680,31 @@
         "off",
         "strict",
         "1",
+        "",
+        0.04,
         0,
         2048,
         false,
         1,
-        "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+        "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Distill Heretic GGUF [9B, vision]",
         "auto",
         0,
         "",
         "",
-        ""
+        "local",
+        "",
+        "",
+        "auto",
+        "auto",
+        "",
+        "node",
+        "",
+        "on",
+        "off"
       ],
       "widgets_values_named": {
         "writer_preset": "auto",
         "seed": 1,
-        "control_after_generate": "randomize",
         "max_tokens": 4096,
         "style_prefix": "",
         "temperature": 0.55,
@@ -2505,16 +715,27 @@
         "thinking": "off",
         "checks": "strict",
         "retries": "1",
+        "text": "",
+        "min_p": 0.04,
         "length_words": 0,
         "thinking_tokens": 2048,
         "agentic": false,
         "revisions": 1,
-        "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+        "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Distill Heretic GGUF [9B, vision]",
         "llm_quantization": "auto",
         "llm_context_size": 0,
         "llm_local_path": "",
         "llm_mmproj_path": "",
-        "output_inspector": ""
+        "llm_backend": "local",
+        "api_url": "",
+        "api_key": "",
+        "api_type": "auto",
+        "api_model": "auto",
+        "api_model_custom": "",
+        "api_sampling": "node",
+        "api_profile": "",
+        "api_fallback": "on",
+        "auto_loras": "off"
       },
       "color": "#4a7a35",
       "bgcolor": "#2c4421"
@@ -2536,71 +757,32 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 10,
-          "slot_index": 0
+          "link": 10
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "text",
-          "locked": null,
-          "name": "text",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "STRING",
-          "pos": null,
-          "link": null,
-          "slot_index": 1
+          "name": "prompt",
+          "type": "",
+          "link": null
+        },
+        {
+          "name": "extra_pnginfo",
+          "type": "",
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             11
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "report",
-          "locked": null,
           "name": "report",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "STRING",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -2613,12 +795,10 @@
         "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [
-        "",
         ""
       ],
       "widgets_values_named": {
-        "report_view": "",
-        "output_inspector": ""
+        "text": ""
       },
       "color": "#4a7a35",
       "bgcolor": "#2c4421"
@@ -2640,275 +820,52 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "task",
-          "locked": null,
-          "name": "task",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "task"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip_skip",
-          "locked": null,
-          "name": "clip_skip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "clip_skip"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe_format",
-          "locked": null,
-          "name": "pipe_format",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "pipe_format"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "width",
-          "locked": null,
-          "name": "width",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "width"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "height",
-          "locked": null,
-          "name": "height",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "height"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "batch_size",
-          "locked": null,
-          "name": "batch_size",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "batch_size"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 12,
-          "slot_index": 6
+          "link": 12
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 7
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "text",
-          "locked": null,
-          "name": "text",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "STRING",
-          "pos": null,
-          "link": null,
-          "slot_index": 8
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "clip",
-          "locked": null,
           "name": "clip",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "CLIP",
-          "pos": null,
-          "link": null,
-          "slot_index": 9
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "vae",
-          "locked": null,
           "name": "vae",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "VAE",
-          "pos": null,
-          "link": null,
-          "slot_index": 10
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "LATENT",
-          "pos": null,
-          "link": null,
-          "slot_index": 11
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             13
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "positive",
-          "locked": null,
           "name": "positive",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "CONDITIONING",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "negative",
-          "locked": null,
           "name": "negative",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "CONDITIONING",
-          "pos": null,
-          "slot_index": 2,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "LATENT",
-          "pos": null,
-          "slot_index": 3,
           "links": []
         }
       ],
@@ -2933,7 +890,9 @@
         true,
         1024,
         1024,
-        1
+        1,
+        "",
+        "Moss-Image-Edit"
       ],
       "widgets_values_named": {
         "task": "edit",
@@ -2941,7 +900,9 @@
         "pipe_format": true,
         "width": 1024,
         "height": 1024,
-        "batch_size": 1
+        "batch_size": 1,
+        "text": "",
+        "moss_edit_format": "Moss-Image-Edit"
       },
       "color": "#8a3b3b",
       "bgcolor": "#4a2222"
@@ -2963,467 +924,20 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "seed",
-          "locked": null,
-          "name": "seed",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "steps",
-          "locked": null,
-          "name": "steps",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "steps"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "cfg",
-          "locked": null,
-          "name": "cfg",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "cfg"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "sampler_name",
-          "locked": null,
-          "name": "sampler_name",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "sampler_name"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "scheduler",
-          "locked": null,
-          "name": "scheduler",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "scheduler"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "denoise",
-          "locked": null,
-          "name": "denoise",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "denoise"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_denoise",
-          "locked": null,
-          "name": "refine_denoise",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "refine_denoise"
-          },
-          "link": null,
-          "slot_index": 6
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_steps",
-          "locked": null,
-          "name": "refine_steps",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "refine_steps"
-          },
-          "link": null,
-          "slot_index": 7
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "use_nag",
-          "locked": null,
-          "name": "use_nag",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "use_nag"
-          },
-          "link": null,
-          "slot_index": 8
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "nag_phi",
-          "locked": null,
-          "name": "nag_phi",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "nag_phi"
-          },
-          "link": null,
-          "slot_index": 9
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "nag_tau",
-          "locked": null,
-          "name": "nag_tau",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "nag_tau"
-          },
-          "link": null,
-          "slot_index": 10
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "nag_alpha",
-          "locked": null,
-          "name": "nag_alpha",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "nag_alpha"
-          },
-          "link": null,
-          "slot_index": 11
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 11,
-          "slot_index": 12
+          "link": 11
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 13
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "easycache",
-          "locked": null,
-          "name": "easycache",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "easycache"
-          },
-          "link": null,
-          "slot_index": 14
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "easycache_threshold",
-          "locked": null,
-          "name": "easycache_threshold",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "FLOAT",
-          "widget": {
-            "name": "easycache_threshold"
-          },
-          "link": null,
-          "slot_index": 15
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "second_stage",
-          "locked": null,
-          "name": "second_stage",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "second_stage"
-          },
-          "link": null,
-          "slot_index": 16
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_sampler",
-          "locked": null,
-          "name": "refine_sampler",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "refine_sampler"
-          },
-          "link": null,
-          "slot_index": 17
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_scheduler",
-          "locked": null,
-          "name": "refine_scheduler",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "refine_scheduler"
-          },
-          "link": null,
-          "slot_index": 18
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_cfg",
-          "locked": null,
-          "name": "refine_cfg",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "FLOAT",
-          "widget": {
-            "name": "refine_cfg"
-          },
-          "link": null,
-          "slot_index": 19
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_seed_mode",
-          "locked": null,
-          "name": "refine_seed_mode",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "refine_seed_mode"
-          },
-          "link": null,
-          "slot_index": 20
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_seed",
-          "locked": null,
-          "name": "refine_seed",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "refine_seed"
-          },
-          "link": null,
-          "slot_index": 21
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_mode",
-          "locked": null,
-          "name": "refine_mode",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "refine_mode"
-          },
-          "link": null,
-          "slot_index": 22
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "stage2_start",
-          "locked": null,
-          "name": "stage2_start",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "FLOAT",
-          "widget": {
-            "name": "stage2_start"
-          },
-          "link": null,
-          "slot_index": 23
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_noise_correct",
-          "locked": null,
-          "name": "refine_noise_correct",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "refine_noise_correct"
-          },
-          "link": null,
-          "slot_index": 24
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "SAMURAI_V2_PIPE",
-          "locked": null,
           "name": "SAMURAI_V2_PIPE",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             12
           ]
@@ -3458,7 +972,7 @@
       },
       "widgets_values": [
         0,
-        "randomize",
+        "fixed",
         8,
         1,
         "euler",
@@ -3484,7 +998,6 @@
       ],
       "widgets_values_named": {
         "seed": 0,
-        "control_after_generate": "randomize",
         "steps": 8,
         "cfg": 1,
         "sampler_name": "euler",
@@ -3528,243 +1041,42 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe_settings",
-          "locked": null,
-          "name": "pipe_settings",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "pipe_settings"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "steps",
-          "locked": null,
-          "name": "steps",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "steps"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "cfg",
-          "locked": null,
-          "name": "cfg",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "cfg"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "sampler_name",
-          "locked": null,
-          "name": "sampler_name",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "sampler_name"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "scheduler",
-          "locked": null,
-          "name": "scheduler",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "scheduler"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "denoise",
-          "locked": null,
-          "name": "denoise",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "denoise"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 13,
-          "slot_index": 6
+          "link": 13
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "positive",
-          "locked": null,
           "name": "positive",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "CONDITIONING",
-          "pos": null,
-          "link": null,
-          "slot_index": 7
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "negative",
-          "locked": null,
           "name": "negative",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "CONDITIONING",
-          "pos": null,
-          "link": null,
-          "slot_index": 8
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "LATENT",
-          "pos": null,
-          "link": null,
-          "slot_index": 9
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 10
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "seed",
-          "locked": null,
-          "name": "seed",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "INT",
-          "pos": null,
-          "link": null,
-          "slot_index": 11
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             14
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "LATENT",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -3783,22 +1095,8 @@
           "denoise": 1
         }
       },
-      "widgets_values": [
-        true,
-        10,
-        1,
-        "euler",
-        "simple",
-        1
-      ],
-      "widgets_values_named": {
-        "pipe_settings": true,
-        "steps": 10,
-        "cfg": 1,
-        "sampler_name": "euler",
-        "scheduler": "simple",
-        "denoise": 1
-      },
+      "widgets_values": [],
+      "widgets_values_named": {},
       "color": "#8a3b3b",
       "bgcolor": "#4a2222"
     },
@@ -3819,161 +1117,27 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "method",
-          "locked": null,
-          "name": "method",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "method"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "scale",
-          "locked": null,
-          "name": "scale",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "scale"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 14,
-          "slot_index": 2
+          "link": 14
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "LATENT",
-          "pos": null,
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "mode",
-          "locked": null,
-          "name": "mode",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "mode"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "percent",
-          "locked": null,
-          "name": "percent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "FLOAT",
-          "widget": {
-            "name": "percent"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "megapixels",
-          "locked": null,
-          "name": "megapixels",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "FLOAT",
-          "widget": {
-            "name": "megapixels"
-          },
-          "link": null,
-          "slot_index": 6
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             15
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "LATENT",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -4026,105 +1190,32 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 16,
-          "slot_index": 0
+          "link": 16
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "vae",
-          "locked": null,
           "name": "vae",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "VAE",
-          "pos": null,
-          "link": null,
-          "slot_index": 1
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "LATENT",
-          "pos": null,
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "resize after decode",
-          "locked": null,
-          "name": "output_scale",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "FLOAT",
-          "widget": {
-            "name": "output_scale"
-          },
-          "link": null,
-          "slot_index": 3
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             17
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "images",
-          "locked": null,
           "name": "images",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "IMAGE",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -4162,107 +1253,37 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "filename_prefix",
-          "locked": null,
-          "name": "filename_prefix",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "filename_prefix"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 17,
-          "slot_index": 1
+          "link": 17
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "images",
-          "locked": null,
           "name": "images",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "IMAGE",
-          "pos": null,
-          "link": null,
-          "slot_index": 2
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "save",
-          "locked": null,
-          "name": "save",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "save"
-          },
-          "link": null,
-          "slot_index": 3
+          "name": "prompt",
+          "type": "",
+          "link": null
+        },
+        {
+          "name": "extra_pnginfo",
+          "type": "",
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             18
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "images",
-          "locked": null,
           "name": "images",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "IMAGE",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -4305,91 +1326,15 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "preset_name",
-          "locked": null,
-          "name": "preset_name",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "preset_name"
-          },
-          "link": null,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "presets",
-          "locked": null,
-          "name": "presets",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "STRING",
-          "widget": {
-            "name": "presets"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "include_text",
-          "locked": null,
-          "name": "include_text",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "include_text"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 19,
-          "slot_index": 3
+          "link": 19
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "SAMURAI_V2_PIPE",
-          "locked": null,
           "name": "SAMURAI_V2_PIPE",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             20
           ]
@@ -4410,14 +1355,12 @@
       "widgets_values": [
         "",
         "{\"schema_version\":2,\"presets\":{}}",
-        false,
-        ""
+        false
       ],
       "widgets_values_named": {
         "preset_name": "",
         "presets": "{\"schema_version\":2,\"presets\":{}}",
-        "include_text": false,
-        "preset_controls": ""
+        "include_text": false
       },
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
@@ -4439,53 +1382,30 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 20,
-          "slot_index": 0
+          "link": 20
+        },
+        {
+          "name": "prompt",
+          "type": "",
+          "link": null
+        },
+        {
+          "name": "extra_pnginfo",
+          "type": "",
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "SAMURAI_V2_PIPE",
-          "locked": null,
           "name": "SAMURAI_V2_PIPE",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": []
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "report",
-          "locked": null,
           "name": "report",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "STRING",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -4497,14 +1417,8 @@
         "samuraiforge_role": "run_inspect",
         "samuraiforge_v2_widget_values": {}
       },
-      "widgets_values": [
-        "",
-        ""
-      ],
-      "widgets_values_named": {
-        "report_view": "",
-        "output_inspector": ""
-      },
+      "widgets_values": [],
+      "widgets_values_named": {},
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
     },
@@ -4525,103 +1439,37 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 15,
-          "slot_index": 0
+          "link": 15
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "model",
-          "locked": null,
           "name": "model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 1
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "refine_model",
-          "locked": null,
           "name": "refine_model",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "MODEL",
-          "pos": null,
-          "link": null,
-          "slot_index": 2
+          "link": null
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "LATENT",
-          "pos": null,
-          "link": null,
-          "slot_index": 3
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             16
           ]
         },
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "latent",
-          "locked": null,
           "name": "latent",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "LATENT",
-          "pos": null,
-          "slot_index": 1,
           "links": []
         }
       ],
@@ -4633,7 +1481,9 @@
         "samuraiforge_role": "be36ed08-59aa-414e-a834-251353c9da8d"
       },
       "color": "#7a3b8a",
-      "bgcolor": "#3d2248"
+      "bgcolor": "#3d2248",
+      "widgets_values_named": {},
+      "widgets_values": []
     },
     {
       "id": 22,
@@ -4652,37 +1502,25 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 18,
-          "slot_index": 0
+          "link": 18
+        },
+        {
+          "name": "prompt",
+          "type": "",
+          "link": null
+        },
+        {
+          "name": "extra_pnginfo",
+          "type": "",
+          "link": null
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             19
           ]
@@ -4695,12 +1533,8 @@
         "Node name for S&R": "SAMURAI_V2_IMAGE_COMPARE",
         "samuraiforge_role": "639e58c0-8ee2-48d1-a85a-707bb98d64ee"
       },
-      "widgets_values": [
-        ""
-      ],
-      "widgets_values_named": {
-        "compare": ""
-      },
+      "widgets_values": [],
+      "widgets_values_named": {},
       "color": "#3b7a8a",
       "bgcolor": "#223d48"
     },
@@ -4751,163 +1585,15 @@
       "showAdvanced": null,
       "inputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "pipe",
-          "locked": null,
           "name": "pipe",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "link": 8,
-          "slot_index": 0
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "book",
-          "locked": null,
-          "name": "book",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "book"
-          },
-          "link": null,
-          "slot_index": 1
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "max_entries",
-          "locked": null,
-          "name": "max_entries",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "INT",
-          "widget": {
-            "name": "max_entries"
-          },
-          "link": null,
-          "slot_index": 2
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "semantic",
-          "locked": null,
-          "name": "semantic",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "semantic"
-          },
-          "link": null,
-          "slot_index": 3
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "threshold",
-          "locked": null,
-          "name": "threshold",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "FLOAT",
-          "widget": {
-            "name": "threshold"
-          },
-          "link": null,
-          "slot_index": 4
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "position_reference",
-          "locked": null,
-          "name": "position_reference",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
-          "type": "COMBO",
-          "widget": {
-            "name": "position_reference"
-          },
-          "link": null,
-          "slot_index": 5
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "enabled",
-          "locked": null,
-          "name": "enabled",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "enabled"
-          },
-          "link": null,
-          "slot_index": 6
-        },
-        {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "book_file",
-          "locked": null,
-          "name": "book_file",
-          "nameLocked": null,
-          "removable": null,
-          "shape": 7,
-          "type": "STRING",
-          "widget": {
-            "name": "book_file"
-          },
-          "link": null,
-          "slot_index": 7
+          "link": 8
         }
       ],
       "outputs": [
         {
-          "color_off": null,
-          "color_on": null,
-          "dir": null,
-          "label": null,
-          "localized_name": "SAMURAI_V2_PIPE",
-          "locked": null,
           "name": "SAMURAI_V2_PIPE",
-          "nameLocked": null,
-          "removable": null,
-          "shape": null,
           "type": "SAMURAI_V2_PIPE",
-          "pos": null,
-          "slot_index": 0,
           "links": [
             9
           ]
@@ -4921,13 +1607,13 @@
       },
       "widgets_values": [
         "(all books)",
-        "[]",
-        "{}",
         15,
         "vectors",
         0.45,
         "replace",
-        false,
+        "[]",
+        "{}",
+        true,
         ""
       ],
       "widgets_values_named": {
@@ -4936,6 +1622,8 @@
         "semantic": "vectors",
         "threshold": 0.45,
         "position_reference": "replace",
+        "books": "[]",
+        "entry_toggles": "{}",
         "enabled": true,
         "book_file": ""
       },
@@ -4958,78 +1646,65 @@
       "mode": 0,
       "outputs": [
         {
-          "name": null,
+          "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
-          "links": [
-            3
-          ],
-          "slot_index": 0
+          "links": []
         },
         {
           "name": "image",
           "type": "IMAGE",
           "links": [
             21
-          ],
-          "slot_index": 1
+          ]
         },
         {
           "name": "image_b",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 2
+          "links": []
         },
         {
           "name": "image_c",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 3
+          "links": []
         },
         {
           "name": "image_d",
           "type": "IMAGE",
-          "links": [],
-          "slot_index": 4
+          "links": []
         },
         {
           "name": "mask",
           "type": "MASK",
           "links": [
             22
-          ],
-          "slot_index": 5
+          ]
         },
         {
           "name": "mask_b",
           "type": "MASK",
-          "links": [],
-          "slot_index": 6
+          "links": []
         },
         {
           "name": "mask_c",
           "type": "MASK",
-          "links": [],
-          "slot_index": 7
+          "links": []
         },
         {
           "name": "mask_d",
           "type": "MASK",
-          "links": [],
-          "slot_index": 8
+          "links": []
         }
       ],
       "inputs": [
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 2,
-          "slot_index": 0
+          "link": 2
         },
         {
           "name": "extra_images",
-          "type": "IMAGE",
-          "link": null,
-          "slot_index": 1
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
         }
       ],
       "properties": {
@@ -5039,15 +1714,23 @@
         "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2, \"slot\": \"a\"}]",
         "no mask",
         0.15,
-        8,
-        4,
+        0,
+        0,
         false,
         false,
         0.5,
         "auto"
       ],
       "widgets_values_named": {
-        "items": "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2, \"slot\": \"a\"}]"
+        "items": "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2, \"slot\": \"a\"}]",
+        "mask_mode": "no mask",
+        "crop_padding": 0.15,
+        "mask_grow": 0,
+        "mask_feather": 0,
+        "fill_holes": false,
+        "clear_disconnected": false,
+        "min_island": 0.5,
+        "sam3_checkpoint": "auto"
       }
     },
     {
@@ -5066,36 +1749,38 @@
       "mode": 0,
       "outputs": [
         {
-          "name": null,
+          "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            7
-          ],
-          "slot_index": 0
+            27
+          ]
         }
       ],
       "inputs": [
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 6,
-          "slot_index": 0
+          "link": 26
         },
         {
           "name": "image_in",
           "type": "IMAGE",
-          "link": null,
-          "slot_index": 1
+          "link": null
         }
       ],
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PROMPT_WRITER_REFERENCE"
       },
       "widgets_values": [
-        "",
+        "example.png",
         false,
         ""
-      ]
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "enabled": false,
+        "instructions": ""
+      }
     }
   ],
   "links": [
@@ -5104,7 +1789,7 @@
       1,
       0,
       4,
-      8,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5113,22 +1798,6 @@
       0,
       25,
       0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      3,
-      25,
-      0,
-      8,
-      8,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      4,
-      8,
-      0,
-      2,
-      6,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5136,23 +1805,7 @@
       2,
       0,
       3,
-      4,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      6,
-      3,
       0,
-      26,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      7,
-      26,
-      0,
-      10,
-      15,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5168,7 +1821,7 @@
       24,
       0,
       11,
-      12,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5184,7 +1837,7 @@
       12,
       0,
       14,
-      12,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5192,7 +1845,7 @@
       14,
       0,
       13,
-      6,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5200,7 +1853,7 @@
       13,
       0,
       15,
-      6,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5208,7 +1861,7 @@
       15,
       0,
       16,
-      2,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5232,7 +1885,7 @@
       17,
       0,
       18,
-      1,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5248,7 +1901,7 @@
       22,
       0,
       19,
-      3,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -5264,7 +1917,7 @@
       25,
       1,
       8,
-      0,
+      1,
       "IMAGE"
     ],
     [
@@ -5272,8 +1925,40 @@
       25,
       5,
       8,
-      10,
+      3,
       "MASK"
+    ],
+    [
+      23,
+      1,
+      0,
+      8,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      25,
+      4,
+      0,
+      2,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      26,
+      2,
+      0,
+      26,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      27,
+      26,
+      0,
+      10,
+      0,
+      "SAMURAI_V2_PIPE"
     ]
   ],
   "floatingLinks": null,

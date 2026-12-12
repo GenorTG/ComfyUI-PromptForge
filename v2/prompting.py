@@ -1958,7 +1958,9 @@ Use {"loras": []} when none fits. Keep a strength near the entry's own unless th
 
 def _auto_pick(encoder, service, config, family, idea, written, seed, temperature):
     """The LoRAs the writer itself picks for this request, empty when none fits or the family has no list."""
-    listed = auto_lora_library.block(family)
+    request_text = idea.strip()[:2000] + "\n" + written[:2000]
+    candidates, scores = auto_lora_library.shortlist(family, request_text)
+    listed = auto_lora_library.render(candidates, scores)
     if not listed:
         return []
     request = ("LoRAs for this model family (the only ones you may add):\n" + listed +
@@ -1968,6 +1970,8 @@ def _auto_pick(encoder, service, config, family, idea, written, seed, temperatur
     reply, _ = _write(encoder, service, config, AUTO_PICK_SYSTEM, request, [], None, seed, 512,
                       max(0.1, min(0.4, temperature)), False, .9, 20, 1.05, .2)
     chosen = _parse_auto(reply, family)
+    for item in chosen:
+        item.setdefault("match", scores.get(item["file"]))
     if not chosen:
         print("[Samurai Forge] auto LoRAs: none chosen (" + " ".join(reply.split())[:400] + ")", flush=True)
     return chosen
@@ -2102,11 +2106,47 @@ class PromptInspect(io.ComfyNode):
                 for name, chunks in tokens.items():
                     if isinstance(chunks, list) and all(isinstance(chunk, list) for chunk in chunks):
                         counts[name] = sum(len(chunk) for chunk in chunks)
-        report = json.dumps({"family": pipe["family"], "prompt": _prompt(pipe), "text": text,
-                             "validation": validation_issues(text, pipe["family"]), "writer": writer,
-                             "token_counts": counts, "token_count_status": "generation text tokenizer, including padding; multimodal conditioning may add tokens" if counts else "tokenizer count unavailable",
-                             "sections": dict(re.findall(r'(?m)^([a-z_]+):\s*(.*(?:\n(?![a-z_]+:).*)*)', text))},
-                            ensure_ascii=False, indent=2)
+        lines = [f"FAMILY {pipe['family']}",
+                 f"PRESET {writer.get('preset') or '-'}    WRITER {writer.get('model') or '-'}    STATUS {writer.get('status') or '-'}"]
+        auto = writer.get("auto_loras") or []
+        lines += ["", f"AUTO LORAS {len(auto)}"]
+        if auto:
+            for entry in auto:
+                score = entry.get("match")
+                lines.append(f"- {entry.get('name')}  strength {entry.get('strength')}" +
+                             (f"  match {score}" if score is not None else "") +
+                             f"  why: {entry.get('why') or '-'}")
+        else:
+            lines.append("- none chosen")
+        load_report = str(pipe["artifacts"].get("lora_report") or "").strip()
+        if load_report:
+            lines += ["", "LORA LOAD REPORT", load_report]
+        triggers = str(pipe["artifacts"].get("lora_triggers") or "").strip()
+        if triggers:
+            lines.append(f"TRIGGER WORDS {triggers}")
+        lines += ["", "PROMPT", text]
+        issues = validation_issues(text, pipe["family"])
+        lines += ["", "VALIDATION", *(["- " + issue for issue in issues] if issues else ["no issues"])]
+        lore = writer.get("lorebook") or []
+        if lore:
+            lines += ["", "LOREBOOK", *(f"- {entry}" for entry in lore)]
+        attempts = writer.get("attempts") or []
+        if attempts:
+            lines += ["", "REASONING"]
+            for number, record in enumerate(attempts, 1):
+                thought = str(record.get("thinking") or "").strip()
+                lines.append(f"- attempt {number} seed {record.get('seed')}: {thought[:800] or 'no reasoning text'}")
+                if record.get("validation"):
+                    lines.append("  issues: " + "; ".join(str(issue) for issue in record["validation"][:4]))
+        if writer.get("preset_mismatch"):
+            lines.append(f"PRESET MISMATCH {writer['preset_mismatch']}")
+        sections = dict(re.findall(r'(?m)^([a-z_]+):\s*(.*(?:\n(?![a-z_]+:).*)*)', text))
+        if sections:
+            lines += ["", "SECTIONS"]
+            lines += [f"- {key}: {str(value).strip()}" for key, value in sections.items()]
+        lines += ["", "TOKENS " + (json.dumps(counts) if counts else "unavailable"),
+                  "token counts come from the generation text tokenizer, including padding; multimodal conditioning may add tokens"]
+        report = "\n".join(lines)
         return io.NodeOutput(pipe, report, ui=ui.PreviewText(report))
 
 

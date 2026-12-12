@@ -1,91 +1,109 @@
 {
   "1": {
-    "class_type": "SAMURAI_V2_IMAGE_MODEL",
     "inputs": {
       "family": "minimax_image",
-      "model": "<SELECT_DIFFUSION_MODEL>",
-      "clip": "<SELECT_TEXT_ENCODER>",
-      "vae": "<SELECT_IMAGE_VAE>",
+      "model": "[unet] MiniMax H3 Image/finetunes/binyuan_H3image_edit_V2.0.safetensors",
+      "clip": "[te] Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8/qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8.safetensors",
+      "vae": "MiniMax-H3-X2-Detail-v1.safetensors",
       "weight_dtype": "auto",
       "optimize_for": "balanced",
-      "clip_device": "default"
+      "clip_device": "default",
+      "second_model": "(same as first)",
+      "edit_model": false,
+      "edit_frame": "fit base reference",
+      "edit_lora": "auto",
+      "edit_mode": "off",
+      "profile": ""
+    },
+    "class_type": "SAMURAI_V2_IMAGE_MODEL",
+    "_meta": {
+      "title": "Model",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+    }
+  },
+  "2": {
+    "inputs": {
+      "loras": "{\"filter\":\"all\",\"items\":[]}",
+      "layer_controls": "auto",
+      "seed": 96305211,
+      "skip_mismatched": true,
+      "balance": false,
+      "balance_floor": 0,
+      "pipe": [
+        "3",
+        0
+      ]
+    },
+    "class_type": "SAMURAI_V2_LORA_STACK",
+    "_meta": {
+      "title": "Loras",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "3": {
-    "class_type": "SAMURAI_V2_IMAGE_FORMAT",
     "inputs": {
       "sizing": "megapixels",
       "preset": "krea square 1024x1024",
       "aspect": "4:3",
-      "megapixels": 4.0,
+      "megapixels": 4,
       "orientation": "portrait",
       "width": 1024,
       "height": 1024,
       "batch_size": 1,
+      "seconds": 5,
+      "seed": 0,
       "divisible_by": "32",
       "pipe": [
         "1",
         0
       ]
-    }
-  },
-  "2": {
-    "class_type": "SAMURAI_V2_LORA_STACK",
-    "inputs": {
-      "loras": "{\"filter\":\"all\",\"items\":[]}",
-      "layer_controls": "auto",
-      "seed": 0,
-      "skip_mismatched": true,
-      "balance": false,
-      "balance_floor": 0.0,
-      "pipe": [
-        "3",
-        0
-      ]
-    }
-  },
-  "20": {
-    "class_type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
-    "inputs": {
-      "image": "",
-      "enabled": false,
-      "instructions": "",
-      "pipe": [
-        "2",
-        0
-      ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_FORMAT",
+    "_meta": {
+      "title": "Format",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "5": {
-    "class_type": "SAMURAI_V2_IMAGE_PROMPT",
     "inputs": {
-      "source": "raw",
+      "source": "idea",
       "text": "",
       "negative": "",
-      "action": "image: Portrait - neutral, facing camera",
-      "subject_1": "",
+      "subject_1": "image: Portrait - neutral, facing camera",
       "subject_2": "",
       "subject_3": "",
       "camera": "auto",
       "shot": "auto",
       "angle": "auto",
-      "notes": "",
+      "notes": "auto",
       "soundscape": "",
-      "music": "N/A",
+      "music": "",
       "generation": "image",
-      "idea_advanced": "",
       "negative_goes_to": "writer and encoder",
+      "idea_advanced": "",
+      "style": "none",
+      "edit_mode": "off",
+      "edit_lora": "auto",
+      "edit_frame": "fit base reference",
       "pipe": [
         "20",
         0
       ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_PROMPT",
+    "_meta": {
+      "title": "Prompt",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "6": {
-    "class_type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
     "inputs": {
       "writer_preset": "auto",
-      "seed": 1,
+      "seed": 29127925,
       "max_tokens": 4096,
       "style_prefix": "",
       "temperature": 0.55,
@@ -96,53 +114,61 @@
       "thinking": "off",
       "checks": "strict",
       "retries": "1",
+      "min_p": 0.04,
       "length_words": 0,
-      "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+      "thinking_tokens": 2048,
+      "agentic": false,
+      "revisions": 1,
+      "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Distill Heretic GGUF [9B, vision]",
       "llm_quantization": "auto",
       "llm_context_size": 0,
       "llm_local_path": "",
       "llm_mmproj_path": "",
+      "llm_backend": "local",
+      "api_url": "",
+      "api_key": "",
+      "api_type": "auto",
+      "api_model": "auto",
+      "api_model_custom": "",
+      "api_sampling": "node",
+      "api_profile": "",
+      "api_fallback": "on",
+      "auto_loras": "off",
+      "Connect and load models": null,
+      "Save API profile": null,
+      "Delete API profile": null,
+      "API key from .env": null,
+      "Auto LoRAs\u2026": null,
+      "saved writer preset": "Distill Heretic 3.8 \u00b7 daily (thinks)",
+      "Save writer preset": null,
+      "Delete writer preset": null,
       "pipe": [
-        "5",
+        "19",
         0
       ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
+    "_meta": {
+      "title": "Prompt Writer",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "7": {
-    "class_type": "SAMURAI_V2_PROMPT_INSPECT",
     "inputs": {
       "pipe": [
         "6",
         0
       ]
-    }
-  },
-  "9": {
-    "class_type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
-    "inputs": {
-      "seed": 0,
-      "steps": 6,
-      "cfg": 1.0,
-      "sampler_name": "lcm",
-      "scheduler": "simple",
-      "denoise": 1.0,
-      "refine_denoise": 0.5,
-      "refine_steps": 3,
-      "use_nag": false,
-      "nag_phi": 4.0,
-      "nag_tau": 2.5,
-      "nag_alpha": 0.25,
-      "easycache": false,
-      "easycache_threshold": 0.2,
-      "second_stage": true,
-      "pipe": [
-        "7",
-        0
-      ]
+    },
+    "class_type": "SAMURAI_V2_PROMPT_INSPECT",
+    "_meta": {
+      "title": "Prompt Review",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "8": {
-    "class_type": "SAMURAI_V2_IMAGE_ENCODE",
     "inputs": {
       "task": "t2i",
       "clip_skip": -1,
@@ -150,79 +176,121 @@
       "width": 1024,
       "height": 1024,
       "batch_size": 1,
+      "moss_edit_format": "Moss-Image-Edit",
       "pipe": [
         "9",
         0
       ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_ENCODE",
+    "_meta": {
+      "title": "Encode",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+    }
+  },
+  "9": {
+    "inputs": {
+      "seed": 16315315647161444000,
+      "steps": 6,
+      "cfg": 1,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "denoise": 1,
+      "refine_denoise": 0.5,
+      "refine_steps": 3,
+      "use_nag": false,
+      "nag_phi": 4,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "easycache": false,
+      "easycache_threshold": 0.2,
+      "second_stage": true,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "refine_cfg": 0,
+      "refine_seed_mode": "+1",
+      "refine_seed": 0,
+      "refine_mode": "re-noise",
+      "stage2_start": 50,
+      "refine_noise_correct": true,
+      "pipe": [
+        "7",
+        0
+      ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
+    "_meta": {
+      "title": "Sampling Settings",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "10": {
-    "class_type": "SAMURAI_V2_IMAGE_SAMPLE",
     "inputs": {
-      "pipe_settings": true,
-      "steps": 10,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "denoise": 1.0,
       "pipe": [
         "8",
         0
       ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_SAMPLE",
+    "_meta": {
+      "title": "Sample",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "11": {
-    "class_type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
     "inputs": {
       "method": "auto",
       "scale": 1.41,
       "mode": "percent simplified",
-      "percent": 400.0,
+      "percent": 400,
+      "megapixels": 2,
       "pipe": [
         "10",
         0
       ]
-    }
-  },
-  "16": {
-    "class_type": "SAMURAI_V2_IMAGE_REFINE",
-    "inputs": {
-      "pipe": [
-        "11",
-        0
-      ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
+    "_meta": {
+      "title": "Latent Upscale",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "12": {
-    "class_type": "SAMURAI_V2_IMAGE_DECODE",
     "inputs": {
+      "output_scale": 1,
       "pipe": [
         "16",
         0
       ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_DECODE",
+    "_meta": {
+      "title": "Decode",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "13": {
-    "class_type": "SAMURAI_V2_IMAGE_SAVE",
     "inputs": {
       "filename_prefix": "Samurai Forge/minimax_t2i",
+      "save": true,
       "pipe": [
         "12",
         0
       ]
-    }
-  },
-  "17": {
-    "class_type": "SAMURAI_V2_IMAGE_COMPARE",
-    "inputs": {
-      "pipe": [
-        "13",
-        0
-      ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_SAVE",
+    "_meta": {
+      "title": "Save Image",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "14": {
-    "class_type": "SAMURAI_V2_PRESETS",
     "inputs": {
       "preset_name": "",
       "presets": "{\"schema_version\":2,\"presets\":{}}",
@@ -231,15 +299,94 @@
         "17",
         0
       ]
+    },
+    "class_type": "SAMURAI_V2_PRESETS",
+    "_meta": {
+      "title": "Presets",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   },
   "15": {
-    "class_type": "SAMURAI_V2_RUN_INSPECT",
     "inputs": {
       "pipe": [
         "14",
         0
       ]
+    },
+    "class_type": "SAMURAI_V2_RUN_INSPECT",
+    "_meta": {
+      "title": "Run Inspect",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+    }
+  },
+  "16": {
+    "inputs": {
+      "pipe": [
+        "11",
+        0
+      ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_REFINE",
+    "_meta": {
+      "title": "Refine",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+    }
+  },
+  "17": {
+    "inputs": {
+      "pipe": [
+        "13",
+        0
+      ]
+    },
+    "class_type": "SAMURAI_V2_IMAGE_COMPARE",
+    "_meta": {
+      "title": "Compare",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+    }
+  },
+  "19": {
+    "inputs": {
+      "book": "(all books)",
+      "max_entries": 4,
+      "semantic": "off",
+      "threshold": 0.45,
+      "position_reference": "replace",
+      "books": "[]",
+      "entry_toggles": "replace",
+      "enabled": false,
+      "book_file": "",
+      "pipe": [
+        "5",
+        0
+      ]
+    },
+    "class_type": "SAMURAI_V2_LOREBOOK",
+    "_meta": {
+      "title": "Samurai Forge V2 \u00b7 Shared \u00b7 Lorebook (experimental)",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+    }
+  },
+  "20": {
+    "inputs": {
+      "image": "example.png",
+      "enabled": false,
+      "instructions": "",
+      "pipe": [
+        "2",
+        0
+      ]
+    },
+    "class_type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
+    "_meta": {
+      "title": "Samurai Forge V2 \u00b7 Prompts \u00b7 Writer Reference",
+      "cnr_id": "ComfyUI-PromptForge",
+      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
     }
   }
 }
