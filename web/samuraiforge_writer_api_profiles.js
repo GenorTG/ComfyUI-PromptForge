@@ -68,7 +68,7 @@ async function apply(node, name) {
   const data = await fetchProfiles();
   const profile = data.profiles?.[name];
   if (!profile) return;
-  set(node, "llm_backend", "api");
+  set(node, "llm_backend", true);
   set(node, "api_url", profile.url || "");
   set(node, "api_key", profile.has_key ? MASK : "");
   set(node, "api_type", profile.type || "auto");
@@ -85,7 +85,7 @@ async function envFill(node) {
   if (!env.key) return say("API profile", `No key found in ${env.file || "the env file"}.`);
   if (env.url) set(node, "api_url", env.url);
   set(node, "api_key", env.key);
-  set(node, "llm_backend", "api");
+  set(node, "llm_backend", true);
   node.setDirtyCanvas?.(true, true);
   say("API profile", "Address and key filled from the env file; save it as a profile to keep them.");
 }

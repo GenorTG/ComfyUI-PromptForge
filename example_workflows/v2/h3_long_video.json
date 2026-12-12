@@ -746,7 +746,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 24
+          "link": 23
         }
       ],
       "outputs": [
@@ -754,7 +754,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            25
+            24
           ]
         }
       ],
@@ -799,7 +799,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 25
+          "link": 24
         },
         {
           "name": "prompt",
@@ -1185,62 +1185,6 @@
         "keep_models_for_first_pass": true,
         "log_to_console": true
       }
-    },
-    {
-      "id": 17,
-      "type": "SAMURAI_V2_LOREBOOK",
-      "pos": [
-        -358,
-        1708
-      ],
-      "size": [
-        300,
-        220
-      ],
-      "flags": {},
-      "order": 3,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "link": 23
-        }
-      ],
-      "outputs": [
-        {
-          "name": "SAMURAI_V2_PIPE",
-          "type": "SAMURAI_V2_PIPE",
-          "links": [
-            24
-          ]
-        }
-      ],
-      "properties": {},
-      "widgets_values": [
-        "(all books)",
-        4,
-        "off",
-        0.45,
-        "replace",
-        "[]",
-        "replace",
-        true,
-        ""
-      ],
-      "color": "#5a3f1f",
-      "bgcolor": "#3a2a15",
-      "widgets_values_named": {
-        "book": "(all books)",
-        "max_entries": 4,
-        "semantic": "off",
-        "threshold": 0.45,
-        "position_reference": "replace",
-        "books": "[]",
-        "entry_toggles": "replace",
-        "enabled": true,
-        "book_file": ""
-      }
     }
   ],
   "links": [
@@ -1352,20 +1296,12 @@
       23,
       2,
       0,
-      17,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      24,
-      17,
-      0,
       9,
       0,
       "SAMURAI_V2_PIPE"
     ],
     [
-      25,
+      24,
       9,
       0,
       10,

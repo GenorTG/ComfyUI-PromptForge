@@ -19,14 +19,14 @@
     "_meta": {
       "title": "Model",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "2": {
     "inputs": {
       "loras": "{\"filter\":\"all\",\"items\":[]}",
       "layer_controls": "auto",
-      "seed": 96305211,
+      "seed": 2413909001,
       "skip_mismatched": true,
       "balance": false,
       "balance_floor": 0,
@@ -39,7 +39,7 @@
     "_meta": {
       "title": "Loras",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "3": {
@@ -64,7 +64,7 @@
     "_meta": {
       "title": "Format",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "5": {
@@ -97,13 +97,13 @@
     "_meta": {
       "title": "Prompt",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "6": {
     "inputs": {
       "writer_preset": "auto",
-      "seed": 29127925,
+      "seed": 464345046,
       "max_tokens": 4096,
       "style_prefix": "",
       "temperature": 0.55,
@@ -111,8 +111,8 @@
       "top_k": 40,
       "repetition_penalty": 1.05,
       "presence_penalty": 0.4,
-      "thinking": "off",
-      "checks": "strict",
+      "thinking": false,
+      "checks": true,
       "retries": "1",
       "min_p": 0.04,
       "length_words": 0,
@@ -124,7 +124,7 @@
       "llm_context_size": 0,
       "llm_local_path": "",
       "llm_mmproj_path": "",
-      "llm_backend": "local",
+      "llm_backend": false,
       "api_url": "",
       "api_key": "",
       "api_type": "auto",
@@ -132,8 +132,8 @@
       "api_model_custom": "",
       "api_sampling": "node",
       "api_profile": "",
-      "api_fallback": "on",
-      "auto_loras": "off",
+      "api_fallback": true,
+      "auto_loras": false,
       "Connect and load models": null,
       "Save API profile": null,
       "Delete API profile": null,
@@ -143,7 +143,7 @@
       "Save writer preset": null,
       "Delete writer preset": null,
       "pipe": [
-        "19",
+        "5",
         0
       ]
     },
@@ -151,7 +151,7 @@
     "_meta": {
       "title": "Prompt Writer",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "7": {
@@ -165,7 +165,7 @@
     "_meta": {
       "title": "Prompt Review",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "8": {
@@ -186,12 +186,12 @@
     "_meta": {
       "title": "Encode",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "9": {
     "inputs": {
-      "seed": 16315315647161444000,
+      "seed": 9749316471360643000,
       "steps": 6,
       "cfg": 1,
       "sampler_name": "lcm",
@@ -223,7 +223,7 @@
     "_meta": {
       "title": "Sampling Settings",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "10": {
@@ -237,7 +237,7 @@
     "_meta": {
       "title": "Sample",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "11": {
@@ -256,7 +256,7 @@
     "_meta": {
       "title": "Latent Upscale",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "12": {
@@ -271,7 +271,7 @@
     "_meta": {
       "title": "Decode",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "13": {
@@ -287,7 +287,7 @@
     "_meta": {
       "title": "Save Image",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "14": {
@@ -304,7 +304,7 @@
     "_meta": {
       "title": "Presets",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "15": {
@@ -318,7 +318,7 @@
     "_meta": {
       "title": "Run Inspect",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "16": {
@@ -332,7 +332,7 @@
     "_meta": {
       "title": "Refine",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "17": {
@@ -346,30 +346,7 @@
     "_meta": {
       "title": "Compare",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
-    }
-  },
-  "19": {
-    "inputs": {
-      "book": "(all books)",
-      "max_entries": 4,
-      "semantic": "off",
-      "threshold": 0.45,
-      "position_reference": "replace",
-      "books": "[]",
-      "entry_toggles": "replace",
-      "enabled": false,
-      "book_file": "",
-      "pipe": [
-        "5",
-        0
-      ]
-    },
-    "class_type": "SAMURAI_V2_LOREBOOK",
-    "_meta": {
-      "title": "Samurai Forge V2 \u00b7 Shared \u00b7 Lorebook (experimental)",
-      "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "20": {
@@ -386,7 +363,7 @@
     "_meta": {
       "title": "Samurai Forge V2 \u00b7 Prompts \u00b7 Writer Reference",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   }
 }

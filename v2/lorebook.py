@@ -262,7 +262,7 @@ def section(entries):
 class Lorebook(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("", "LOREBOOK", "Lorebook (experimental)", description="Gives the prompt writer the entries of a lorebook whose keys or meaning the request matches. "
+        return nodes_schema("", "LOREBOOK", "Lorebook (deprecated, rework pending)", is_deprecated=True, description="Not for use right now: this node is being reworked. Gives the prompt writer the entries of a lorebook whose keys or meaning the request matches. "
                             "Books are SillyTavern World Info JSON files in the Samurai Forge lorebooks folder.",
                             inputs=[Pipe.Input("pipe"),
                                     io.Combo.Input("book", options=[ALL_BOOKS, *(books() or ["none"])],
@@ -314,7 +314,7 @@ class LorebookWrite(io.ComfyNode):
 
     @classmethod
     def define_schema(cls):
-        return nodes_schema("", "LOREBOOK_WRITE", "Lorebook Write (experimental)",
+        return nodes_schema("", "LOREBOOK_WRITE", "Lorebook Write (deprecated, rework pending)", is_deprecated=True,
                             description="Save a book as SillyTavern World Info JSON in the Samurai Forge lorebooks folder. Wire the output into a Lorebook node's book_file.",
                             inputs=[io.String.Input("name", default="my_book", tooltip="File name without .json; letters, digits, spaces, dashes, underscores."),
                                     io.String.Input("entries", default='[{"comment": "Example", "key": ["example"], "content": "What the writer should know."}]', multiline=True,

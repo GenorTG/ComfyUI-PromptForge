@@ -435,7 +435,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 7
+          "link": 6
         },
         {
           "name": "writer_model",
@@ -453,7 +453,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            8
+            7
           ]
         },
         {
@@ -503,7 +503,7 @@
         20,
         1,
         0.4,
-        "on",
+        true,
         "off",
         "off",
         "",
@@ -538,8 +538,8 @@
         "top_k": 20,
         "repetition_penalty": 1,
         "presence_penalty": 0.4,
-        "thinking": "on",
-        "checks": "off",
+        "thinking": true,
+        "checks": false,
         "retries": "off",
         "text": "",
         "min_p": 0.04,
@@ -552,7 +552,7 @@
         "llm_context_size": 0,
         "llm_local_path": "",
         "llm_mmproj_path": "",
-        "llm_backend": "local",
+        "llm_backend": false,
         "api_url": "",
         "api_key": "",
         "api_type": "auto",
@@ -560,8 +560,8 @@
         "api_model_custom": "",
         "api_sampling": "node",
         "api_profile": "",
-        "api_fallback": "on",
-        "auto_loras": "off"
+        "api_fallback": true,
+        "auto_loras": false
       },
       "color": "#4a7a35",
       "bgcolor": "#2c4421"
@@ -585,7 +585,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 8
+          "link": 7
         },
         {
           "name": "prompt",
@@ -603,7 +603,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            9
+            8
           ]
         },
         {
@@ -648,7 +648,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 10
+          "link": 9
         },
         {
           "name": "model",
@@ -676,7 +676,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            11
+            10
           ]
         },
         {
@@ -752,7 +752,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 9
+          "link": 8
         },
         {
           "name": "model",
@@ -765,7 +765,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            10
+            9
           ]
         }
       ],
@@ -869,7 +869,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 11
+          "link": 10
         },
         {
           "name": "positive",
@@ -897,7 +897,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            12
+            11
           ]
         },
         {
@@ -945,7 +945,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 12
+          "link": 11
         },
         {
           "name": "latent",
@@ -958,7 +958,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            13
+            12
           ]
         },
         {
@@ -1019,7 +1019,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 14
+          "link": 13
         },
         {
           "name": "vae",
@@ -1037,7 +1037,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            15
+            14
           ]
         },
         {
@@ -1084,7 +1084,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 15
+          "link": 14
         },
         {
           "name": "images",
@@ -1107,7 +1107,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            16
+            15
           ]
         },
         {
@@ -1157,7 +1157,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 17
+          "link": 16
         }
       ],
       "outputs": [
@@ -1165,7 +1165,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            18
+            17
           ]
         }
       ],
@@ -1213,7 +1213,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 18
+          "link": 17
         },
         {
           "name": "prompt",
@@ -1270,7 +1270,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 13
+          "link": 12
         },
         {
           "name": "model",
@@ -1293,7 +1293,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            14
+            13
           ]
         },
         {
@@ -1334,7 +1334,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 16
+          "link": 15
         },
         {
           "name": "prompt",
@@ -1352,7 +1352,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            17
+            16
           ]
         }
       ],
@@ -1397,68 +1397,6 @@
       },
       "color": "#432",
       "bgcolor": "#653"
-    },
-    {
-      "id": 26,
-      "type": "SAMURAI_V2_LOREBOOK",
-      "pos": [
-        40,
-        2260
-      ],
-      "size": [
-        380,
-        618
-      ],
-      "flags": {},
-      "order": 6,
-      "mode": 0,
-      "showAdvanced": null,
-      "inputs": [
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "link": 6
-        }
-      ],
-      "outputs": [
-        {
-          "name": "SAMURAI_V2_PIPE",
-          "type": "SAMURAI_V2_PIPE",
-          "links": [
-            7
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "ComfyUI-Samurai Forge",
-        "ver": "13fe9558d4a308ced65e8259cfd172d42f7cdeb6",
-        "Node name for S&R": "SAMURAI_V2_LOREBOOK",
-        "samuraiforge_role": "aef463ad-8095-43c3-ba4f-bb93f2e966f3"
-      },
-      "widgets_values": [
-        "(all books)",
-        32,
-        "vectors",
-        0.45,
-        "keep",
-        "[]",
-        "{}",
-        true,
-        ""
-      ],
-      "widgets_values_named": {
-        "book": "(all books)",
-        "max_entries": 32,
-        "semantic": "vectors",
-        "threshold": 0.45,
-        "position_reference": "keep",
-        "books": "[]",
-        "entry_toggles": "{}",
-        "enabled": true,
-        "book_file": ""
-      },
-      "color": "#5a3f1f",
-      "bgcolor": "#3a2a15"
     },
     {
       "id": 28,
@@ -1656,20 +1594,12 @@
       6,
       10,
       0,
-      26,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      7,
-      26,
-      0,
       11,
       0,
       "SAMURAI_V2_PIPE"
     ],
     [
-      8,
+      7,
       11,
       0,
       12,
@@ -1677,7 +1607,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      9,
+      8,
       12,
       0,
       14,
@@ -1685,7 +1615,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      10,
+      9,
       14,
       0,
       13,
@@ -1693,7 +1623,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      11,
+      10,
       13,
       0,
       15,
@@ -1701,7 +1631,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      12,
+      11,
       15,
       0,
       16,
@@ -1709,7 +1639,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      13,
+      12,
       16,
       0,
       21,
@@ -1717,7 +1647,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      14,
+      13,
       21,
       0,
       17,
@@ -1725,7 +1655,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      15,
+      14,
       17,
       0,
       18,
@@ -1733,7 +1663,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      16,
+      15,
       18,
       0,
       22,
@@ -1741,7 +1671,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      17,
+      16,
       22,
       0,
       19,
@@ -1749,7 +1679,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      18,
+      17,
       19,
       0,
       20,

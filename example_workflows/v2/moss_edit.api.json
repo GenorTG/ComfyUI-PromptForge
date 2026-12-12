@@ -25,7 +25,7 @@
     "inputs": {
       "loras": "{\"filter\":\"all\",\"items\":[{\"name\":\"MOSS Image/tool/moss_image_edit_lora_rank_64_bf16.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1}]}",
       "layer_controls": "auto",
-      "seed": 1783872149,
+      "seed": 3641671776,
       "skip_mismatched": true,
       "balance": false,
       "balance_floor": 0,
@@ -99,7 +99,7 @@
   "11": {
     "inputs": {
       "writer_preset": "auto",
-      "seed": 3465745712,
+      "seed": 1609191522,
       "max_tokens": 4096,
       "style_prefix": "",
       "temperature": 0.6,
@@ -107,8 +107,8 @@
       "top_k": 20,
       "repetition_penalty": 1,
       "presence_penalty": 0.4,
-      "thinking": "on",
-      "checks": "off",
+      "thinking": true,
+      "checks": false,
       "retries": "off",
       "min_p": 0.04,
       "length_words": 0,
@@ -120,7 +120,7 @@
       "llm_context_size": 0,
       "llm_local_path": "",
       "llm_mmproj_path": "",
-      "llm_backend": "local",
+      "llm_backend": false,
       "api_url": "",
       "api_key": "",
       "api_type": "auto",
@@ -128,8 +128,8 @@
       "api_model_custom": "",
       "api_sampling": "node",
       "api_profile": "",
-      "api_fallback": "on",
-      "auto_loras": "off",
+      "api_fallback": true,
+      "auto_loras": false,
       "Connect and load models": null,
       "Save API profile": null,
       "Delete API profile": null,
@@ -139,7 +139,7 @@
       "Save writer preset": null,
       "Delete writer preset": null,
       "pipe": [
-        "26",
+        "10",
         0
       ]
     },
@@ -184,7 +184,7 @@
   },
   "14": {
     "inputs": {
-      "seed": 10713215495031695000,
+      "seed": 10593771242621225000,
       "steps": 25,
       "cfg": 2.5,
       "sampler_name": "er_sde",
@@ -302,28 +302,6 @@
       "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4"
     }
   },
-  "26": {
-    "inputs": {
-      "book": "(all books)",
-      "max_entries": 32,
-      "semantic": "vectors",
-      "threshold": 0.45,
-      "position_reference": "keep",
-      "books": "[]",
-      "entry_toggles": "{}",
-      "enabled": true,
-      "book_file": "",
-      "pipe": [
-        "10",
-        0
-      ]
-    },
-    "class_type": "SAMURAI_V2_LOREBOOK",
-    "_meta": {
-      "title": "Samurai Forge V2 \u00b7 Shared \u00b7 Lorebook (experimental)",
-      "ver": "13fe9558d4a308ced65e8259cfd172d42f7cdeb6"
-    }
-  },
   "28": {
     "inputs": {
       "items": "[{\"kind\": \"image\", \"file\": \"samuraiforge_test/ref_adult.png\", \"name\": \"Picture 1\", \"description\": \"\", \"enabled\": true}, {\"kind\": \"image\", \"file\": \"samuraiforge_test/ref_clean2.png\", \"name\": \"Picture 2\", \"description\": \"\", \"enabled\": false}]",
@@ -336,7 +314,7 @@
       "min_island": 0.5,
       "sam3_checkpoint": "auto",
       "pipe": [
-        "4",
+        "2",
         0
       ]
     },
@@ -344,7 +322,7 @@
     "_meta": {
       "title": "Samurai Forge V2 \u00b7 Image \u00b7 Image References",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "29": {
@@ -353,7 +331,7 @@
       "enabled": false,
       "instructions": "",
       "pipe": [
-        "2",
+        "28",
         0
       ]
     },
@@ -361,7 +339,7 @@
     "_meta": {
       "title": "Samurai Forge V2 \u00b7 Prompts \u00b7 Writer Reference",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   }
 }

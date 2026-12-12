@@ -488,9 +488,10 @@ def _action_text(action, subjects, notes, camera):
     return "\n".join(lines)
 
 
-def _writer_choice(model, quantization, context_size, local_path, mmproj_path, backend="local", api_url="", api_key="",
-                   api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback="on"):
+def _writer_choice(model, quantization, context_size, local_path, mmproj_path, use_api=False, api_url="", api_key="",
+                   api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback=True):
     """The writer model picked on a Prompt Writer node; empty means the default, found when the model is needed."""
+    backend = "api" if use_api else "local"
     typed = (api_key or "").strip()
     # the workflow keeps a mask (or nothing) when a profile holds the key; a single saved
     # profile is used even when the pick was lost on load
@@ -514,7 +515,7 @@ def _writer_choice(model, quantization, context_size, local_path, mmproj_path, b
             "api_profile": api_profile or "", "api_type": api_type or "auto",
             "api_model": (api_model or "auto").strip() or "auto", "api_model_custom": (api_model_custom or "").strip(),
             "api_sampling": api_sampling if api_sampling in ("node", "provider") else "node",
-            "api_fallback": api_fallback if api_fallback in ("on", "off") else "on"}
+            "api_fallback": bool(api_fallback)}
 
 
 def _model_label(config):
@@ -827,7 +828,7 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
     except ValueError as error:
         # only "the endpoint did not answer" earns a local retry, never a 401/404/429 or a bad reply;
         # the class lives in the package, which is still importing while this module loads
-        if (config.get("llm_backend") != "api" or config.get("api_fallback") == "off"
+        if (config.get("llm_backend") != "api" or not config.get("api_fallback", True)
                 or type(error).__name__ != "ApiUnreachable"):
             raise
         local = next((path for path in service._scanned_ggufs() if "distill" in path.lower()), "")
@@ -1495,9 +1496,9 @@ class ImagePromptWriter(io.ComfyNode):
                            tooltip="Drop tokens below this share of the best token's probability. 0.03-0.05 keeps the tail creative without the nonsense a bare high temperature brings. 0 = off."),
                     io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),
                     io.Float.Input("presence_penalty", default=.5, min=0, max=2, step=.05, tooltip="Fights repeating a scene's own words; above 1 it strains for synonyms. 0 = off."),
-                    io.Combo.Input("thinking", options=["off", "on"], default="on",
+                    io.Boolean.Input("thinking", default=True,
                            tooltip="On lets the enhancer think before writing: slower, and clearly better on anything dense. Retries never think."),
-                    io.Combo.Input("checks", options=["strict", "off"], default="strict",
+                    io.Boolean.Input("checks", default=True,
                            tooltip="Strict runs the prompt lint and the H3 section syntax. Off keeps whatever came back."),
                     io.Combo.Input("retries", options=["off", "1", "2", "3"], default="1",
                            tooltip="Extra tries when the written prompt fails the checks. The first try that passes is kept, no further copy is written."),
@@ -1515,7 +1516,7 @@ class ImagePromptWriter(io.ComfyNode):
                     io.String.Input("llm_local_path", default="", optional=True, display_name="writer model path", tooltip="A model file or folder outside the list."),
                     io.String.Input("llm_mmproj_path", default="", optional=True, display_name="writer vision file", tooltip="The mmproj file for a vision GGUF outside the list."),
                     io.Clip.Input("clip", optional=True, tooltip="Write with this connected text encoder instead of the picked model."),
-                    io.Combo.Input("llm_backend", options=["local", "api"], default="local", optional=True,
+                    io.Boolean.Input("llm_backend", default=False, optional=True, display_name="api writer",
                                    tooltip="local runs the picked writer model. api sends the request to an external chat-completions or Anthropic endpoint and loads no local model."),
                     io.String.Input("api_url", default="", optional=True, tooltip="External endpoint base URL, for example https://api.openai.com/v1. A full /chat/completions or /messages URL also works."),
                     io.String.Input("api_key", default="", optional=True, tooltip="API key for the endpoint; empty is fine for local servers."),
@@ -1526,9 +1527,9 @@ class ImagePromptWriter(io.ComfyNode):
                                    tooltip="node sends this node's sampling. provider sends none and lets the API model use its own settings."),
                     io.Combo.Input("api_profile", options=[""], default="", optional=True,
                                    tooltip="A saved endpoint profile; its key is used while the key field holds only asterisks."),
-                    io.Combo.Input("api_fallback", options=["on", "off"], default="on", optional=True,
+                    io.Boolean.Input("api_fallback", default=True, optional=True,
                                    tooltip="on: an endpoint that does not answer at all is replaced by the local model. off: fail. A reachable endpoint returning an error always fails."),
-                    io.Combo.Input("auto_loras", options=["off", "on"], default="off", optional=True,
+                    io.Boolean.Input("auto_loras", default=False, optional=True,
                                    tooltip="On: after writing, the writer also reads your auto-LoRA list for this family (the button on the node) and adds the ones that fit, "
                                            "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
@@ -1539,10 +1540,10 @@ class ImagePromptWriter(io.ComfyNode):
         return True
 
     @classmethod
-    def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks="strict", thinking="on",
+    def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True,
                 style_prefix="", text=None, length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend="local", api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback="on", auto_loras="off"):
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback=True, auto_loras=False):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
                                 llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
@@ -1740,7 +1741,7 @@ class ImagePromptWriter(io.ComfyNode):
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
                                    checks, thinking_tokens, agentic, revisions, video, *images)
-        if request_key in _WRITTEN and auto_loras != "on":
+        if request_key in _WRITTEN and not auto_loras:
             _WRITTEN.move_to_end(request_key)
             saved = _WRITTEN[request_key]
             result = evolve(pipe, artifacts={"text": saved["text"], "writer": {**saved["writer"], "context": context, "reused": True}},
@@ -1754,7 +1755,7 @@ class ImagePromptWriter(io.ComfyNode):
                 attempt_seed = (int(seed) + index) % (2**32 - 1) or 1
                 system = system_base + ("\n\n" + feedback if feedback else "")
                 # the structure is known after the first reply; a retry only has to repair it
-                thinking_on = thinking == "on" and index == 0
+                thinking_on = bool(thinking) and index == 0
                 if cls.H3:
                     print("[Samurai Forge] H3 writer, call 1 of 2: the picture." if sound_sections else "[Samurai Forge] H3 writer: the picture.", flush=True)
                 text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
@@ -1811,7 +1812,7 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
                 request = json.dumps({"system": system, "user": user_text, "context": context}, ensure_ascii=False)
                 def check(value):
-                    if checks == "off":
+                    if not checks:
                         return []
                     found = validation_issues(value, pipe["family"])
                     if not cls.H3 and pipe["family"] != "anima" and _PANELS.search(value) and not _PANELS.search(prompt.get("text", "")):
@@ -1850,12 +1851,12 @@ class ImagePromptWriter(io.ComfyNode):
                 if agentic and revisions and prompt.get("source") == "idea" and index < attempts - 1 and _agent.leaves_out_most(prompt["text"], text):
                     issues.append("the prompt leaves out most of the request: write every fact of it")
                 records.append({"seed": attempt_seed, "text": text, "validation": issues, "request": request, "thinking": thought})
-                if prompt.get("source") == "idea" and checks != "off":
+                if prompt.get("source") == "idea" and checks:
                     # measured, never enforced: the report lists what the prompt left out so a weak template shows up instead of costing retries
                     dropped = _dropped_facts(prompt.get("facts") or prompt.get("text", ""), text)
                     if len(dropped) >= 3:
                         records[-1]["dropped_facts"] = dropped
-                conflict = _shot_conflict(text) if pipe["family"] == "anima" and checks != "off" else ""
+                conflict = _shot_conflict(text) if pipe["family"] == "anima" and checks else ""
                 # negative wording alone is a blemish, not a failure: after the last retry the text is used and the warning stays in the report
                 last = index == attempts - 1
                 # a collage is a real failure in an edit (the reference gets drawn beside the result), only a blemish in text to image
@@ -1882,7 +1883,7 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
                     writer = {"status": "valid", "model": _model_label(writer_model), "lorebook": [entry.get("comment") or entry["key"][0] for entry in lore_entries], "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
                               "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
-                    if auto_loras == "on":
+                    if auto_loras:
                         try:
                             chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
                                                 (int(seed) + 7919) % (2**32 - 1), temperature)
@@ -1928,7 +1929,7 @@ class ImagePromptWriter(io.ComfyNode):
                       "lorebook": [entry.get("comment") or entry["key"][0] for entry in lore_entries],
                       "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
                       "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
-            if auto_loras == "on":
+            if auto_loras:
                 try:
                     chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
                                         (int(seed) + 7919) % (2**32 - 1), temperature)
@@ -2083,8 +2084,8 @@ class H3WriterSettings(io.ComfyNode):
                                                    tooltip="Drop tokens below this share of the best token's probability. 0.03-0.05 keeps the tail creative without the nonsense a bare high temperature brings. 0 = off."),
                                     io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),
                                     io.Float.Input("presence_penalty", default=.5, min=0, max=2, step=.05, tooltip="Fights repeating a scene's own words; above 1 it strains for synonyms. 0 = off."),
-                                    io.Combo.Input("thinking", options=["off", "on"], default="on", tooltip="On lets the enhancer think before writing. Retries never think."),
-                                    io.Combo.Input("checks", options=["strict", "off"], default="strict"),
+                                    io.Boolean.Input("thinking", default=True, tooltip="On lets the enhancer think before writing. Retries never think."),
+                                    io.Boolean.Input("checks", default=True),
                                     io.Combo.Input("retries", options=["off", "1", "2", "3"], default="1"),
                                     io.Int.Input("length_words", default=0, min=0, max=4000, step=20, optional=True),
                                     io.Int.Input("thinking_tokens", default=2048, min=256, max=16384, step=256, optional=True),
@@ -2096,7 +2097,7 @@ class H3WriterSettings(io.ComfyNode):
                                     io.String.Input("llm_local_path", default="", optional=True),
                                     io.String.Input("llm_mmproj_path", default="", optional=True),
                                     io.Clip.Input("clip", optional=True),
-                                    io.Combo.Input("llm_backend", options=["local", "api"], default="local", optional=True),
+                                    io.Boolean.Input("llm_backend", default=False, optional=True, display_name="api writer"),
                                     io.String.Input("api_url", default="", optional=True),
                                     io.String.Input("api_key", default="", optional=True),
                                     io.Combo.Input("api_type", options=["auto", "chat completions", "anthropic"], default="auto", optional=True),
@@ -2106,7 +2107,7 @@ class H3WriterSettings(io.ComfyNode):
                                                    tooltip="node sends this node's sampling values; provider lets the endpoint use its own temperature and penalties."),
                                     io.Combo.Input("api_profile", options=[""], default="", optional=True,
                                                    tooltip="A saved external endpoint profile. Picking one fills the address, key, kind and model above."),
-                                    io.Combo.Input("api_fallback", options=["on", "off"], default="on", optional=True,
+                                    io.Boolean.Input("api_fallback", default=True, optional=True,
                                                    tooltip="On: if the endpoint cannot answer, the local writer writes this prompt instead.")],
                             outputs=[Pipe.Output("pipe")])
 
@@ -2116,9 +2117,9 @@ class H3WriterSettings(io.ComfyNode):
 
     @classmethod
     def execute(cls, pipe=None, writer_preset="auto", style_prefix="", max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05,
-                presence_penalty=.4, thinking="on", checks="strict", retries="1", length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
+                presence_penalty=.4, thinking=True, checks=True, retries="1", length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend="local", api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback="on"):
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback=True):
         pipe = ensure_pipe(pipe, family="minimax_h3")
         pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
                                                                           llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback),

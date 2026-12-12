@@ -15,14 +15,14 @@
     "_meta": {
       "title": "Model",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "2": {
     "inputs": {
       "loras": "{\"filter\":\"all\",\"items\":[]}",
       "layer_controls": "auto",
-      "seed": 774397385,
+      "seed": 894844404,
       "skip_mismatched": true,
       "balance": false,
       "balance_floor": 0,
@@ -43,7 +43,7 @@
     "_meta": {
       "title": "Loras",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "3": {
@@ -54,22 +54,18 @@
       "preview_frames": 10,
       "preview_fps": 12,
       "preview_quality": 80,
-      "tiny_vae": "taeh3-approx.safetensors",
-      "pipe": [
-        "2",
-        0
-      ]
+      "tiny_vae": "taeh3-approx.safetensors"
     },
     "class_type": "SAMURAI_V2_PREVIEW_SETTINGS",
     "_meta": {
       "title": "Preview",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "4": {
     "inputs": {
-      "seed": 17966733692292452000,
+      "seed": 1599973066939996200,
       "parts_json": "[{\"text\":\"\",\"seconds\":5},{\"text\":\"\",\"seconds\":5}]",
       "story": "",
       "settings": "{\"references\": {\"mode\": \"t2v\"}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}}",
@@ -85,7 +81,7 @@
     "_meta": {
       "title": "Director",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "5": {
@@ -106,7 +102,7 @@
     "_meta": {
       "title": "First Pass Preview",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "6": {
@@ -127,7 +123,7 @@
     "_meta": {
       "title": "Optional Rife",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "7": {
@@ -150,7 +146,7 @@
     "_meta": {
       "title": "Optional Cleanup",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "8": {
@@ -186,7 +182,7 @@
     "_meta": {
       "title": "Save Video",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "9": {
@@ -195,7 +191,7 @@
       "presets": "{\"schema_version\":2,\"presets\":{}}",
       "include_text": false,
       "pipe": [
-        "17",
+        "2",
         0
       ]
     },
@@ -203,7 +199,7 @@
     "_meta": {
       "title": "Presets",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "10": {
@@ -217,7 +213,7 @@
     "_meta": {
       "title": "Run Inspect",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "12": {
@@ -232,22 +228,18 @@
       "batch_size": 1,
       "seconds": 5,
       "seed": 0,
-      "divisible_by": "32",
-      "pipe": [
-        "3",
-        0
-      ]
+      "divisible_by": "32"
     },
     "class_type": "SAMURAI_V2_IMAGE_FORMAT",
     "_meta": {
       "title": "Video size",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "13": {
     "inputs": {
-      "seed": 17109831351136397000,
+      "seed": 15137417438979019000,
       "steps": 8,
       "cfg": 1,
       "sampler_name": "euler",
@@ -258,17 +250,13 @@
       "refine_cfg": 1,
       "refine_sampler": "er_sde",
       "refine_scheduler": "linear from start",
-      "start_sigma": 0.9035,
-      "pipe": [
-        "12",
-        0
-      ]
+      "start_sigma": 0.9035
     },
     "class_type": "SAMURAI_V2_H3_SAMPLING_SETTINGS",
     "_meta": {
       "title": "Sampling",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "14": {
@@ -287,7 +275,7 @@
     "_meta": {
       "title": "Second pass",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "15": {
@@ -309,7 +297,7 @@
     "_meta": {
       "title": "Performance",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "16": {
@@ -332,30 +320,7 @@
     "_meta": {
       "title": "Speed up",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
-    }
-  },
-  "17": {
-    "inputs": {
-      "book": "(all books)",
-      "max_entries": 4,
-      "semantic": "off",
-      "threshold": 0.45,
-      "position_reference": "replace",
-      "books": "[]",
-      "entry_toggles": "replace",
-      "enabled": true,
-      "book_file": "",
-      "pipe": [
-        "2",
-        0
-      ]
-    },
-    "class_type": "SAMURAI_V2_LOREBOOK",
-    "_meta": {
-      "title": "Samurai Forge V2 \u00b7 Shared \u00b7 Lorebook (experimental)",
-      "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   }
 }

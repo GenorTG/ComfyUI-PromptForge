@@ -2058,7 +2058,7 @@ def _drop_reasoning(text):
     return out if out != text else text
 
 
-def _api_config(backend="local", url="", key="", kind="auto", model="auto", custom="", sampling="node", profile="", fallback="on"):
+def _api_config(backend="local", url="", key="", kind="auto", model="auto", custom="", sampling="node", profile="", fallback=True):
     # a profile holds the address, key, kind and model: the workflow only names it and keeps a mask
     from .v2 import api_profiles as _profiles
     picked = profile or _profiles.only_name()
@@ -2077,7 +2077,7 @@ def _api_config(backend="local", url="", key="", kind="auto", model="auto", cust
             "api_key": (key or "").strip(), "api_type": kind if kind in API_TYPES else "auto",
             "api_model": (model or "auto").strip() or "auto", "api_model_custom": (custom or "").strip(),
             "api_sampling": sampling if sampling in ("node", "provider") else "node", "api_profile": profile or "",
-            "api_fallback": fallback if fallback in ("on", "off") else "on"}
+            "api_fallback": bool(fallback)}
 
 
 def _api_kind(url, kind):
@@ -2230,7 +2230,7 @@ class SAMURAI_PromptEnhancer:
                 "rules": ("STRING", {"default": "", "multiline": True, "tooltip": "Video presets only (MiniMax H3). Extra binding rules appended to the system prompt, for example the one-shot action rules of the H3 Generate node."}),
                 "frame_info": ("STRING", {"default": "", "tooltip": "FRAME_INFO from the Empty Latent node. Tells the writer the target aspect ratio so it plans a composition that fits the frame."}),
                 "length_words": ("INT", {"default": 0, "min": 0, "max": 10000, "tooltip": "Hard output cap in words (tags for Anima). 0 = automatic for the preset: Krea 460, Krea edit 440, MOSS 580, MOSS edit 240, Qwen 440, Qwen edit 240, Anima 200 tags, H3 750-900. Set a number to override."}),
-                "llm_backend": (API_BACKENDS, {"default": "local", "tooltip": "local runs the model picked on the Model node. api sends the same request to an external chat-completions or Anthropic endpoint and loads no local model."}),
+                "llm_backend": ("BOOLEAN", {"default": False, "display_name": "api writer", "tooltip": "local runs the model picked on the Model node. api sends the same request to an external chat-completions or Anthropic endpoint and loads no local model."}),
                 "api_url": ("STRING", {"default": "", "tooltip": "Base URL of the external endpoint, for example https://api.openai.com/v1. A full /chat/completions or /messages URL also works."}),
                 "api_key": ("STRING", {"default": "", "tooltip": "API key for the endpoint. Leave empty for a local server that needs none."}),
                 "api_type": (API_TYPES, {"default": "auto", "tooltip": "auto picks Anthropic when the URL contains 'anthropic', otherwise an OpenAI-style chat-completions endpoint."}),
@@ -2238,7 +2238,7 @@ class SAMURAI_PromptEnhancer:
                 "api_model_custom": ("STRING", {"default": "", "tooltip": "A model name typed by hand; wins over the loaded list when it is not empty."}),
                 "api_sampling": (["node", "provider"], {"default": "node", "tooltip": "node sends this node's temperature, top_p, top_k and penalties. provider sends none of them and lets the API model use its own published sampling, which usually suits that model better."}),
                 "api_profile": ("STRING", {"default": "", "tooltip": "Saved endpoint profile name; its key is used while api_key holds only asterisks."}),
-                "api_fallback": (["on", "off"], {"default": "on", "tooltip": "on: when the endpoint does not answer at all (refused, reset, timeout), the same request is written on the local model instead. off: fail. A reachable endpoint that returns an error (401, 404, 429, bad model) always fails."}),
+                "api_fallback": ("BOOLEAN", {"default": True, "tooltip": "on: when the endpoint does not answer at all (refused, reset, timeout), the same request is written on the local model instead. off: fail. A reachable endpoint that returns an error (401, 404, 429, bad model) always fails."}),
             },
         }
 
@@ -2280,7 +2280,7 @@ class SAMURAI_PromptEnhancer:
         action=None,
         use_action=True,
         length_words=0,
-        llm_backend="local",
+        llm_backend=False,
         api_url="",
         api_key="",
         api_type="auto",
@@ -2288,14 +2288,14 @@ class SAMURAI_PromptEnhancer:
         api_model_custom="",
         api_sampling="node",
         api_profile="",
-        api_fallback="on",
+        api_fallback=True,
         **kwargs,
     ):
         if enhancement_preset == "auto" and pipe:
             enhancement_preset = _family_preset(pipe.get("family"), any(value is not None for value in (image, image2, image3)), video is not None)
         print("[Samurai Forge] request received.")
         cfg = model if isinstance(model, dict) else {}
-        api = _api_config(llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
+        api = _api_config("api" if llm_backend else "local", api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
         if api["llm_backend"] != "api" and cfg.get("llm_backend") == "api":
             api = _api_config(cfg.get("llm_backend"), cfg.get("api_url"), cfg.get("api_key"), cfg.get("api_type"),
                               cfg.get("api_model"), cfg.get("api_model_custom"), cfg.get("api_sampling"), cfg.get("api_profile"),

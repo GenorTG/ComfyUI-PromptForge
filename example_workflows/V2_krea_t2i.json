@@ -471,7 +471,7 @@
         40,
         1.05,
         0.4,
-        "off",
+        false,
         "strict",
         "1",
         "",
@@ -508,8 +508,8 @@
         "top_k": 40,
         "repetition_penalty": 1.05,
         "presence_penalty": 0.4,
-        "thinking": "off",
-        "checks": "strict",
+        "thinking": false,
+        "checks": true,
         "retries": "1",
         "text": "",
         "min_p": 0.04,
@@ -522,7 +522,7 @@
         "llm_context_size": 0,
         "llm_local_path": "",
         "llm_mmproj_path": "",
-        "llm_backend": "local",
+        "llm_backend": false,
         "api_url": "",
         "api_key": "",
         "api_type": "auto",
@@ -530,8 +530,8 @@
         "api_model_custom": "",
         "api_sampling": "node",
         "api_profile": "",
-        "api_fallback": "on",
-        "auto_loras": "off"
+        "api_fallback": true,
+        "auto_loras": false
       }
     },
     {

@@ -25,7 +25,7 @@
     "inputs": {
       "loras": "{\"filter\":\"all\",\"items\":[{\"name\":\"Krea 2/tool/krea2_identity_edit_v2.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1},{\"name\":\"Krea 2/tool/krea2_general_edit_v2.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1}]}",
       "layer_controls": "auto",
-      "seed": 1397787179,
+      "seed": 1638166654,
       "skip_mismatched": true,
       "balance": false,
       "balance_floor": 0,
@@ -75,7 +75,7 @@
       "ref_boost_a": 1,
       "mask_boost": 1,
       "pipe": [
-        "1",
+        "14",
         0
       ],
       "image": [
@@ -128,7 +128,7 @@
   "11": {
     "inputs": {
       "writer_preset": "auto",
-      "seed": 2571660990,
+      "seed": 1551298269,
       "max_tokens": 4096,
       "style_prefix": "",
       "temperature": 0.55,
@@ -136,8 +136,8 @@
       "top_k": 40,
       "repetition_penalty": 1.05,
       "presence_penalty": 0.4,
-      "thinking": "off",
-      "checks": "strict",
+      "thinking": false,
+      "checks": true,
       "retries": "1",
       "min_p": 0.04,
       "length_words": 0,
@@ -149,7 +149,7 @@
       "llm_context_size": 0,
       "llm_local_path": "",
       "llm_mmproj_path": "",
-      "llm_backend": "local",
+      "llm_backend": false,
       "api_url": "",
       "api_key": "",
       "api_type": "auto",
@@ -157,8 +157,8 @@
       "api_model_custom": "",
       "api_sampling": "node",
       "api_profile": "",
-      "api_fallback": "on",
-      "auto_loras": "off",
+      "api_fallback": true,
+      "auto_loras": false,
       "Connect and load models": null,
       "Save API profile": null,
       "Delete API profile": null,
@@ -168,7 +168,7 @@
       "Save writer preset": null,
       "Delete writer preset": null,
       "pipe": [
-        "24",
+        "10",
         0
       ]
     },
@@ -201,7 +201,7 @@
       "batch_size": 1,
       "moss_edit_format": "Moss-Image-Edit",
       "pipe": [
-        "14",
+        "8",
         0
       ]
     },
@@ -213,7 +213,7 @@
   },
   "14": {
     "inputs": {
-      "seed": 4596073307525742600,
+      "seed": 4230140283354747000,
       "steps": 8,
       "cfg": 1,
       "sampler_name": "euler",
@@ -362,28 +362,6 @@
       "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65"
     }
   },
-  "24": {
-    "inputs": {
-      "book": "(all books)",
-      "max_entries": 15,
-      "semantic": "vectors",
-      "threshold": 0.45,
-      "position_reference": "replace",
-      "books": "[]",
-      "entry_toggles": "{}",
-      "enabled": true,
-      "book_file": "",
-      "pipe": [
-        "10",
-        0
-      ]
-    },
-    "class_type": "SAMURAI_V2_LOREBOOK",
-    "_meta": {
-      "title": "Samurai Forge V2 \u00b7 Shared \u00b7 Lorebook (experimental)",
-      "ver": "fe0799772f112dbc1ab54003521dbd61fae73f65"
-    }
-  },
   "25": {
     "inputs": {
       "items": "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2, \"slot\": \"a\"}]",
@@ -396,7 +374,7 @@
       "min_island": 0.5,
       "sam3_checkpoint": "auto",
       "pipe": [
-        "4",
+        "2",
         0
       ]
     },
@@ -404,7 +382,7 @@
     "_meta": {
       "title": "Samurai Forge V2 \u00b7 Image \u00b7 Image References",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   },
   "26": {
@@ -413,7 +391,7 @@
       "enabled": false,
       "instructions": "",
       "pipe": [
-        "2",
+        "25",
         0
       ]
     },
@@ -421,7 +399,7 @@
     "_meta": {
       "title": "Samurai Forge V2 \u00b7 Prompts \u00b7 Writer Reference",
       "cnr_id": "ComfyUI-PromptForge",
-      "ver": "62a0f3bb00c740d60d62522941bc74908ec4587c"
+      "ver": "9ba55b87025e617da4315bc5c9dfe021ac88d168"
     }
   }
 }

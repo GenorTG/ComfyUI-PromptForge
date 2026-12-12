@@ -23,7 +23,6 @@
     "SAMURAI_V2_H3_UPSCALE_SETTINGS",
     "SAMURAI_V2_IMAGE_FORMAT",
     "SAMURAI_V2_LORA_STACK",
-    "SAMURAI_V2_LOREBOOK",
     "SAMURAI_V2_PERFORMANCE",
     "SAMURAI_V2_PRESETS",
     "SAMURAI_V2_PREVIEW_SETTINGS",
@@ -110,22 +109,5 @@
     "Write both blank part cards on the Director before queueing; each part needs text and a positive length.",
     "0.5 MP first pass, 2x latent upscale with a refine pass, then RIFE x2; each step has an enabled switch.",
     "H3 baseline from the legacy workflow and quality notes: euler/beta57, 8 steps, CFG 1, shifts 0/0; second pass er_sde, 3 steps, start sigma 0.9035; the second pass is the Upscale Settings switch."
-  ],
-  "schema_sha256": {
-    "SAMURAI_V2_FRAME_INTERPOLATE": "53a43b5a15a4079e59f9a6342efac9559f6eeacb8ae705b3ade365b1e298ae2d",
-    "SAMURAI_V2_H3_DIRECTOR": "ba97095b7cfe608fdfd8d2036e34e226179bf7ee92033292469e5b9b280066c7",
-    "SAMURAI_V2_H3_FIRST_PASS_PREVIEW": "d2964169cfc8da8a9c88afd43f4969d6e10a0ef1972cecda4dc805db1853f152",
-    "SAMURAI_V2_H3_FORMAT": "68f545693b7e21ed20bb53fb4d9138e0bc99ab3b362659de3b5283c49f5fb765",
-    "SAMURAI_V2_H3_MODEL": "ab55d795c29dd1d1c23175cfe22fa847003704863bd46933b94a4b6c51347be9",
-    "SAMURAI_V2_H3_PREVIEW_SAVE": "ce5e980e02b923f2bb10030cc4777eedbd45b15a304045de8351a7c3afe8b3f9",
-    "SAMURAI_V2_H3_SAMPLING_SETTINGS": "911bb0a6c99f35fe1fe9f5539d04619240f2792190a111134269fb9fe64b3f60",
-    "SAMURAI_V2_H3_SPEEDUP": "ad0b76503e5794e1db8d0a3eb7338513b2e0d67951a9a9adbce5a1b7bd89233f",
-    "SAMURAI_V2_H3_UPSCALE_SETTINGS": "a18c2ef914cd184e4c67f84322b97e30b570ec777e465fe0b29f4cb7879d6fe7",
-    "SAMURAI_V2_LORA_STACK": "174ff536638dc196caabfadab8e212b72080178987ca19ac34469f81e397bbb2",
-    "SAMURAI_V2_PERFORMANCE": "b9daec1592b15d2c19a80528f9a22c3823a59dd0c35a687608ef86fac3f10079",
-    "SAMURAI_V2_PRESETS": "046808dbaed407846d58730ee3a374f7d395a85b4f3d5bae2cbf956ada1e82cc",
-    "SAMURAI_V2_PREVIEW_SETTINGS": "f74d10ca5592fd157a02af6f462aaece18f766cc9b1e60c415928b4a04d5aa3e",
-    "SAMURAI_V2_RUN_INSPECT": "dda1f256fd4e5fa2f14122a10b52bc5532c5fb1ecd24ca1e8fef147034e686d5",
-    "SAMURAI_V2_VIDEO_CLEANUP": "f68b9a61dcd7c828f3d4e20841e889007c6f525b0dbe8e5d46d62f1d42b04427"
-  }
+  ]
 }

@@ -416,7 +416,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 7
+          "link": 6
         },
         {
           "name": "writer_model",
@@ -434,7 +434,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            8
+            7
           ]
         },
         {
@@ -482,7 +482,7 @@
         40,
         1.05,
         0.4,
-        "off",
+        false,
         "strict",
         "1",
         "",
@@ -519,8 +519,8 @@
         "top_k": 40,
         "repetition_penalty": 1.05,
         "presence_penalty": 0.4,
-        "thinking": "off",
-        "checks": "strict",
+        "thinking": false,
+        "checks": true,
         "retries": "1",
         "text": "",
         "min_p": 0.04,
@@ -533,7 +533,7 @@
         "llm_context_size": 0,
         "llm_local_path": "",
         "llm_mmproj_path": "",
-        "llm_backend": "local",
+        "llm_backend": false,
         "api_url": "",
         "api_key": "",
         "api_type": "auto",
@@ -541,8 +541,8 @@
         "api_model_custom": "",
         "api_sampling": "node",
         "api_profile": "",
-        "api_fallback": "on",
-        "auto_loras": "off"
+        "api_fallback": true,
+        "auto_loras": false
       }
     },
     {
@@ -563,7 +563,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 8
+          "link": 7
         },
         {
           "name": "prompt",
@@ -581,7 +581,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            9
+            8
           ]
         },
         {
@@ -623,7 +623,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 10
+          "link": 9
         },
         {
           "name": "model",
@@ -651,7 +651,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            11
+            10
           ]
         },
         {
@@ -724,7 +724,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 9
+          "link": 8
         },
         {
           "name": "model",
@@ -737,7 +737,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            10
+            9
           ]
         }
       ],
@@ -838,7 +838,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 11
+          "link": 10
         },
         {
           "name": "positive",
@@ -866,7 +866,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            12
+            11
           ]
         },
         {
@@ -911,7 +911,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 12
+          "link": 11
         },
         {
           "name": "latent",
@@ -924,7 +924,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            13
+            12
           ]
         },
         {
@@ -981,7 +981,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 14
+          "link": 13
         },
         {
           "name": "vae",
@@ -999,7 +999,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            15
+            14
           ]
         },
         {
@@ -1041,7 +1041,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 15
+          "link": 14
         },
         {
           "name": "images",
@@ -1064,7 +1064,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            16
+            15
           ]
         },
         {
@@ -1111,7 +1111,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 17
+          "link": 16
         }
       ],
       "outputs": [
@@ -1119,7 +1119,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            18
+            17
           ]
         }
       ],
@@ -1164,7 +1164,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 18
+          "link": 17
         },
         {
           "name": "prompt",
@@ -1218,7 +1218,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 13
+          "link": 12
         },
         {
           "name": "model",
@@ -1241,7 +1241,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            14
+            13
           ]
         },
         {
@@ -1277,7 +1277,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 16
+          "link": 15
         },
         {
           "name": "prompt",
@@ -1295,7 +1295,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            17
+            16
           ]
         }
       ],
@@ -1333,62 +1333,6 @@
       "widgets_values": [
         "# MiniMax H3 Image: edit\n1. Load the picture to change on **<Picture 1>**.\n2. Optional: enable **<Picture 2>** / **<Picture 3>** (or chain more Load Image nodes) for people, clothes or objects.\n3. Say in **Prompt** what changes and what each picture gives, by its tag.\n\n**Replacing a whole person** works best typed (`source` raw):\n> Replace the man on the left in <Picture 1> with the whole character from <Picture 2>. Take only face, hair, body and clothing from <Picture 2>. Keep the seated pose, hands and head turn of the person replaced, still holding the paper cup in both hands.\n\nName what is held. The 9B writer tends to copy the reference's own stance, so read **Prompt Inspect** when you use it.\n\n\n## Settings that work (MiniMax H3 Image)\n- Model: the pruned INT8 file, or W4A8 INT4 (a few seconds faster, practically the same picture).\n- Text encoder: Qwen3-VL 32B MiniMax H3 (nvfp4). VAE: the MiniMax H3 image VAE.\n- 6 steps, CFG 1, `lcm` / `simple`. `lcm` is less gritty than `euler`.\n- Refine 3 steps at 0.50, or 2 at 0.333. Other values fall between the model's fixed sigma steps and smear.\n\n**Recipes** (top of the list on **Format**; click one):\n\n| Recipe | Result |\n|---|---|\n| One pass 4 MP | quickest; small background detail smears |\n| One pass 8 MP, 20 MP | one pass at that size |\n| One pass 16 MP | crispest at 100% |\n| Two pass 4 \u2192 16 MP | keeps the composition, smooth, slightly soft at 100% |\n| Two pass 8 \u2192 16, 8 \u2192 20, 10 \u2192 20 MP | the first size sets the composition |\n| Two pass 16 \u2192 4 MP | 16 MP first pass, latent shrunk, refined at 4 MP |\n| One pass 16 MP, resized to 4 MP | the decoded picture is shrunk to 4 MP |\n\nOn an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280\u00d7720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `\u25b82` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
       ]
-    },
-    {
-      "id": 26,
-      "type": "SAMURAI_V2_LOREBOOK",
-      "pos": [
-        40,
-        2260
-      ],
-      "size": [
-        380,
-        618
-      ],
-      "flags": {},
-      "order": 10,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "link": 6
-        }
-      ],
-      "outputs": [
-        {
-          "name": "SAMURAI_V2_PIPE",
-          "type": "SAMURAI_V2_PIPE",
-          "links": [
-            7
-          ]
-        }
-      ],
-      "properties": {},
-      "widgets_values": [
-        "(all books)",
-        4,
-        "off",
-        0.45,
-        "replace",
-        "[]",
-        "replace",
-        false,
-        ""
-      ],
-      "color": "#5a3f1f",
-      "bgcolor": "#3a2a15",
-      "widgets_values_named": {
-        "book": "(all books)",
-        "max_entries": 4,
-        "semantic": "off",
-        "threshold": 0.45,
-        "position_reference": "replace",
-        "books": "[]",
-        "entry_toggles": "replace",
-        "enabled": false,
-        "book_file": ""
-      }
     },
     {
       "id": 27,
@@ -1586,20 +1530,12 @@
       6,
       10,
       0,
-      26,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      7,
-      26,
-      0,
       11,
       0,
       "SAMURAI_V2_PIPE"
     ],
     [
-      8,
+      7,
       11,
       0,
       12,
@@ -1607,7 +1543,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      9,
+      8,
       12,
       0,
       14,
@@ -1615,7 +1551,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      10,
+      9,
       14,
       0,
       13,
@@ -1623,7 +1559,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      11,
+      10,
       13,
       0,
       15,
@@ -1631,7 +1567,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      12,
+      11,
       15,
       0,
       16,
@@ -1639,7 +1575,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      13,
+      12,
       16,
       0,
       21,
@@ -1647,7 +1583,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      14,
+      13,
       21,
       0,
       17,
@@ -1655,7 +1591,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      15,
+      14,
       17,
       0,
       18,
@@ -1663,7 +1599,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      16,
+      15,
       18,
       0,
       22,
@@ -1671,7 +1607,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      17,
+      16,
       22,
       0,
       19,
@@ -1679,7 +1615,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      18,
+      17,
       19,
       0,
       20,

@@ -70,8 +70,8 @@ const LABELS = {
 // settings that mean nothing with the others as they are
 const SHOWN = {
   ...Object.fromEntries(["slg_layers", "slg_start", "slg_end"].map((name) => [`performance.${name}`, (get) => get("performance", "use_slg")])),
-  "writer.thinking_tokens": (get) => get("writer", "thinking") === "on", "writer.revisions": (get) => get("writer", "agentic"),
-  ...Object.fromEntries(["api_url", "api_key", "api_type", "api_model", "api_model_custom"].map((name) => [`writer.${name}`, (get) => get("writer", "llm_backend") === "api"])),
+  "writer.thinking_tokens": (get) => Boolean(get("writer", "thinking")), "writer.revisions": (get) => get("writer", "agentic"),
+  ...Object.fromEntries(["api_url", "api_key", "api_type", "api_model", "api_model_custom"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
   "format.orientation": (get) => get("format", "aspect") !== "custom", "format.megapixels": (get) => get("format", "aspect") !== "custom",
   "format.width": (get) => get("format", "aspect") === "custom", "format.height": (get) => get("format", "aspect") === "custom",
   "upscale.upscale_model": (get) => get("upscale", "enabled"), "upscale.mode": (get) => get("upscale", "enabled"),
@@ -908,7 +908,7 @@ function director(node) {
     const profiles = Object.keys(apiProfiles).length ? apiProfiles : await loadApiProfiles();
     const profile = profiles[name];
     if (!profile) return;
-    set("writer", "llm_backend", "api");
+    set("writer", "llm_backend", true);
     set("writer", "api_url", profile.url || "");
     set("writer", "api_key", profile.key ? MASK : "");
     set("writer", "api_type", profile.type || "auto");
@@ -952,7 +952,7 @@ function director(node) {
     if (!env.key) return notify?.(`No key found in ${env.file || "the env file"}.`);
     if (env.url) set("writer", "api_url", env.url);
     set("writer", "api_key", env.key);
-    set("writer", "llm_backend", "api");
+    set("writer", "llm_backend", true);
     paint();
     notify?.("Address and key filled from the env file; save it as a profile to keep them.");
   }
@@ -1078,7 +1078,7 @@ function director(node) {
       const message = element("div", "opacity:.65;font-size:11px");
       const say = (text) => { message.textContent = text; };
       row.append(load, message);
-      painters.push(() => { row.style.display = get("writer", "llm_backend") === "api" ? "flex" : "none"; });
+      painters.push(() => { row.style.display = get("writer", "llm_backend") ? "flex" : "none"; });
       body.append(row);
     }
     if (part.apiProfiles) {
@@ -1089,7 +1089,7 @@ function director(node) {
         button("Delete API profile", "Remove the picked saved profile", () => deleteApiProfile(notify)),
         button("API key from .env", "Fill the address and key from the pack's env file", () => fillApiFromEnv(notify)),
         message);
-      painters.push(() => { row.style.display = get("writer", "llm_backend") === "api" ? "flex" : "none"; });
+      painters.push(() => { row.style.display = get("writer", "llm_backend") ? "flex" : "none"; });
       body.append(row);
     }
     if (part.more) {
