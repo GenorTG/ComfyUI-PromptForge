@@ -44,8 +44,10 @@ function attach(node) {
     if (!pick) return;
     const names = Object.keys(data.profiles || {});
     const chosen = pick.value;
-    pick.options.values = ["", ...names];
-    if (!names.includes(chosen)) pick.value = "";
+    // keep a profile name saved in the workflow even before the list has loaded
+    const listed = chosen && !names.includes(chosen) ? ["", chosen, ...names] : ["", ...names];
+    pick.options.values = listed;
+    if (chosen) pick.value = chosen;
   };
   // the node's own change handler applies the pick, mask included
   const pick = widget(node, "api_profile");

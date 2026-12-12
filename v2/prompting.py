@@ -492,10 +492,20 @@ def _writer_choice(model, quantization, context_size, local_path, mmproj_path, b
                    api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback="on"):
     """The writer model picked on a Prompt Writer node; empty means the default, found when the model is needed."""
     typed = (api_key or "").strip()
-    masked = bool(api_profile and (not typed or not typed.strip("*")))
-    if masked and not api_profile:
+    # the workflow keeps a mask (or nothing) when a profile holds the key; a single saved
+    # profile is used even when the pick was lost on load
+    masked = not typed or not typed.strip("*")
+    if not api_profile and (masked or backend == "api"):
         api_profile = api_profiles.only_name()
-    key = (api_profiles.key_for(api_profile) if masked else "") or typed
+    profile = api_profiles.saved(api_profile) if api_profile else {}
+    key = (profile.get("key", "") if masked else "") or typed
+    # the profile carries the address, kind and model too: a workflow only names it
+    if not (api_url or "").strip():
+        api_url = profile.get("url", "")
+    if (api_type or "auto") == "auto" and profile.get("type"):
+        api_type = profile["type"]
+    if not (api_model_custom or "").strip() and (api_model or "auto").strip() in ("", "auto"):
+        api_model_custom = profile.get("model", "")
     return {"model": model or "", "quantization": quantization or "auto", "context_size": int(context_size or 0),
             "local_model_path": local_path or "", "mmproj_path": mmproj_path or "",
             "llm_backend": backend if backend in ("local", "api") else "local", "api_url": (api_url or "").strip(),

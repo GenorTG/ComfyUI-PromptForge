@@ -2059,9 +2059,19 @@ def _drop_reasoning(text):
 
 
 def _api_config(backend="local", url="", key="", kind="auto", model="auto", custom="", sampling="node", profile="", fallback="on"):
+    # a profile holds the address, key, kind and model: the workflow only names it and keeps a mask
+    from .v2 import api_profiles as _profiles
+    picked = profile or _profiles.only_name()
+    stored = _profiles.saved(picked) if picked else {}
     if not (key or "").strip() or not (key or "").strip("*"):
-        from .v2 import api_profiles as _profiles
-        key = _profiles.key_for(profile or _profiles.only_name()) or key
+        key = stored.get("key", "") or key
+    if not (url or "").strip():
+        url = stored.get("url", "")
+    if (model or "").strip() in ("", "auto") and not (custom or "").strip():
+        custom = stored.get("model", "")
+    if kind in ("", None, "auto") and stored.get("type"):
+        kind = stored["type"]
+    profile = picked if stored else profile
     return {"llm_backend": backend if backend in API_BACKENDS else "local", "api_url": (url or "").strip(),
             "api_key": (key or "").strip(), "api_type": kind if kind in API_TYPES else "auto",
             "api_model": (model or "auto").strip() or "auto", "api_model_custom": (custom or "").strip(),

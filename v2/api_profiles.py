@@ -139,6 +139,17 @@ def key_for(name):
     return _show(entry.get("key_enc", ""))
 
 
+def saved(name):
+    """The whole profile (key decrypted), so a workflow that only names it runs without the frontend applying it."""
+    entry = _read().get(name or "")
+    if not isinstance(entry, dict):
+        return {}
+    return {"url": str(entry.get("url") or ""), "key": _show(entry.get("key_enc", "")),
+            "type": entry.get("type") if entry.get("type") in TYPES else "auto",
+            "model": str(entry.get("model") or ""),
+            "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node"}
+
+
 def delete(name):
     profiles = _read()
     if profiles.pop(name, None) is None:
