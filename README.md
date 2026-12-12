@@ -106,6 +106,8 @@ and so on) stays registered and labelled `Samurai Forge Legacy · …`. It is fr
 same inputs. New work should use the V2 nodes.
 
 A complete node-by-node reference with every input and output is in **[docs/NODES.md](docs/NODES.md)**.
+Registry version statuses, why a release gets flagged, and the `tools/registry.py` helper are in
+**[docs/REGISTRY.md](docs/REGISTRY.md)**.
 
 ## Example workflows
 
